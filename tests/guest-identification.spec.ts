@@ -40,6 +40,49 @@ test('explicit consent starts guest identification once, while saving a recovera
  expect(records).toHaveLength(1);expect(records[0].photo).toMatch(/^data:image/);expect(records[0].aiIdentification.decision.state).toBe('candidates');
 });
 
+test('compares sourced candidates, chooses another and corrects the stored name without losing the analysis',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('https://mock.supabase.co/**',route=>new URL(route.request().url()).pathname==='/auth/v1/signup'?route.fulfill({json:session()}):route.fulfill({json:[]}));
+ await page.route('**/capabilities',route=>route.fulfill({json:{groups:['plant'],policyUrl:'https://example.org/privacy'}}));
+ await page.route('**/identify',route=>route.fulfill({json:{state:'candidates',provider:'plantnet',modelVersion:'mock',needsHumanReview:true,candidates:[
+  {scientificName:'Pinus densiflora',commonName:'소나무',score:.8},
+  {scientificName:'Pinus koraiensis',commonName:'잣나무',score:.7},
+  {scientificName:'Pinus thunbergii',commonName:'곰솔',score:.6},
+ ]}}));
+ const stored=()=>page.evaluate(()=>new Promise<any[]>((resolve,reject)=>{const open=indexedDB.open('nature-lens-v1',2);open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,tx=db.transaction('observations'),all=tx.objectStore('observations').getAll();all.onsuccess=()=>resolve(all.result);tx.oncomplete=()=>db.close();};}));
+ await photo(page);await consent(page);
+ const result=page.getByRole('region',{name:'식별 결과'});
+ const comparison=result.getByRole('region',{name:'후보 특징 비교'});
+ await expect(comparison.getByText('바늘잎 두 개가 한 묶음')).toBeVisible();
+ await expect(comparison.getByText('바늘잎이 다섯 개씩 모여 난 모습을 살펴보세요.')).toBeVisible();
+ await expect(comparison.getByText('이 후보와 정확히 일치하는 비교 특징 자료가 아직 없어요.')).toBeVisible();
+ const original=(await stored())[0];
+ await comparison.getByRole('button',{name:'잣나무 이름을 미확정 초안에 반영'}).click();
+ await expect.poll(async()=>(await stored())[0].scientificName).toBe('Pinus koraiensis');
+ await result.getByText('이름 직접 수정하기',{exact:true}).click();
+ await result.getByLabel('직접 기록할 이름').fill('직접 고친 이름');
+ await result.getByRole('button',{name:'직접 쓴 이름으로 기록하기'}).click();
+ await expect.poll(async()=>(await stored())[0].species).toBe('직접 고친 이름');
+ let edited=(await stored())[0];
+ expect(edited).toMatchObject({id:original.id,photo:original.photo,scientificName:'',status:'draft',aiIdentification:original.aiIdentification});
+ await page.getByRole('button',{name:'내 기록 보기',exact:true}).click();
+ const savedResult=page.getByRole('region',{name:'식별 결과'});
+ await savedResult.getByText('이름 직접 수정하기',{exact:true}).click();
+ await savedResult.getByLabel('직접 기록할 이름').fill('다시 고친 이름');
+ await savedResult.getByRole('button',{name:'직접 쓴 이름으로 기록하기'}).click();
+ await expect.poll(async()=>(await stored())[0].species).toBe('다시 고친 이름');
+ await savedResult.getByRole('button',{name:'잣나무 이름을 미확정 초안에 반영'}).click();
+ await expect.poll(async()=>(await stored())[0].scientificName).toBe('Pinus koraiensis');
+ await page.getByRole('button',{name:'기록 수정 및 공개 준비'}).click();
+ const editor=page.getByRole('dialog',{name:'관찰 기록 편집'});
+ await editor.getByLabel('식물 이름').fill('편집기에서 고친 이름');
+ await expect(editor.getByLabel('학명')).toHaveValue('');
+ await editor.getByRole('button',{name:'초안 저장',exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ edited=(await stored())[0];
+ expect(edited).toMatchObject({id:original.id,photo:original.photo,species:'편집기에서 고친 이름',scientificName:'',aiIdentification:original.aiIdentification});
+});
+
 test('the result is visible immediately and resending requires an explicit action',async({page})=>{
  let identifications=0;
  await page.setViewportSize({width:390,height:844});

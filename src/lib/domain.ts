@@ -21,7 +21,12 @@ export const observationSchema=z.object({
 }).strict();
 export type Observation=z.infer<typeof observationSchema>;
 export type Collection=z.infer<typeof collectionSchema>;
-const backupSchema=z.object({version:z.literal(1),observations:z.array(observationSchema).max(500),collections:z.array(collectionSchema).max(100)}).strict();
+export const seasonalWishesSchema = z.array(z.object({
+ id: text(100).min(1), name: text(100).min(1), season: z.enum(['봄','여름','가을','겨울']),
+ done: z.boolean(), recordId: text(100).min(1).optional(),
+}).strict()).refine(items => new Set(items.map(item => item.id)).size === items.length, '미션 ID가 중복되었습니다.');
+export type SeasonalWish = z.infer<typeof seasonalWishesSchema>[number];
+const backupSchema=z.object({version:z.literal(1),seasonalWishes:seasonalWishesSchema.optional(),observations:z.array(observationSchema).max(500),collections:z.array(collectionSchema).max(100)}).strict();
 export type Backup=z.infer<typeof backupSchema>;
 export function containsForbiddenClaim(text:string):boolean{
  return /식용|약용|먹을|먹어|섭취|복용|효능|치료|독성없|edible|medicinal|cures?/i.test(text.normalize('NFKC').replace(/[\s\p{Cf}\p{P}]/gu,''));

@@ -95,6 +95,17 @@ function ImmediateIdentification({record,onApplied,draft=false,onBusyChange,onRe
   }catch(error){if(mounted.current)setMessage(error instanceof Error?error.message:'후보를 저장하지 못했어요.');}
   finally{flight.current=false;onBusyChange?.(false);if(mounted.current)setSaving(false);}
  }
+ async function correctName(name:string,scientificName:string){
+  if(flight.current||record.demo||!name.trim())return;flight.current=true;setSaving(true);onBusyChange?.(true);setMessage('');
+  try{
+   // Keep the original analysis as provenance, but do not retain an old species mapping.
+   const updated={...record,species:name.trim(),scientificName:scientificName.trim(),status:'draft' as const,protection:'unknown' as const};
+   if(draft){onApplied(updated);setMessage('직접 쓴 이름을 초안에 반영했어요.');return;}
+   const saved=await saveObservation(updated,record.updatedAt);
+   if(mounted.current){onApplied(saved);setMessage('직접 쓴 이름을 이 기기의 기록에 저장했어요.');}
+  }catch(error){if(mounted.current)setMessage(error instanceof Error?error.message:'이름을 저장하지 못했어요.');}
+  finally{flight.current=false;onBusyChange?.(false);if(mounted.current)setSaving(false);}
+ }
  const controls=<>
   {localApp&&<label>식별 처리 방식<select value={mode} disabled={busy||saving} onChange={e=>{startIntent?.cancel();setMode(e.target.value as typeof mode);setConsent(false);setNoPeople(false);setDecision(null);setMessage('');}}><option value="local">이 Mac에서 처리 · 실험용</option><option value="external">외부 API</option></select></label>}
   <details><summary>찾을 생물 바꾸기</summary><label>찾을 생물<select value={group} disabled={busy||saving} onChange={e=>{startIntent?.cancel();setGroup(e.target.value as typeof group);setDecision(null);setConsent(false);setNoPeople(false);setMessage('');}}><option value="plant">식물</option><option value="insect">곤충</option></select></label></details>
@@ -109,11 +120,11 @@ function ImmediateIdentification({record,onApplied,draft=false,onBusyChange,onRe
  return <section className="m-identify" aria-labelledby="identify-title">
   <h2 id="identify-title"><Sparkles size={20} aria-hidden="true"/> 바로 확인하기</h2>
   <p>AI가 찾은 이름 후보예요. 확정된 이름은 아니에요.</p>
-  {decision&&<div ref={resultRegion} tabIndex={-1} role="region" aria-label="식별 결과"><DecisionResult decision={decision} saving={saving||busy} onRetake={onRetake} onCandidate={(index,koreanName)=>{const taxon=decision.state==='candidates'?decision.candidates[index]:null;if(taxon)void apply({scientificName:taxon.scientificName,commonName:(koreanName||taxon.koreanName||taxon.displayName||'').slice(0,100),score:taxon.score});}}/></div>}
+  {decision&&<div ref={resultRegion} tabIndex={-1} role="region" aria-label="식별 결과"><DecisionResult decision={decision} saving={saving||busy} currentName={record.species} currentScientificName={record.scientificName} onRetake={onRetake} onCorrect={record.demo?undefined:(name,scientificName)=>void correctName(name,scientificName)} onCandidate={(index,koreanName)=>{const taxon=decision.state==='candidates'?decision.candidates[index]:null;if(taxon)void apply({scientificName:taxon.scientificName,commonName:(koreanName||taxon.koreanName||taxon.displayName||'').slice(0,100),score:taxon.score});}}/></div>}
   {decision&&!hideExpertRequest&&<ExpertRequest observationId={record.id} demo={record.demo||draft}/>}
   <p role="status" aria-live="polite">{message}</p>
   {decision?<details><summary>다시 식별하기</summary>{controls}</details>:controls}
-  {record.aiAssisted&&<p className="m-private-note">AI 후보를 반영한 미확정 기록입니다.</p>}
+  {record.aiAssisted&&<p className="m-private-note">{record.aiIdentification?.decision.state==='candidates'&&record.aiIdentification.decision.candidates.some(candidate=>candidate.scientificName===record.scientificName)?'AI 후보를 반영한 미확정 기록입니다.':'AI를 참고한 미확정 기록입니다.'}</p>}
   {record.aiIdentification&&<details><summary>분석 정보</summary><p className="m-private-note">최근 분석 {record.aiIdentification.elapsedMs}ms · {record.aiIdentification.decision.state==='unavailable'?'연결 실패':record.aiIdentification.decision.provenance.provider} · {draft?'사진과 함께 저장할 분석 결과예요.':'분석 결과를 기기에 보관했어요.'}</p></details>}
  </section>;
 }

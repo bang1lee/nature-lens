@@ -203,6 +203,13 @@ test('discovery persists private round, reveals server result and score without 
  await page.getByRole('button',{name:'민들레 이름을 미확정 초안에 반영'}).click();
  await expect(page.locator('.m-species')).toHaveText('민들레');
  await expect(page.getByText('이번 예측 10점 · 예측 누적 10점')).toBeVisible();
+ await page.getByText('이름 직접 수정하기',{exact:true}).click();
+ await page.getByLabel('직접 기록할 이름').fill('내가 확인할 이름');
+ await page.getByRole('button',{name:'직접 쓴 이름으로 기록하기'}).click();
+ await expect(page.locator('.m-species')).toHaveText('내가 확인할 이름');
+ const stored=await page.evaluate(()=>new Promise<any[]>((resolve,reject)=>{const open=indexedDB.open('nature-lens-v1',2);open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,tx=db.transaction('observations'),all=tx.objectStore('observations').getAll();all.onsuccess=()=>resolve(all.result);tx.oncomplete=()=>db.close();};}));
+ expect(stored[0]).toMatchObject({species:'내가 확인할 이름',scientificName:'',discoveryId:'00000000-0000-4000-8000-000000000001',status:'draft'});
+ await expect(page.getByText('이번 예측 10점 · 예측 누적 10점')).toBeVisible();
  expect(submits).toBe(1);expect(reveals).toBe(1);
 });
 

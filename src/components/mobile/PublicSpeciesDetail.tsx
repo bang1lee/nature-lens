@@ -1,4 +1,6 @@
 import type { SpeciesStory } from '@/lib/species-stories';
+import { getSpeciesProfile } from '../../lib/species-profiles';
+import SpeciesProfile from './SpeciesProfile';
 
 export default function PublicSpeciesDetail({
   scientificName,
@@ -26,6 +28,9 @@ export default function PublicSpeciesDetail({
             <a href="#species-story">종 이야기</a>
           </li>
           <li>
+            <a href="#species-profile">특징과 기르는 환경</a>
+          </li>
+          <li>
             <a href="#species-season">계절 관찰</a>
           </li>
           <li>
@@ -49,6 +54,14 @@ export default function PublicSpeciesDetail({
         ) : (
           <p>아직 출처를 확인한 종 이야기가 없어요.</p>
         )}
+      </section>
+      <section
+        id="species-profile"
+        className="nl-species-profile-anchor"
+        aria-labelledby="species-profile-heading"
+      >
+        <h3 id="species-profile-heading">특징과 기르는 환경</h3>
+        <SpeciesProfile profile={getSpeciesProfile(scientificName, 'species')} />
       </section>
       <section id="species-season">
         <h3>계절에 따라 살펴보기</h3>

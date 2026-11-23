@@ -5,7 +5,7 @@ async function walk(dir){const result=[];for(const entry of await readdir(dir,{w
 const output=process.env.NATURE_LENS_DIST_DIR||'out';
 const allFiles=(await walk(output)).sort();
 const relative=f=>f.slice(output.length+1);
-const files=allFiles.filter(f=>/\.(js|css|woff2?|png|jpe?g|svg|webmanifest)$/.test(f)&&!f.endsWith('/sw.js'));
+const files=allFiles.filter(f=>/\.(js|css|woff2?|png|jpe?g|webp|svg|webmanifest)$/.test(f)&&!f.endsWith('/sw.js'));
 const htmlFiles=allFiles.filter(f=>f.endsWith('/index.html'));
 const routes=htmlFiles.filter(f=>!relative(f).startsWith('transfer/')).map(f=>base+'/'+relative(f).replace(/index\.html$/,''));
 const urls=[...routes,...files.map(f=>base+'/'+relative(f))];

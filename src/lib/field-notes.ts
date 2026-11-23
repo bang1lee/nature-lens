@@ -14,7 +14,7 @@ export function estimatePhotoLight(pixels: Uint8ClampedArray): LightEstimate {
   return mean < 85 ? 'shade' : mean < 170 ? 'partial' : 'sun';
 }
 
-export function seasonForMonth(month: number): string {
+export function seasonForMonth(month: number) {
   if (month >= 3 && month <= 5) return '봄';
   if (month >= 6 && month <= 8) return '여름';
   if (month >= 9 && month <= 11) return '가을';

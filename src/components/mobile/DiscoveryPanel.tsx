@@ -22,7 +22,7 @@ export default function DiscoveryPanel({record,draft=false,onApplied,onBusyChang
  const [available,setAvailable]=useState(false),[checking,setChecking]=useState(true);
  const [prediction,setPrediction]=useState(''),[reason,setReason]=useState('');
  const [consent,setConsent]=useState(false),[noPeople,setNoPeople]=useState(false);
- const [round,setRound]=useState<Round|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [round,setRound]=useState<Round|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const active=useRef(true),flight=useRef(false),controller=useRef<AbortController|null>(null);
  const [attempt,setAttempt]=useState(0);
  useEffect(()=>{active.current=true;const c=new AbortController();setChecking(true);
@@ -63,6 +63,16 @@ export default function DiscoveryPanel({record,draft=false,onApplied,onBusyChang
   catch{if(active.current)setError('기록에 반영하지 못했어요. 다시 열어 주세요.');}
   finally{flight.current=false;if(active.current){setBusy(false);onBusyChange?.(false);}}
  }
+ async function correctName(name:string,scientificName:string){
+  if(flight.current||!round?.result||access!=='signed-in'||!name.trim())return;
+  flight.current=true;setBusy(true);setError('');setMessage('');onBusyChange?.(true);
+  try{
+   const updated={...record,species:name.trim(),scientificName:scientificName.trim(),status:'draft' as const,protection:'unknown' as const};
+   const saved=await saveObservation(updated,record.updatedAt);
+   if(active.current){onApplied(saved);setMessage('직접 쓴 이름을 이 기기의 기록에 저장했어요.');}
+  }catch{if(active.current)setError('이름을 저장하지 못했어요. 다시 열어 주세요.');}
+  finally{flight.current=false;if(active.current){setBusy(false);onBusyChange?.(false);}}
+ }
  return <section className="m-identify" aria-label="다음날 확인하기">
   <h2><MoonStar size={20} aria-hidden="true"/> 다음날 확인하기</h2>
   {!cloudConfig.enabled?<p>로그인 연결이 필요해요.</p>:<IdentificationAccess draft={draft} recordId={record.id} onState={setAccess} forceLogin={forceLogin} onAuthenticated={()=>setForceLogin(false)}/>}
@@ -73,7 +83,7 @@ export default function DiscoveryPanel({record,draft=false,onApplied,onBusyChang
    {round&&round.state!=='seen'?<div className="m-private-note">
     <strong>나의 예상: {round.prediction}</strong>{round.reason&&<details><summary>내가 남긴 단서</summary><p>{round.reason}</p></details>}
     <p>결과 확인 시각: {new Date(round.readyAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} (한국 시간)</p>
-    {round.state==='revealed'?<><p>이번 예측 {round.points}점 · 예측 누적 {round.totalPoints}점</p>{!round.eligible?<p>미리 확인한 사진은 점수 대상에서 제외돼요.</p>:round.points===0&&<p>일치하지 않거나 AI 판단이 불확실해 점수를 부여하지 않았어요. 후보를 비교하며 다시 관찰해 보세요.</p>}{round.result&&<DecisionResult decision={fromGatewayResult(round.result)} saving={busy} onCandidate={apply}/>}</>:<>
+    {round.state==='revealed'?<><p>이번 예측 {round.points}점 · 예측 누적 {round.totalPoints}점</p>{!round.eligible?<p>미리 확인한 사진은 점수 대상에서 제외돼요.</p>:round.points===0&&<p>일치하지 않거나 AI 판단이 불확실해 점수를 부여하지 않았어요. 후보를 비교하며 다시 관찰해 보세요.</p>}{round.result&&<DecisionResult decision={fromGatewayResult(round.result)} saving={busy} currentName={record.species} currentScientificName={record.scientificName} onCandidate={apply} onCorrect={(name,scientificName)=>void correctName(name,scientificName)}/>}</>:<>
      <p>{round.state==='failed'?'식별에 실패했어요. 사진을 다시 제출해 주세요.':round.state==='processing'?'분석 결과를 준비 중이에요. 잠시 뒤 다시 확인해 주세요.':'예상을 보관했어요. 결과 확인 시각 이후 이 기록에서 열어 보세요.'}</p>
      <button type="button" className="m-secondary" disabled={busy} onClick={()=>void run('read')}>결과 상태 다시 확인</button>
      {round.state==='waiting'&&(Date.parse(round.serverNow)>=Date.parse(round.readyAt)?<button type="button" className="m-primary" disabled={busy} onClick={()=>void run('reveal')}>내 예상과 결과 비교하기</button>:<button type="button" className="m-text" disabled={busy} onClick={()=>{if(confirm('미리 열면 이번 예측의 점수를 받을 수 없어요. 지금 확인할까요?'))void run('reveal',true);}}>점수 없이 지금 확인하기</button>)}
@@ -92,6 +102,6 @@ export default function DiscoveryPanel({record,draft=false,onApplied,onBusyChang
    <p>별도 알림은 없어요. 내일 이 기록에서 확인해 주세요.</p><details><summary>점수 규칙</summary><p>AI의 첫 번째 후보와 예상이 일치하면 10점. 판단이 불확실하면 채점을 보류해요. 전문가가 확인한 정답 점수는 아니에요. 한국어 이름 또는 학명이 정확히 일치해야 하며, 오타나 다른 이름은 인정되지 않을 수 있어요. 예측이 맞아도 식용·안전 판단에 사용하지 마세요.</p></details>
    </>}
   </>}
-  {error&&<p role="alert">{error}</p>}
+  {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
  </section>;
 }

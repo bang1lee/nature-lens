@@ -12,6 +12,7 @@ import {BetaPublish} from './BetaPhotos';
 import CloudPanel from './CloudPanel';
 import QuickCapture from './QuickCapture';
 import MonthlyJournal from './MonthlyJournal';
+import SeasonalWishes from './SeasonalWishes';
 import PrivateLocationNote from './PrivateLocationNote';
 import {useIdentificationReturn} from './useIdentificationReturn';
 import SpecimenPanel from './SpecimenPanel';
@@ -223,7 +224,7 @@ export default function ObservationBoard() {
           <header className="m-header"><a className="m-brand" href={`${base}/board/`}><Leaf size={25}/> nature lens</a><span className="m-board-breadcrumb">내 관찰실 <span>/</span> {tab === 'records' ? '관찰 보드' : tab === 'collections' ? '컬렉션' : tab === 'journal' ? '저널' : '보관·전달'}</span><span className="m-header-state">{offline ? <><WifiOff size={14}/> 오프라인</> : '나의 관찰실'}</span></header>
           {message && <p className="m-board-message" role="status">{message}</p>}
           {fatal ? <section className="m-empty m-empty-large"><h1>기록 저장소에 연결할 수 없어요</h1><p>시크릿 창과 사이트 저장 권한, 저장공간을 확인해 주세요.</p><button className="m-secondary" disabled={loading} onClick={() => void retryLoad()}>다시 시도</button></section> : <>
-            {tab === 'journal' && <MonthlyJournal key={journalMonth || 'current'} records={records} initialMonth={journalMonth} onOpen={record => openDetail(record)} onCapture={() => openCapture()}/>}
+            {tab === 'journal' && <><MonthlyJournal key={journalMonth || 'current'} records={records} initialMonth={journalMonth} onOpen={record => openDetail(record)} onCapture={() => openCapture()}/><SeasonalWishes records={records} onOpen={record => openDetail(record)}/></>}
             {tab === 'records' && <section className="m-records" aria-busy={loading}>
               <div className="m-board-heading"><div className="m-page-title"><span className="m-muted">사진으로 쌓이는 나의 도감</span><h1>{group ? collections.find(collection => collection.id === group)?.name : '내 관찰 보드'}</h1><p>이름을 몰라도 괜찮아요. 오늘의 작은 발견부터 남겨보세요.</p></div><button ref={captureAction} className="m-primary" disabled={loading} onClick={() => openCapture()}><ImagePlus size={20}/> 관찰 추가</button></div>
               {(loading || records.length > 0 || hasFilters) && <>
@@ -256,7 +257,7 @@ export default function ObservationBoard() {
           <IdentificationPanel key={`${detail.id}-${detail.updatedAt}`} record={detail} onApplied={record => { setDetail(record); void load().catch(() => setError('목록을 다시 열어 주세요.')); }}/><BetaPublish key={`public-${detail.id}`} record={detail}/>
           <PrivateLocationNote key={detail.id} id={detail.id} onRemoved={() => { setDetail({ ...detail, region: undefined, publicGrid: undefined, status: 'draft' }); void load().catch(() => setError('목록을 다시 열어 주세요.')); }}/>
           <p className="m-detail-notes">{detail.notes || '아직 메모가 없어요. 사진에 담긴 발견을 천천히 살펴보세요.'}</p>
-          <SpecimenPanel record={detail} records={records} onOpen={record => setDetail(record)} onReobserve={() => openCapture(detail)}/>
+          <SpecimenPanel record={detail} records={records} onOpen={record => {setDetail(record); setRecords(current => current.map(item => item.id === record.id ? record : item));}} onReobserve={() => openCapture(detail)}/>
           <button className="m-secondary" onClick={() => openMonth(detail)}><BookOpen size={18}/> 이 기록의 월간 도감 보기</button>
           {detail.demo && <p className="m-private-note">사용법을 보여 주는 가상 예제입니다. 실제 관찰 자료가 아닙니다.</p>}
           <div className="m-info-line"><ShieldCheck size={21}/><p>이 브라우저에 저장된 기록이에요.<br/>편집·검수·백업은 출판 작업실에서 이어가세요.</p></div><a className="m-secondary" href={`${base}/`}>출판 작업실에서 이어하기 <ArrowRight size={18}/></a>
