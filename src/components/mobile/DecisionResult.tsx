@@ -37,31 +37,33 @@ function distinctCandidates(candidates:Candidate[]){
 }
 // Wording for the provider's similarity score. It is not a probability of being correct.
 function strength(score:number){return score>=.6?'사진과 많이 닮았어요':score>=.35?'사진과 어느 정도 닮았어요':'닮은 정도가 낮아요 · 다른 각도 사진을 더하면 좋아요';}
-function TopCandidate({candidate,demo,saving,onCandidate}:{candidate:Candidate;demo:boolean;saving:boolean;onCandidate?:CandidateAction}){
- const lookup=useTaxonInfo(demo?null:candidate.scientificName);
- const korean=(lookup.info?.level==='species'?lookup.info.koreanName:null)??candidate.koreanName??null;
- const name=korean||candidate.displayName||candidate.scientificName;
- return <li className="nl-top-candidate"><strong>{name}</strong><span><i>{candidate.scientificName}</i></span>{!korean&&<small>{lookup.state==='loading'?'한국어 이름 찾는 중…':'한국어 이름 미확인'}</small>}<small className="nl-strength">{strength(candidate.score)} · 후보 점수 {Math.round(candidate.score*100)} / 100</small><TaxonDetails lookup={lookup}/>{!demo&&onCandidate&&<button type="button" aria-label={`${name} 이름을 미확정 초안에 반영`} disabled={saving} onClick={()=>onCandidate(0,korean??undefined)}>이 이름으로 기록하기</button>}</li>;
-}
-function CandidateComparison({candidate,index,demo,saving,onCandidate}:{candidate:Candidate;index:number;demo:boolean;saving:boolean;onCandidate?:CandidateAction}){
+function CandidateOption({candidate,index,primary,demo,saving,onCandidate}:{candidate:Candidate;index:number;primary:boolean;demo:boolean;saving:boolean;onCandidate?:CandidateAction}){
  const lookup=useTaxonInfo(demo?null:candidate.scientificName);
  const {story,profile}=candidateSources(candidate);
- const korean=(lookup.info?.level==='species'?lookup.info.koreanName:null)??candidate.koreanName??story?.koreanName??null;
+ const korean=(lookup.info?.level==='species'?lookup.info.koreanName:null)??candidate.koreanName??(primary?null:story?.koreanName)??null;
  const name=korean||candidate.displayName||candidate.scientificName;
  const observations=[story?.fact,story?.story].filter((value):value is string=>Boolean(value));
  const hasFeatures=Boolean(profile?.facts.length||observations.length||story?.seasons?.length);
  return <li className="nl-comparison-candidate">
-  <div><strong>{name}</strong><br/><i>{candidate.scientificName}</i></div>
-  <small>후보 점수 {Math.round(candidate.score*100)} / 100</small>
-  {profile?.facts.length?<dl>{profile.facts.map(fact=><div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>:<>
-   {observations.map(observation=><p key={observation}>{observation}</p>)}
-   {story?.seasons?.map(season=><p key={season.label}><strong>{season.label}</strong> {season.observation}</p>)}
-  </>}
-  {!hasFeatures&&<p>이 후보와 정확히 일치하는 비교 특징 자료가 아직 없어요.</p>}
-  {hasFeatures&&(profile?.sources.length||story?.sources.length)?<details className="nl-comparison-sources"><summary>특징 출처</summary>{(profile?.facts.length?profile.sources:story?.sources??[]).map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a>)}</details>:null}
-  {story?.designation&&<p>지정 정보: <a href={story.designation.url} target="_blank" rel="noreferrer">생태계교란 생물 지정 고시 ↗</a></p>}
-  {story?.caution?<p>주의 자료: <a href={story.caution.url} target="_blank" rel="noreferrer">{story.caution.source} ↗</a></p>:<p className="nl-comparison-absence">이 후보에 연결된 주의 자료가 아직 없어요.</p>}
-  {index>0&&!demo&&onCandidate&&<button type="button" aria-label={`${name} 이름을 미확정 초안에 반영`} disabled={saving} onClick={()=>onCandidate(index,korean??undefined)}>이 이름으로 기록하기</button>}
+  <div><strong>{name}</strong>{name!==candidate.scientificName&&<><br/><i>{candidate.scientificName}</i></>}</div>
+  {!korean&&primary&&<small>{lookup.state==='loading'?'한국어 이름 찾는 중…':'한국어 이름 미확인'}</small>}
+  <small className="nl-strength">후보 점수 {Math.round(candidate.score*100)} / 100</small>
+  {!demo&&onCandidate&&<button type="button" aria-label={`${name} 이름을 미확정 초안에 반영`} disabled={saving} onClick={()=>onCandidate(index,korean??undefined)}>이 이름으로 기록하기</button>}
+  <details className="nl-candidate-evidence"><summary aria-label={`${name}의 특징과 출처 보기`}>특징과 출처 보기</summary>
+   <p>{strength(candidate.score)}</p>
+   {primary&&(story||profile)?<SpeciesStory scientificName={candidate.scientificName} rank="species"/>:<>
+    {profile?.facts.length?<dl>{profile.facts.map(fact=><div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>:<>
+     {observations.map(observation=><p key={observation}>{observation}</p>)}
+     {story?.seasons?.map(season=><p key={season.label}><strong>{season.label}</strong> {season.observation}</p>)}
+    </>}
+    {!hasFeatures&&<p>이 후보와 정확히 일치하는 비교 특징 자료가 아직 없어요.</p>}
+    {hasFeatures&&(profile?.sources.length||story?.sources.length)?<details className="nl-comparison-sources"><summary>특징 출처</summary>{(profile?.facts.length?profile.sources:story?.sources??[]).map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a>)}</details>:null}
+    {story?.designation&&<p>지정 정보: <a href={story.designation.url} target="_blank" rel="noreferrer">생태계교란 생물 지정 고시 ↗</a></p>}
+    {story?.caution&&<p>주의 자료: <a href={story.caution.url} target="_blank" rel="noreferrer">{story.caution.source} ↗</a></p>}
+   </>}
+   {!story?.caution&&<p className="nl-comparison-absence">이 후보에 연결된 주의 자료가 아직 없어요.</p>}
+   <TaxonDetails lookup={lookup}/>
+  </details>
  </li>;
 }
 function CorrectName({currentName,saving,onCorrect}:{currentName:string;saving:boolean;onCorrect:NameCorrection}){
@@ -79,16 +81,14 @@ function CorrectName({currentName,saving,onCorrect}:{currentName:string;saving:b
 export default function DecisionResult({decision,demo=false,saving=false,onCandidate,onCorrect,currentName='',currentScientificName='',onRetake}:{decision:IdentificationDecision;demo?:boolean;saving?:boolean;onCandidate?:CandidateAction;onCorrect?:NameCorrection;currentName?:string;currentScientificName?:string;onRetake?:()=>void}){
  const retake=!demo&&onRetake?<button type="button" disabled={saving} onClick={onRetake}><Camera size={18} aria-hidden="true"/> 다른 각도 사진 추가</button>:null;
  const candidates=decision.state==='candidates'?distinctCandidates(decision.candidates):[];
- const top=decision.state==='candidates'?candidateSources(decision.candidates[0]):null;
+ const candidateList=<ul className="nl-comparison-list">{candidates.map(({candidate,index},position)=><CandidateOption key={index} candidate={candidate} index={index} primary={position===0} demo={demo} saving={saving} onCandidate={onCandidate}/>)}</ul>;
  return <div className="nl-decision" aria-live="polite" aria-atomic="true">
   <span className="nl-decision-label">{demo?'화면 시연 · 실제 분석 아님':'AI 보조 · 전문가 미검수'}</span>
-  {decision.state==='candidates'&&<><h3>이런 생물일 수 있어요</h3><ul><TopCandidate key={decision.candidates[0].scientificName} candidate={decision.candidates[0]} demo={demo} saving={saving} onCandidate={onCandidate}/></ul>
+  {decision.state==='candidates'&&<><h3>이런 생물일 수 있어요</h3>
+   {candidates.length>1?<section className="nl-candidate-comparison" aria-label="후보 특징 비교"><h4>후보 특징 비교하기</h4>{candidateList}</section>:candidateList}
    <p>후보 점수는 유사도 지표이며 정답 확률이 아니에요.</p>
-   {candidates.length>1&&<section className="nl-candidate-comparison" aria-label="후보 특징 비교"><h4>후보 특징 비교하기</h4><p>각 후보가 맞을 때 참고할 수 있는 특징이에요. 사진 속 모습과 비교해 보세요.</p><ul className="nl-comparison-list">{candidates.map(({candidate,index})=><CandidateComparison key={index} candidate={candidate} index={index} demo={demo} saving={saving} onCandidate={onCandidate}/>)}</ul></section>}
+   {candidates.length>1&&<p>각 후보가 맞을 때 참고할 수 있는 특징이에요. 사진 속 모습과 비교해 보세요.</p>}
    <p>전체 모습과 특징이 보이는 가까운 사진 등 다른 각도도 함께 살펴보세요.</p>{retake}
-   <SpeciesStory scientificName={decision.candidates[0].scientificName} rank={top?.story||top?.profile?'species':decision.candidates[0].rank}/>
-   {candidates.length===1&&!top?.story&&!top?.profile&&<p>이 후보와 정확히 일치하는 특징 자료가 아직 없어요.</p>}
-   {candidates.length===1&&!top?.story?.caution&&<p className="nl-comparison-absence">이 후보에 연결된 주의 자료가 아직 없어요.</p>}
   </>}
   {decision.state==='ancestor'&&<><h3>아직 정확한 종은 알 수 없어요</h3><p><strong>{decision.taxon.koreanName||decision.taxon.scientificName}</strong> 수준의 분류만 제안할 수 있어요. 종 이름이 확정된 결과가 아닙니다.</p><p>다른 각도 사진이 필요해요. 잎의 앞뒷면과 전체 모습을 담아 주세요.</p>{retake}</>}
   {decision.state==='abstain'&&<><h3>다른 각도 사진이 필요해요</h3><p>{abstainText[decision.reason]}</p>{retake}</>}

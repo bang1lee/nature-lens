@@ -81,6 +81,7 @@ export const stories: SpeciesStory[] = [
   },
   {
     scientificName: 'Hibiscus syriacus',
+    koreanName: '무궁화',
     reviewStatus: 'unreviewed',
     story: '한 송이는 대개 아침에 피고 저녁에 오므라들지만, 계절 동안 새로운 꽃이 이어져요.',
     symbolism:
@@ -103,6 +104,7 @@ export const stories: SpeciesStory[] = [
   },
   {
     scientificName: 'Pinus densiflora',
+    koreanName: '소나무',
     reviewStatus: 'unreviewed',
     story: '가느다란 잎이 둘씩 모여 난 가지와 붉은빛 나무껍질을 함께 살펴보세요.',
     fact: '바늘 모양 잎을 지닌 늘푸른 나무예요.',
@@ -117,6 +119,7 @@ export const stories: SpeciesStory[] = [
   },
   {
     scientificName: 'Acer palmatum',
+    koreanName: '단풍나무',
     reviewStatus: 'unreviewed',
     story: '손바닥처럼 갈라진 잎을 따라가다 보면 작은 꽃과 날개 달린 열매도 눈에 들어와요.',
     fact: '잎은 마주나고 보통 다섯에서 아홉 갈래로 갈라져요.',

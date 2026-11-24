@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 실행 에이전트 선호(사용자 지정, 2026-11-02): 코딩·수정·검증 위임에는 `gpt-6.1-terra`와 `reasoning_effort: max`를 우선 사용한다. 주 담당자가 파일 소유권·완료 조건을 정하고 결과를 통합 검토한다. 독립 작업만 병렬화하며 모델 사용 불가 시 알린다. 전역 모델 설정·무제한 토큰 소비·앱 내부 식별 모델 변경을 뜻하지 않는다.
 
 로컬에서는 `/Users/light_one/.codex/skills/agent-system-engineering/SKILL.md`를 읽고 필요한 전문 스킬만 연결한다. 해당 경로가 없는 원격 환경은 위 프로젝트 운영 계약을 사용하며 로컬 스킬을 읽었다고 가정하지 않는다.
+
+## 실사용 MVP UI 담당
+
+모바일 관찰·후보 비교·현장 도감의 UI 구현을 위임할 때 프로젝트 역할 `naturelens-mvp-ui`를 사용한다. [실사용 마일스톤과 판정 기준](docs/integration-20261025/system-20261026/field-mvp-20261124/README.md)에서 작업 ID와 근거를 선택한다. [역할 정의](.codex/agents/naturelens-mvp-ui.toml)는 이 Git에 포함된다.

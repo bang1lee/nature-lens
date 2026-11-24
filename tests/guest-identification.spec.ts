@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const userId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 function session(anonymous=true,id=userId){
@@ -53,11 +54,17 @@ test('compares sourced candidates, chooses another and corrects the stored name 
  await photo(page);await consent(page);
  const result=page.getByRole('region',{name:'식별 결과'});
  const comparison=result.getByRole('region',{name:'후보 특징 비교'});
+ await comparison.getByLabel('소나무의 특징과 출처 보기').focus();
+ await page.keyboard.press('Enter');
+ await comparison.getByLabel('잣나무의 특징과 출처 보기').click();
+ await comparison.getByLabel('곰솔의 특징과 출처 보기').click();
  await expect(comparison.getByText('바늘잎 두 개가 한 묶음')).toBeVisible();
  await expect(comparison.getByText('바늘잎이 다섯 개씩 모여 난 모습을 살펴보세요.')).toBeVisible();
  await expect(comparison.getByText('이 후보와 정확히 일치하는 비교 특징 자료가 아직 없어요.')).toBeVisible();
+ await expect(comparison.getByRole('button',{name:'곰솔 이름을 미확정 초안에 반영'})).toBeVisible();
  const original=(await stored())[0];
- await comparison.getByRole('button',{name:'잣나무 이름을 미확정 초안에 반영'}).click();
+ await comparison.getByRole('button',{name:'잣나무 이름을 미확정 초안에 반영'}).focus();
+ await page.keyboard.press('Enter');
  await expect.poll(async()=>(await stored())[0].scientificName).toBe('Pinus koraiensis');
  await result.getByText('이름 직접 수정하기',{exact:true}).click();
  await result.getByLabel('직접 기록할 이름').fill('직접 고친 이름');
@@ -212,4 +219,62 @@ test('identification and public photo publishing cannot run on the same changing
   await expect(page.getByRole('button',{name:'내 기록 보기',exact:true})).toBeDisabled();
   releaseSave();await expect(panel.getByRole('alert')).toBeVisible();
  }finally{releaseIdentify();releaseSave();}
+});
+
+for(const width of [320,390]){
+ test(`distinct candidate choices fit within 844px of the result top at ${width}px`,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:844});
+  await page.route('https://mock.supabase.co/**',route=>new URL(route.request().url()).pathname==='/auth/v1/signup'?route.fulfill({json:session()}):route.fulfill({json:[]}));
+  await page.route('**/capabilities',route=>route.fulfill({json:{groups:['plant'],policyUrl:'https://example.org/privacy'}}));
+  await page.route('**/identify',route=>route.fulfill({json:{state:'candidates',provider:'plantnet',modelVersion:'mock',needsHumanReview:true,candidates:[
+   {scientificName:'Pinus densiflora',commonName:'소나무',score:.8},
+   {scientificName:' pinus  densiflora ',commonName:'소나무',score:.75},
+   {scientificName:'Pinus koraiensis',commonName:'잣나무',score:.7},
+  ]}}));
+  await photo(page);await consent(page);
+  const result=page.getByRole('region',{name:'식별 결과'});
+  const first=result.getByRole('button',{name:'소나무 이름을 미확정 초안에 반영'});
+  const second=result.getByRole('button',{name:'잣나무 이름을 미확정 초안에 반영'});
+  await expect(first).toBeVisible();await expect(second).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const top=(await result.boundingBox())!.y;
+  const firstName=(await result.getByText('소나무',{exact:true}).boundingBox())!;
+  const secondName=(await result.getByText('잣나무',{exact:true}).boundingBox())!;
+  const firstBox=(await first.boundingBox())!;const secondBox=(await second.boundingBox())!;
+  const firstNameBottom=firstName.y+firstName.height-top,secondNameBottom=secondName.y+secondName.height-top;
+  const firstBottom=firstBox.y+firstBox.height-top,secondBottom=secondBox.y+secondBox.height-top;
+  console.log(JSON.stringify({width,firstNameBottom,secondNameBottom,firstBottom,secondBottom}));
+  await result.screenshot({path:testInfo.outputPath(`candidates-${width}.png`)});
+  expect(firstNameBottom).toBeLessThanOrEqual(844);
+  expect(secondNameBottom).toBeLessThanOrEqual(844);
+  expect(firstBottom).toBeLessThanOrEqual(844);
+  expect(secondBottom).toBeLessThanOrEqual(844);
+  expect((await new AxeBuilder({page}).include('[role="region"][aria-label="식별 결과"]').withTags(['wcag2a','wcag2aa']).analyze()).violations).toEqual([]);
+  expect(await result.getByRole('button',{name:'소나무 이름을 미확정 초안에 반영'}).count()).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await second.click();
+  await expect.poll(()=>page.evaluate(()=>new Promise<string>((resolve,reject)=>{const open=indexedDB.open('nature-lens-v1',2);open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,tx=db.transaction('observations'),all=tx.objectStore('observations').getAll();all.onsuccess=()=>resolve(all.result[0]?.scientificName);tx.oncomplete=()=>db.close();};}))).toBe('Pinus koraiensis');
+ });
+}
+
+test('long candidate labels stay readable and keep the first two choices near the result top',async({page})=>{
+ await page.setViewportSize({width:320,height:844});
+ const firstName='긴잎식물'.repeat(15),secondName='넓은잎식물'.repeat(12);
+ const firstScientific=`Genus ${'longspecies'.repeat(5)}`,secondScientific=`Genus ${'otherspecies'.repeat(5)}`;
+ await page.route('https://mock.supabase.co/**',route=>new URL(route.request().url()).pathname==='/auth/v1/signup'?route.fulfill({json:session()}):route.fulfill({json:[]}));
+ await page.route('**/capabilities',route=>route.fulfill({json:{groups:['plant'],policyUrl:'https://example.org/privacy'}}));
+ await page.route('**/identify',route=>route.fulfill({json:{state:'candidates',provider:'plantnet',modelVersion:'mock',needsHumanReview:true,candidates:[
+  {scientificName:firstScientific,commonName:firstName,score:.8},{scientificName:secondScientific,commonName:secondName,score:.7},
+ ]}}));
+ await photo(page);await consent(page);
+ const result=page.getByRole('region',{name:'식별 결과'});
+ const first=result.getByRole('button',{name:`${firstName} 이름을 미확정 초안에 반영`});
+ const second=result.getByRole('button',{name:`${secondName} 이름을 미확정 초안에 반영`});
+ await expect(first).toBeVisible();await expect(second).toBeVisible();
+ await page.evaluate(()=>document.fonts.ready);
+ const top=(await result.boundingBox())!.y,box=(await second.boundingBox())!;
+ const bottom=box.y+box.height-top;
+ console.log(JSON.stringify({width:320,longLabelsSecondBottom:bottom}));
+ expect(bottom).toBeLessThanOrEqual(844);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

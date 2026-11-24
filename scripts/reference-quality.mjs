@@ -195,6 +195,15 @@ async function interaction(width) {
     const alternativeBox = await alternative.boundingBox();
     const alternativeBottom = regionBox && alternativeBox ? Math.round(alternativeBox.y + alternativeBox.height - regionBox.y) : null;
     check('alternative candidate visible', await alternative.isVisible(), `additional taps to reveal: ${revealTaps}; candidate name bottom from result top: ${alternativeBottom}px; viewport height: 844px`);
+    const choices = resultRegion.getByRole('button', { name: /이름을 미확정 초안에 반영$/ });
+    const bounds = await choices.evaluateAll(nodes => nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return { name: node.getAttribute('aria-label'), left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    }));
+    (report.candidateChoices ??= []).push({
+      width, viewportHeight: page.viewportSize().height, revealTaps,
+      controls: bounds.map(b => ({ ...b, top: Math.round(b.top - regionBox.y), bottom: Math.round(b.bottom - regionBox.y) })),
+    });
     await screen(page,'candidate-expanded',width);
     await page.getByRole('button',{name:'곰솔 이름을 미확정 초안에 반영'}).tap();
     await page.waitForFunction(() => new Promise((resolve,reject) => {const q=indexedDB.open('nature-lens-v1',2);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,r=db.transaction('observations').objectStore('observations').getAll();r.onsuccess=()=>{db.close();resolve(r.result[0]?.species==='곰솔'&&r.result[0]?.aiAssisted===true);};};}), null, {timeout:5000});

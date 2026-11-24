@@ -35,9 +35,10 @@ test('unconfigured gateway preserves manual record and reduced motion',async({pa
 test('error does not overwrite and cancellation ignores late result',async({page})=>{
  await mockSession(page);await page.route('**/capabilities',r=>r.fulfill({json:{groups:['plant','insect'],policyUrl:'https://example.org/privacy'}}));
  await record(page);await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
- await page.route('**/identify',r=>r.fulfill({status:429,json:{error:'quota'}}));await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();await expect(page.getByRole('status')).toContainText('한도');
+ const status=page.getByRole('region',{name:'바로 확인하기'}).getByRole('status');
+ await page.route('**/identify',r=>r.fulfill({status:429,json:{error:'quota'}}));await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();await expect(status).toContainText('한도');
  await page.unroute('**/identify');await page.route('**/identify',async r=>{await new Promise(resolve=>setTimeout(resolve,600));await r.fulfill({json:result}).catch(()=>{});});
- await page.getByText('다시 식별하기',{exact:true}).click();await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();await page.getByRole('button',{name:'대기 취소'}).click();await expect(page.getByRole('status')).toContainText('취소');
+ await page.getByText('다시 식별하기',{exact:true}).click();await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();await page.getByRole('button',{name:'대기 취소'}).click();await expect(status).toContainText('취소');
  await page.waitForTimeout(750);await expect(page.getByRole('button',{name:/무당벌레 테스트/})).toHaveCount(0);await expect(page.locator('.m-species')).toContainText('나중에');
 });
 

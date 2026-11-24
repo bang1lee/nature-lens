@@ -7,6 +7,7 @@ import { estimatePhotoLight, seasonForMonth, type LightEstimate } from '@/lib/fi
 import { readLibrary, saveObservation } from '@/lib/storage';
 import './field-notes.css';
 import ExpertRequest from './ExpertRequest';
+import AmbientLightMeter from './AmbientLightMeter';
 
 function estimate(photo: string): Promise<LightEstimate> {
   return new Promise((resolve, reject) => {
@@ -226,6 +227,7 @@ const FieldNotes = forwardRef<
             ))}
           </ul>
         )}
+        <AmbientLightMeter />
         <label>
           사진 밝기 추정
           <select value={light} onChange={(e) => setLight(e.target.value as LightEstimate | '')}>

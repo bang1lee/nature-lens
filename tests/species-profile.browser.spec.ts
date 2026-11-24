@@ -25,6 +25,7 @@ test('field result displays the sourced profile for the exact candidate', async 
   await page.getByLabel('인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다').check();
   await page.getByRole('button', { name: '가입 없이 바로 확인하기' }).click();
 
+  await page.getByLabel('소나무의 특징과 출처 보기').click();
   const profile = page.getByLabel('후보 종 이야기');
   await expect(profile.getByText('바늘잎 두 개가 한 묶음')).toBeVisible();
   await expect(profile.getByText('종의 자연 분포를 넓게 나타낸 것으로, 이 관찰의 위치가 아니에요.')).toBeVisible();
