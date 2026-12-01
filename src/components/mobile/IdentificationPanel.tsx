@@ -1,25 +1,68 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {LoaderCircle,MoonStar,Sparkles} from 'lucide-react';
-import {isLocalApp,localEndpoint,localCapabilitySchema,requestLocalIdentification} from '@/lib/ai/local-client';
-import {cloudConfig} from '@/lib/cloud/config';
-import {getSupabase} from '@/lib/cloud/client';
-import {getOrCreateGuestSession} from '@/lib/cloud/guest-session';
-import {checkIdentificationService,type ServiceReadiness} from '@/lib/ai/readiness';
+import {isLocalApp,localEndpoint,localCapabilitySchema,requestLocalIdentification} from '../../lib/ai/local-client';
+import {cloudConfig} from '../../lib/cloud/config';
+import {getSupabase} from '../../lib/cloud/client';
+import {getOrCreateGuestSession} from '../../lib/cloud/guest-session';
+import {checkIdentificationService,type ServiceReadiness} from '../../lib/ai/readiness';
 import DecisionResult from './DecisionResult';
-import {fromGatewayResult,type IdentificationDecision} from '@/lib/ai/decision';
-import {candidateDraft} from '@/lib/ai/apply';
-import {identificationEndpoint,requestIdentification} from '@/lib/ai/client';
-import type {IdentificationCandidate} from '@/lib/ai/contract';
-import type {Observation} from '@/lib/domain';
-import {readLibrary,saveObservation} from '@/lib/storage';
+import {fromGatewayResult,type IdentificationDecision} from '../../lib/ai/decision';
+import {candidateDraft} from '../../lib/ai/apply';
+import {identificationEndpoint,requestIdentification} from '../../lib/ai/client';
+import type {IdentificationCandidate} from '../../lib/ai/contract';
+import type {Observation} from '../../lib/domain';
+import {readLibrary,saveObservation} from '../../lib/storage';
 import DiscoveryPanel from './DiscoveryPanel';
-import {preparePhoto} from '@/lib/image';
+import {preparePhoto} from '../../lib/image';
 import ExpertRequest from './ExpertRequest';
+import {
+  DEFAULT_HARD_TIMEOUT_MS,
+  TIMEOUT_GUIDANCE_MESSAGE,
+  classifyIdentificationError,
+  measureVisiblePaint,
+  monotonicNow,
+  recordAttemptTelemetry,
+  roundDurationMs,
+  type AttemptTelemetry,
+  type VisiblePaintResult,
+} from '../../lib/ai/telemetry';
 
-export type IdentificationIntent={consume:()=>boolean;cancel:()=>void;isPending:()=>boolean};
-type Props={draft?:boolean;hideChoice?:boolean;hideExpertRequest?:boolean;onRetake?:()=>void;onBusyChange?:(busy:boolean)=>void;record:Observation;onApplied:(record:Observation)=>void;startIntent?:IdentificationIntent};
-function ImmediateIdentification({record,onApplied,draft=false,onBusyChange,onRetake,startIntent,hideExpertRequest=false}:Props) {
+export type IdentificationIntent={
+  consume:()=>boolean;
+  cancel:()=>void;
+  isPending:()=>boolean;
+  startedAt?:number;
+  entryPath?:'quick_capture'|'saved_record';
+};
+
+type IdentifyTrigger={
+  startedAt?:number;
+  entryPath?:'quick_capture'|'saved_record';
+};
+
+type Props={
+  draft?:boolean;
+  hideChoice?:boolean;
+  hideExpertRequest?:boolean;
+  onRetake?:()=>void;
+  onBusyChange?:(busy:boolean)=>void;
+  record:Observation;
+  onApplied:(record:Observation)=>void;
+  startIntent?:IdentificationIntent;
+  hardTimeoutMs?:number;
+};
+
+function ImmediateIdentification({
+  record,
+  onApplied,
+  draft=false,
+  onBusyChange,
+  onRetake,
+  startIntent,
+  hideExpertRequest=false,
+  hardTimeoutMs=DEFAULT_HARD_TIMEOUT_MS,
+}:Props) {
  const [mode,setMode]=useState<'local'|'external'>('external');
  const [localReady,setLocalReady]=useState(false);const [localApp,setLocalApp]=useState(false);
  const [group,setGroup]=useState<'plant'|'insect'>(record.taxonGroup==='insect'?'insect':'plant');
@@ -31,20 +74,77 @@ function ImmediateIdentification({record,onApplied,draft=false,onBusyChange,onRe
  const [message,setMessage]=useState('');
  const [decision,setDecision]=useState<IdentificationDecision|null>(record.aiIdentification?.decision||null);
  const controller=useRef<AbortController|null>(null);const mounted=useRef(true);const flight=useRef(false);
+ const attemptSeq=useRef(0);
+ const activeAttempt=useRef<{seq:number;cancel:(reason:string)=>void}|null>(null);
+ const pendingTelemetry=useRef<{seq:number;paintStartedAt:number;finalize:(paint:VisiblePaintResult,visibleAt:number)=>void;done:()=>void}|null>(null);
+ const recordIdentity=useRef(`${record.id}\0${record.photo}`);
  const resultRegion=useRef<HTMLDivElement>(null);const focusFirstResult=useRef(Boolean(startIntent?.isPending()));
  useEffect(()=>{
-  if(!decision||!focusFirstResult.current)return;
-  focusFirstResult.current=false;
-  const active=document.activeElement;
-  if(active instanceof HTMLElement&&active.matches('button,a,input,select,textarea,summary'))return;
-  resultRegion.current?.focus({preventScroll:true});
-  resultRegion.current?.scrollIntoView({block:'nearest',behavior:'auto'});
+  if(!decision)return;
+  if(focusFirstResult.current){
+   focusFirstResult.current=false;
+   const active=document.activeElement;
+   if(!(active instanceof HTMLElement&&active.matches('button,a,input,select,textarea,summary'))){
+    resultRegion.current?.focus({preventScroll:true});
+    resultRegion.current?.scrollIntoView({block:'nearest',behavior:'auto'});
+   }
+  }
+  const pending=pendingTelemetry.current;
+  if(!pending)return;
+  pendingTelemetry.current=null;
+  const {seq,paintStartedAt,finalize,done}=pending;
+  void measureVisiblePaint(()=>resultRegion.current).then(paint=>{
+   try{
+    if(!mounted.current||attemptSeq.current!==seq)return;
+    const finishedAt=monotonicNow();
+    finalize({...paint,paintMs:roundDurationMs(finishedAt-paintStartedAt)},finishedAt);
+   }finally{
+    done();
+   }
+  });
  },[decision]);
+ useEffect(()=>{
+  const nextIdentity=`${record.id}\0${record.photo}`;
+  if(recordIdentity.current===nextIdentity)return;
+  recordIdentity.current=nextIdentity;
+  pendingTelemetry.current?.done();
+  pendingTelemetry.current=null;
+  if(activeAttempt.current){
+   activeAttempt.current.cancel('record_changed');
+  }else{
+   ++attemptSeq.current;
+   controller.current?.abort();
+   controller.current=null;
+   flight.current=false;
+   onBusyChange?.(false);
+   setBusy(false);
+  }
+  setSaving(false);
+  setMessage('');
+  setGroup(record.taxonGroup==='insect'?'insect':'plant');
+  setDecision(record.aiIdentification?.decision||null);
+  focusFirstResult.current=Boolean(startIntent?.isPending());
+ },[record.id,record.photo]);
  useEffect(()=>{
   mounted.current=true;
   const c=new AbortController();
   if(isLocalApp()){setLocalApp(true);void fetch(`${localEndpoint}/capabilities`,{signal:c.signal,credentials:'omit',cache:'no-store'}).then(r=>r.json()).then(raw=>{localCapabilitySchema.parse(raw);setLocalReady(true);if(!cloudConfig.enabled){startIntent?.cancel();setConsent(false);setNoPeople(false);setMode('local');}}).catch(()=>{});}
-  return ()=>{mounted.current=false;c.abort();controller.current?.abort();onBusyChange?.(false);};
+  return ()=>{
+   mounted.current=false;
+   pendingTelemetry.current?.done();
+   pendingTelemetry.current=null;
+   if(activeAttempt.current){
+    activeAttempt.current.cancel('unmounted');
+   }else{
+    ++attemptSeq.current;
+    c.abort();
+    controller.current?.abort();
+    controller.current=null;
+    flight.current=false;
+    onBusyChange?.(false);
+   }
+   c.abort();
+  };
  },[]);
  useEffect(()=>{
   const c=new AbortController();let active=true;setService({state:'checking'});
@@ -52,38 +152,199 @@ function ImmediateIdentification({record,onApplied,draft=false,onBusyChange,onRe
   return()=>{active=false;c.abort();};
  },[probeAttempt]);
  const ready=!record.demo&&(mode==='local'?localReady:Boolean(identificationEndpoint&&cloudConfig.enabled&&groups.includes(group)&&policy));
- async function identify(){
+ async function identify(trigger?:IdentifyTrigger){
   if(!ready||!consent||!noPeople||flight.current)return;
-  if(mode==='external'&&!navigator.onLine){setMessage('오프라인이에요. 연결 후 다시 시도해 주세요.');return;}
+  const entryPath=trigger?.entryPath??'saved_record';
+  const clickedAt=trigger?.startedAt??monotonicNow();
+  if(mode==='external'&&!navigator.onLine){
+   setMessage('오프라인이에요. 연결 후 다시 시도해 주세요.');
+   recordAttemptTelemetry({
+    attemptId:crypto.randomUUID(),
+    entryPath,
+    mode,
+    taxonGroup:group,
+    outcome:'unavailable',
+    reason:'offline',
+    tabVisible:typeof document!=='undefined'&&document.visibilityState==='visible',
+    visibleInViewport:false,
+    durations:{
+     saveOrReadyMs:roundDurationMs(monotonicNow()-clickedAt),
+     authMs:0,
+     preparePhotoMs:0,
+     requestMs:0,
+     paintMs:0,
+     totalToVisibleMs:roundDurationMs(monotonicNow()-clickedAt),
+    },
+   });
+   return;
+  }
+  const attemptId=crypto.randomUUID();
+  const seq=++attemptSeq.current;
+  const identifyStartedAt=monotonicNow();
+  const saveOrReadyMs=roundDurationMs(identifyStartedAt-clickedAt);
   flight.current=true;onBusyChange?.(true);const c=new AbortController();controller.current=c;setBusy(true);setMessage('');setDecision(null);
+  let authMs=0,preparePhotoMs=0,requestMs=0;
+  let stage:'auth'|'prepare'|'request'|'done'='auth';
+  let stageStartedAt=identifyStartedAt;
+  let settled=false;
+  let telemetryRecorded=false;
+  let slowTimer:ReturnType<typeof setTimeout>|undefined;
+  let hardTimer:ReturnType<typeof setTimeout>|undefined;
+
+  const isCurrent=()=>mounted.current&&attemptSeq.current===seq&&controller.current===c&&!c.signal.aborted&&!settled;
+  const clearTimers=()=>{
+   if(slowTimer!==undefined){clearTimeout(slowTimer);slowTimer=undefined;}
+   if(hardTimer!==undefined){clearTimeout(hardTimer);hardTimer=undefined;}
+  };
+  const finalizeStageDuration=()=>{
+   const elapsed=roundDurationMs(monotonicNow()-stageStartedAt);
+   if(stage==='auth')authMs=elapsed;
+   else if(stage==='prepare')preparePhotoMs=elapsed;
+   else if(stage==='request')requestMs=elapsed;
+   stage='done';
+  };
+  const recordTerminal=(outcome:AttemptTelemetry['outcome'],reason:string|undefined,paint:{visibleInViewport:boolean;tabVisible:boolean;paintMs:number},visibleAt:number)=>{
+   if(telemetryRecorded)return;
+   telemetryRecorded=true;
+   recordAttemptTelemetry({
+    attemptId,
+    entryPath,
+    mode,
+    taxonGroup:group,
+    outcome,
+    ...(reason?{reason}:{}),
+    tabVisible:paint.tabVisible,
+    visibleInViewport:paint.visibleInViewport,
+    durations:{
+     saveOrReadyMs,
+     authMs,
+     preparePhotoMs,
+     requestMs,
+     paintMs:paint.paintMs,
+     totalToVisibleMs:roundDurationMs(visibleAt-clickedAt),
+    },
+   });
+  };
+  const releaseUiLock=()=>{
+   if(activeAttempt.current?.seq===seq)activeAttempt.current=null;
+   if(controller.current===c){
+    controller.current=null;
+    flight.current=false;
+    onBusyChange?.(false);
+    if(mounted.current)setBusy(false);
+   }
+  };
+  const schedulePaintTelemetry=(
+   targetSeq:number,
+   outcome:AttemptTelemetry['outcome'],
+   reason:string|undefined,
+  )=>{
+   let resolvePaint!:()=>void;
+   const paintDone=new Promise<void>(resolve=>{resolvePaint=resolve;});
+   pendingTelemetry.current={
+    seq:targetSeq,
+    paintStartedAt:monotonicNow(),
+    finalize:(paint,visibleAt)=>recordTerminal(outcome,reason,paint,visibleAt),
+    done:resolvePaint,
+   };
+   return paintDone;
+  };
+  const cancelAttempt=(reason:string)=>{
+   if(settled)return;
+   settled=true;
+   clearTimers();
+   finalizeStageDuration();
+   if(attemptSeq.current<=seq)attemptSeq.current=seq+1;
+   pendingTelemetry.current?.done();
+   pendingTelemetry.current=null;
+   c.abort();
+   releaseUiLock();
+   const tabVisible=typeof document!=='undefined'&&document.visibilityState==='visible';
+   recordTerminal('cancelled',reason,{visibleInViewport:false,tabVisible,paintMs:0},monotonicNow());
+  };
+  activeAttempt.current={seq,cancel:cancelAttempt};
+
   // The free identification host sleeps when idle; say so instead of looking stuck.
-  const slow=setTimeout(()=>{if(mounted.current&&controller.current===c)setMessage('처음 연결은 30초쯤 걸릴 수 있어요. 사진은 그대로예요.');},8000);
+  slowTimer=setTimeout(()=>{if(isCurrent())setMessage('처음 연결은 30초쯤 걸릴 수 있어요. 사진은 그대로예요.');},8000);
+  hardTimer=setTimeout(()=>{
+   if(!isCurrent())return;
+   settled=true;
+   clearTimers();
+   finalizeStageDuration();
+   const postTimeoutSeq=++attemptSeq.current;
+   c.abort();
+   releaseUiLock();
+   const timeoutDecision:IdentificationDecision={state:'unavailable',reason:'timeout',retryable:true,needsHumanReview:true};
+   void schedulePaintTelemetry(postTimeoutSeq,'timeout','timeout');
+   setDecision(timeoutDecision);
+   setMessage(TIMEOUT_GUIDANCE_MESSAGE);
+  },Math.max(1,hardTimeoutMs));
+
   try{
    let token='';
    if(mode==='external'){const client=await getSupabase();const {session}=await getOrCreateGuestSession(client);token=session.access_token;}
-   if(c.signal.aborted)return;
+   authMs=roundDurationMs(monotonicNow()-stageStartedAt);
+   if(!isCurrent())return;
+   stage='prepare';stageStartedAt=monotonicNow();
    const [prefix,encoded]=record.photo.split(',');
    const bytes=Uint8Array.from(atob(encoded),char=>char.charCodeAt(0));
    const photo=await preparePhoto(new File([bytes],'observation',{type:prefix.slice(5).split(';')[0]}));
-   if(c.signal.aborted)return;
+   preparePhotoMs=roundDurationMs(monotonicNow()-stageStartedAt);
+   if(!isCurrent())return;
+   stage='request';stageStartedAt=monotonicNow();
    const input={requestId:crypto.randomUUID(),observationId:record.id,photo,taxonGroup:group,transmissionConsent:true,noPeople:true};
    const started=performance.now();
    const local=mode==='local'?await requestLocalIdentification(input,c.signal):null;
    const answer=local?null:await requestIdentification(identificationEndpoint!,token,input,c.signal);
+   requestMs=roundDurationMs(monotonicNow()-stageStartedAt);
+   stage='done';
+   if(!isCurrent())return;
+   settled=true;
+   clearTimers();
    const next=local?.decision||fromGatewayResult(answer!);
-   if(!c.signal.aborted&&mounted.current){
-    setDecision(next);
-    const updated={...record,taxonGroup:group,aiIdentification:{decision:next,analyzedAt:new Date().toISOString(),elapsedMs:Math.round(performance.now()-started)}};
-    if(draft){onApplied(updated);return;}
-    await saveObservation(updated,record.updatedAt);
-    const latest=(await readLibrary()).observations.find(o=>o.id===record.id);
-    if(!c.signal.aborted&&mounted.current&&latest){onApplied(latest);setMessage(local?`이 Mac에서 분석했어요 · ${local.metrics.elapsedMs}ms · 외부 API 비용 $0 (기기 비용 제외)`:'분석 결과를 기록에 보관했어요.');}
+   const outcome:AttemptTelemetry['outcome']=next.state==='candidates'?'candidates':next.state==='unavailable'?(next.reason==='timeout'?'timeout':'unavailable'):'abstain';
+   const reason=next.state==='candidates'?undefined:next.state==='ancestor'?'ancestor':next.reason;
+   const paintDone=schedulePaintTelemetry(seq,outcome,reason);
+   setDecision(next);
+   const updated={...record,taxonGroup:group,aiIdentification:{decision:next,analyzedAt:new Date().toISOString(),elapsedMs:Math.round(performance.now()-started)}};
+   if(draft){
+    releaseUiLock();
+    await paintDone;
+    if(!mounted.current||attemptSeq.current!==seq)return;
+    onApplied(updated);
+    return;
    }
-  }catch(error){if(mounted.current&&!c.signal.aborted){setDecision({state:'unavailable',reason:error instanceof Error&&error.name==='TimeoutError'?'timeout':error instanceof Error&&error.message.includes('로그인')?'unauthorized':error instanceof Error&&error.message.includes('한도')?'quota':error instanceof Error&&error.message.includes('준비되지')?'not_configured':error instanceof Error&&error.name==='ZodError'?'invalid_response':'network',retryable:true,needsHumanReview:true});setMessage(error instanceof Error&&error.name==='TimeoutError'?'응답 시간이 길어 중단했어요. 수동 기록을 계속할 수 있어요.':error instanceof Error&&error.message.includes('로그인')?'식별 연결을 확인하지 못했어요. 다시 시도해 주세요.':error instanceof Error?error.message:'연결하지 못했어요.');}}
-  finally{clearTimeout(slow);if(controller.current===c){flight.current=false;onBusyChange?.(false);if(mounted.current)setBusy(false);}}
+   await saveObservation(updated,record.updatedAt);
+   if(!mounted.current||attemptSeq.current!==seq)return;
+   const latest=(await readLibrary()).observations.find(o=>o.id===record.id);
+   if(!mounted.current||attemptSeq.current!==seq)return;
+   releaseUiLock();
+   await paintDone;
+   if(!mounted.current||attemptSeq.current!==seq)return;
+   if(latest){onApplied(latest);setMessage(local?`이 Mac에서 분석했어요 · ${local.metrics.elapsedMs}ms · 외부 API 비용 $0 (기기 비용 제외)`:'분석 결과를 기록에 보관했어요.');}
+  }catch(error){
+   if(!isCurrent())return;
+   settled=true;
+   clearTimers();
+   finalizeStageDuration();
+   const classified=classifyIdentificationError(error);
+   const paintDone=schedulePaintTelemetry(seq,classified.outcome,classified.reason);
+   setDecision({state:'unavailable',reason:classified.reason,retryable:true,needsHumanReview:true});
+   setMessage(classified.message);
+   releaseUiLock();
+   await paintDone;
+  }
+  finally{
+   clearTimers();
+   if(attemptSeq.current===seq)releaseUiLock();
+  }
  }
  const identifyRef=useRef(identify);identifyRef.current=identify;
- useEffect(()=>{if(mode==='external'&&ready&&consent&&noPeople&&startIntent?.consume())void identifyRef.current();},[mode,ready,consent,noPeople,startIntent]);
+ useEffect(()=>{
+  if(mode==='external'&&ready&&consent&&noPeople&&startIntent?.consume()){
+   void identifyRef.current({startedAt:startIntent.startedAt,entryPath:startIntent.entryPath??'quick_capture'});
+  }
+ },[mode,ready,consent,noPeople,startIntent]);
  async function apply(candidate:IdentificationCandidate){
   if(flight.current||decision?.state!=='candidates')return;flight.current=true;setSaving(true);onBusyChange?.(true);setMessage('');
   try{
@@ -114,8 +375,8 @@ function ImmediateIdentification({record,onApplied,draft=false,onBusyChange,onRe
    <label className="m-identify-check"><input type="checkbox" checked={noPeople} disabled={busy||saving} onChange={e=>{if(!e.target.checked)startIntent?.cancel();setNoPeople(e.target.checked);}}/>인물과 개인정보가 없는 사진입니다</label>
    <label className="m-identify-check"><input type="checkbox" checked={consent} disabled={busy||saving} onChange={e=>{if(!e.target.checked)startIntent?.cancel();setConsent(e.target.checked);}}/>{mode==='local'?'이 Mac에서 사진을 분석하는 데 동의합니다':'사진 전송과 처리 안내에 동의합니다'}</label>
   </>}
-  <button type="button" className="m-secondary" disabled={!ready||!consent||!noPeople||busy||saving} onClick={()=>void identify()}>{busy?<><LoaderCircle className="spin" size={18}/> 이름 후보 찾는 중</>:'이름 후보 찾기'}</button>
-  {busy&&<button type="button" className="m-text" onClick={()=>{controller.current?.abort();controller.current=null;flight.current=false;onBusyChange?.(false);setBusy(false);setMessage('대기를 취소했어요. 이미 전송된 사진의 처리는 완료될 수 있어요.');}}>대기 취소</button>}
+  <button type="button" className="m-secondary" disabled={!ready||!consent||!noPeople||busy||saving} onClick={()=>void identify({startedAt:monotonicNow(),entryPath:'saved_record'})}>{busy?<><LoaderCircle className="spin" size={18}/> 이름 후보 찾는 중</>:'이름 후보 찾기'}</button>
+  {busy&&<button type="button" className="m-text" onClick={()=>{if(activeAttempt.current){activeAttempt.current.cancel('user_cancelled');}else{++attemptSeq.current;controller.current?.abort();controller.current=null;flight.current=false;onBusyChange?.(false);setBusy(false);}setMessage('대기를 취소했어요. 이미 전송된 사진의 처리는 완료될 수 있어요.');}}>대기 취소</button>}
  </>;
  return <section className="m-identify" aria-labelledby="identify-title">
   <h2 id="identify-title"><Sparkles size={20} aria-hidden="true"/> 바로 확인하기</h2>

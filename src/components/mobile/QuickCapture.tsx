@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import IdentificationPanel, {IdentificationChoice,type IdentificationIntent} from './IdentificationPanel';
 import WebCamera from './WebCamera';
-import {reobservationContext} from '@/lib/reobservation';
+import {reobservationContext} from '../../lib/reobservation';
 import { ImagePlus, LoaderCircle, Smartphone, X } from 'lucide-react';
 import {BetaPublish} from './BetaPhotos';
-import { newObservation, type Observation } from '@/lib/domain';
-import { preparePhoto } from '@/lib/image';
-import { saveObservation } from '@/lib/storage';
-import { REGIONS, coarsePoint, type PrivateLocation } from '@/lib/location';
+import { newObservation, type Observation } from '../../lib/domain';
+import { preparePhoto } from '../../lib/image';
+import { saveObservation } from '../../lib/storage';
+import { REGIONS, coarsePoint, type PrivateLocation } from '../../lib/location';
 
 type Props = { reobserveFrom?: Observation | null; onClose: () => void; onSaved: (record: Observation, opened?: boolean) => void; onRetake?: (record: Observation) => void };
 
@@ -81,13 +81,14 @@ export default function QuickCapture({ onClose, onSaved, onRetake, reobserveFrom
     if (!photo || busy || locating || identifying) return;
     if(continueFlow && identificationTiming==='now' && (!identifyConsent||taxonGroup==='other'))return;
     if(reobserveFrom && !sameSubject){setError('같은 개체를 다시 관찰한 것인지 확인해 주세요.');return;}
+    const clickedAt = continueFlow && identificationTiming === 'now' ? performance.now() : undefined;
     setBusy(true); setError('');
     try {
       const record = { ...draftBase, identificationTiming, aiIdentification:analysis, scientificName, aiAssisted, ...(reobserveFrom ? reobservationContext(reobserveFrom) : {}), date:observedDate, photo, title: name.trim() || '오늘 만난 자연', species: name.trim(), notes: notes.trim(), taxonGroup, ...(region ? {region} : {}), ...(position && matches ? {publicGrid:coarsePoint(position.latitude, position.longitude)} : {}) };
       const stored = await saveObservation(record, null, position && matches && keepPrecise ? position : null);
       if(continueFlow){
         let available=identificationTiming==='now';
-        setStartIntent(available?{isPending:()=>available,cancel:()=>{available=false;},consume:()=>{if(!available)return false;available=false;return true;}}:undefined);
+        setStartIntent(available?{isPending:()=>available,cancel:()=>{available=false;},consume:()=>{if(!available)return false;available=false;return true;},startedAt:clickedAt,entryPath:'quick_capture'}:undefined);
         setSavedRecord(stored);window.scrollTo(0,0);
       }else onSaved(stored);
     } catch (e) { setError(e instanceof Error ? e.message : '저장하지 못했어요. 사진을 유지한 채 다시 시도할 수 있어요.'); }
