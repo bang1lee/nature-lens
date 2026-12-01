@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "status": "editorial_draft",
+  "sourcesCheckedOn": "2026-11-27",
+  "species": [
+    {
+      "scientificName": "Hibiscus syriacus",
+      "koreanName": "무궁화",
+      "rank": "species",
+      "firstClue": "잎은 흔히 세 갈래이고 가장자리에 톱니가 있어요.",
+      "nextObservation": "꽃이 보이던 자리에 가을에는 무엇이 남았나요?",
+      "facts": [
+        {
+          "field": "type",
+          "value": "낙엽성 관목",
+          "scope": "종",
+          "sourceId": "rhs"
+        },
+        {
+          "field": "matureHeight",
+          "value": {
+            "min": 2.5,
+            "max": 4,
+            "unit": "m"
+          },
+          "scope": "RHS 재배 조건에서의 성숙 높이",
+          "sourceId": "rhs"
+        },
+        {
+          "field": "timeToMaturity",
+          "value": {
+            "min": 10,
+            "max": 20,
+            "unit": "year"
+          },
+          "scope": "영국 원예 자료의 성숙 소요 기간",
+          "sourceId": "rhs"
+        },
+        {
+          "field": "leaf",
+          "value": "봄·여름 잎은 녹색이며 흔히 세 갈래로 갈라짐",
+          "scope": "종",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "fruit",
+          "value": "익으면 다섯 조각으로 벌어지는 삭과",
+          "scope": "종",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "flowerVisitors",
+          "value": "벌·나비가 꽃을 찾을 수 있음",
+          "scope": "종 자료. 해당 관찰지의 실제 방문은 별도 관찰",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "light",
+          "value": "햇빛이 잘 드는 곳 또는 부분 그늘",
+          "scope": "재배 환경",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "hardiness",
+          "value": "H5",
+          "scope": "RHS 영국 재배 조건",
+          "sourceId": "rhs"
+        },
+        {
+          "field": "propagation",
+          "value": "일부 목질화된 가지의 삽목 가능",
+          "scope": "재배 개체",
+          "sourceId": "rhs"
+        },
+        {
+          "field": "classification",
+          "value": [
+            "Streptophyta",
+            "Equisetopsida",
+            "Magnoliidae",
+            "Malvales",
+            "Malvaceae",
+            "Hibiscus",
+            "Hibiscus syriacus"
+          ],
+          "scope": "Kew 문·강·아강·목·과·속·종",
+          "sourceId": "kew"
+        }
+      ],
+      "sources": {
+        "ncsu": "https://plants.ces.ncsu.edu/plants/hibiscus-syriacus/",
+        "rhs": "https://www.rhs.org.uk/plants/40530/hibiscus-syriacus/details",
+        "kew": "https://powo.science.kew.org/taxon/560890-1"
+      }
+    },
+    {
+      "scientificName": "Acer palmatum",
+      "koreanName": "단풍나무",
+      "rank": "species",
+      "firstClue": "마주 난 잎이 손바닥처럼 갈라져요.",
+      "nextObservation": "같은 가지에서 잎과 날개 달린 열매가 함께 보이나요?",
+      "facts": [
+        {
+          "field": "type",
+          "value": "낙엽성 작은 나무",
+          "scope": "종",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "leaf",
+          "value": "손 모양으로 갈라지고 마주나는 잎",
+          "scope": "종",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "fruit",
+          "value": "날개 달린 열매",
+          "scope": "종",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "propagation",
+          "value": "접붙이기가 권장 방법으로 제시됨",
+          "scope": "다른 방법의 불가능을 뜻하지 않음",
+          "sourceId": "ncsu"
+        }
+      ],
+      "sources": {
+        "ncsu": "https://plants.ces.ncsu.edu/plants/acer-palmatum/"
+      }
+    },
+    {
+      "scientificName": "Pinus densiflora",
+      "koreanName": "소나무",
+      "rank": "species",
+      "firstClue": "초록색 바늘잎 두 개가 한 묶음으로 자라요.",
+      "nextObservation": "같은 가지의 솔방울이 다시 왔을 때 어떻게 달라졌나요?",
+      "facts": [
+        {
+          "field": "type",
+          "value": "상록 침엽 교목",
+          "scope": "종",
+          "sourceId": "bris"
+        },
+        {
+          "field": "leaf",
+          "value": "바늘잎이 둘씩 모여 남",
+          "scope": "종",
+          "sourceId": "bris"
+        },
+        {
+          "field": "reproductiveStructure",
+          "value": "솔방울(구과)",
+          "scope": "겉씨식물",
+          "sourceId": "ncsu"
+        },
+        {
+          "field": "light",
+          "value": "햇빛이 충분하고 배수가 좋은 곳",
+          "scope": "재배 환경",
+          "sourceId": "ncsu"
+        }
+      ],
+      "sources": {
+        "ncsu": "https://plants.ces.ncsu.edu/plants/pinus-densiflora/",
+        "bris": "https://www.bris.go.kr/portal/book/childIlustbkDetailPopup.do?ilustbkNo=1165&menuId=114"
+      }
+    }
+  ]
+}
