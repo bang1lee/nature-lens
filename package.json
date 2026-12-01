@@ -38,6 +38,7 @@
     "score:mvp": "python3 docs/integration-20261025/system-20261026/field-mvp-20261124/score.py",
     "test:mvp:offline": "node tests/mvp-offline.mjs",
     "measure:reference": "node scripts/reference-quality.mjs",
+    "measure:speed": "node scripts/measure-identification-speed.mjs",
     "graph:local": "NX_NO_CLOUD=true NX_DAEMON=false NX_LOAD_DOT_ENV_FILES=false nx graph --print",
     "verify:local": "NX_NO_CLOUD=true NX_DAEMON=false NX_LOAD_DOT_ENV_FILES=false nx run-many -t boundary,typecheck,test --projects=web,worker --parallel=1",
     "test:guest": "playwright test -c tests/guest-identification.playwright.config.ts",
