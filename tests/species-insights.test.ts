@@ -19,8 +19,8 @@ import {
   createSavedPrompt,
   getSpeciesInsight,
   groupInsightFacts,
+  persistToggledPrompt,
   speciesInsights,
-  speciesInsightsMetadata,
   toggleSavedPrompt,
 } from '../src/lib/species-insights';
 
@@ -45,7 +45,6 @@ const baseObservation: Observation = {
 
 describe('species-insights catalog (Seam 1)', () => {
   it('provides exactly the 3 curated species with 18 sourced facts and safe wording', () => {
-    expect(speciesInsightsMetadata.sourcesCheckedOn).toBe('2026-11-27');
     expect(speciesInsights.map((entry) => entry.scientificName)).toEqual([
       'Hibiscus syriacus',
       'Acer palmatum',
@@ -314,10 +313,43 @@ describe('savedPrompts domain schema, backup compatibility and storage (Seam 2)'
     );
     expect(collected.inheritedPrompts[0].observationId).toBe('spec-a-1');
   });
+
+  it('persists toggled observation prompts via saveObservation and returns the latest record from readLibrary', async () => {
+    const initial = await saveObservation(
+      { ...baseObservation, id: 'persist-prompt-1' },
+      null,
+    );
+    const input = {
+      scientificName: 'Hibiscus syriacus',
+      koreanName: '무궁화',
+      prompt: '꽃이 보이던 자리에 가을에는 무엇이 남았나요?',
+    };
+
+    const addedResult = await persistToggledPrompt(initial, input);
+    expect(addedResult.added).toBe(true);
+    expect(addedResult.statusMessage).toBe('다음 산책 관찰 질문을 저장했어요.');
+    expect(addedResult.record.savedPrompts).toHaveLength(1);
+    expect(addedResult.record.updatedAt).not.toBe(initial.updatedAt);
+
+    const fromDb = (await readLibrary()).observations.find((o) => o.id === initial.id)!;
+    expect(fromDb.savedPrompts).toEqual(addedResult.record.savedPrompts);
+
+    const removedResult = await persistToggledPrompt(addedResult.record, input);
+    expect(removedResult.added).toBe(false);
+    expect(removedResult.statusMessage).toBe('저장한 관찰 질문에서 뺐어요.');
+    expect(removedResult.record.savedPrompts).toBeUndefined();
+
+    const draftOnly = await persistToggledPrompt(initial, input, { draft: true });
+    expect(draftOnly.added).toBe(true);
+    expect(draftOnly.record.savedPrompts).toHaveLength(1);
+    expect(draftOnly.record.updatedAt).toBe(initial.updatedAt);
+
+    await deleteObservation(initial.id);
+  });
 });
 
 describe('DecisionResult and SpeciesStory insights presentation (Seam 3a)', () => {
-  it('renders firstClue, grouped insights with scopes/URLs, Kew 7-tier taxonomy, and prompt toggle in DecisionResult', () => {
+  it('renders firstClue only on primary candidate, keeps 식물 더보기 on matched candidates, and toggles prompts', () => {
     const decision = fromGatewayResult({
       state: 'candidates',
       provider: 'plantnet',
@@ -337,7 +369,9 @@ describe('DecisionResult and SpeciesStory insights presentation (Seam 3a)', () =
     );
 
     expect(html).toContain('잎은 흔히 세 갈래이고 가장자리에 톱니가 있어요.');
-    expect(html).toContain('마주 난 잎이 손바닥처럼 갈라져요.');
+    expect(html).not.toContain('마주 난 잎이 손바닥처럼 갈라져요.');
+    expect(html).toContain('날개 달린 열매');
+    expect(html).toContain('https://plants.ces.ncsu.edu/plants/acer-palmatum/');
     expect(html).toContain('식물 더보기 (생김새·살아가는 법·분류)');
     expect(html).toContain('생김새');
     expect(html).toContain('살아가는 법');
@@ -442,14 +476,14 @@ describe('DecisionResult and SpeciesStory insights presentation (Seam 3a)', () =
     expect(genusHtml).not.toContain('무궁화속 → 아욱과');
   });
 
-  it('renders sourced insights summary in SpeciesStory without any buttons and returns empty for genus', () => {
+  it('renders sourced SpeciesStory without dead unattributed insights summary or buttons and returns empty for genus', () => {
     const hibiscusStory = renderToStaticMarkup(
       createElement(SpeciesStory, { scientificName: 'Hibiscus syriacus', rank: 'species' }),
     );
-    expect(hibiscusStory).toContain('생김새');
-    expect(hibiscusStory).toContain('살아가는 법');
-    expect(hibiscusStory).toContain('분류');
-    expect(hibiscusStory).toContain('무궁화속 → 아욱과');
+    expect(hibiscusStory).not.toContain('nl-species-insights-summary');
+    expect(hibiscusStory).not.toContain('더 살펴보기 요약');
+    expect(hibiscusStory).toContain('특징과 기르는 환경');
+    expect(hibiscusStory).toContain('https://powo.science.kew.org/');
     expect(hibiscusStory).not.toContain('<button');
 
     expect(

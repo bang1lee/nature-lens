@@ -67,40 +67,56 @@ import { chromium } from '@playwright/test';
  * }} SpeedCliOptions
  */
 
-export const SCENARIO_PROFILES = Object.freeze({
-  'warm-120ms': {
-    id: 'warm-120ms',
-    label: 'Warm gateway 120ms (3 candidates)',
-    delayMs: 120,
-    kind: 'candidates',
-  },
-  'slow-mobile-900ms': {
-    id: 'slow-mobile-900ms',
-    label: 'Slow mobile 900ms (3 candidates)',
-    delayMs: 900,
-    kind: 'candidates',
-  },
-  'server-cold-2500ms': {
-    id: 'server-cold-2500ms',
-    label: 'Server cold start 2500ms (3 candidates)',
-    delayMs: 2500,
-    kind: 'candidates',
-  },
-  'error-429': {
-    id: 'error-429',
-    label: 'HTTP 429 quota error (60ms)',
-    delayMs: 60,
-    kind: 'error-429',
-  },
-  'timeout-auto': {
-    id: 'timeout-auto',
-    label: 'Unresponsive gateway -> 30s auto-termination (clock jump)',
-    delayMs: null,
-    kind: 'timeout-auto',
-  },
+const WARM_PROFILE = Object.freeze({
+  id: 'warm-120ms',
+  label: 'Warm gateway 120ms (3 candidates)',
+  delayMs: 120,
+  kind: 'candidates',
+});
+const SLOW_MOBILE_PROFILE = Object.freeze({
+  id: 'slow-mobile-900ms',
+  label: 'Slow mobile 900ms (3 candidates)',
+  delayMs: 900,
+  kind: 'candidates',
+});
+const SERVER_COLD_PROFILE = Object.freeze({
+  id: 'server-cold-2500ms',
+  label: 'Server cold start 2500ms (3 candidates)',
+  delayMs: 2500,
+  kind: 'candidates',
+});
+const ERROR_429_PROFILE = Object.freeze({
+  id: 'error-429',
+  label: 'HTTP 429 quota error (60ms)',
+  delayMs: 60,
+  kind: 'error-429',
+});
+const TIMEOUT_30S_PROFILE = Object.freeze({
+  id: 'timeout-auto',
+  label: 'Unresponsive gateway -> 30s auto-termination (clock jump)',
+  delayMs: null,
+  kind: 'timeout-auto',
 });
 
-export const DEFAULT_SCENARIOS = Object.freeze(Object.keys(SCENARIO_PROFILES));
+export const SCENARIO_PROFILES = Object.freeze({
+  'warm-120ms': WARM_PROFILE,
+  warm: WARM_PROFILE,
+  'slow-mobile-900ms': SLOW_MOBILE_PROFILE,
+  'slow-mobile': SLOW_MOBILE_PROFILE,
+  'server-cold-2500ms': SERVER_COLD_PROFILE,
+  'server-cold': SERVER_COLD_PROFILE,
+  'error-429': ERROR_429_PROFILE,
+  'timeout-auto': TIMEOUT_30S_PROFILE,
+  'timeout-30s': TIMEOUT_30S_PROFILE,
+});
+
+export const DEFAULT_SCENARIOS = Object.freeze([
+  'warm-120ms',
+  'slow-mobile-900ms',
+  'server-cold-2500ms',
+  'error-429',
+  'timeout-auto',
+]);
 
 const VALID_OUTCOMES = new Set(['candidates', 'abstain', 'unavailable', 'timeout', 'cancelled']);
 
@@ -217,7 +233,7 @@ export function parseSpeedCliArgs(argv = process.argv.slice(2)) {
       for (const scenario of parsed) {
         if (!Object.prototype.hasOwnProperty.call(SCENARIO_PROFILES, scenario)) {
           throw new Error(
-            `Unknown scenario "${scenario}". Valid scenarios: ${DEFAULT_SCENARIOS.join(', ')}`,
+            `Unknown scenario "${scenario}". Valid scenarios: ${Object.keys(SCENARIO_PROFILES).join(', ')}`,
           );
         }
       }
@@ -254,12 +270,14 @@ export function nearestRankPercentile(values, percentile) {
 }
 
 function summarizeBucket(samples) {
-  let candidateSamples = [];
-  let abstainSamples = [];
+  const candidateSamples = [];
+  const abstainSamples = [];
   let unavailableCount = 0;
   let timeoutCount = 0;
   let cancelledCount = 0;
   let backgroundTabCount = 0;
+  let offscreenCount = 0;
+  let excludedNonVisibleCount = 0;
 
   for (const sample of samples) {
     if (!sample || typeof sample !== 'object') {
@@ -268,13 +286,29 @@ function summarizeBucket(samples) {
     if (!VALID_OUTCOMES.has(sample.outcome)) {
       throw new Error(`Invalid sample outcome: ${String(sample.outcome)}`);
     }
-    if (sample.telemetry && sample.telemetry.tabVisible === false) {
+    const isBackgroundTab = Boolean(sample.telemetry && sample.telemetry.tabVisible === false);
+    const isOffscreen = Boolean(
+      sample.telemetry &&
+        sample.telemetry.tabVisible !== false &&
+        sample.telemetry.visibleInViewport === false,
+    );
+    if (isBackgroundTab) {
       backgroundTabCount += 1;
     }
     if (sample.outcome === 'candidates') {
-      candidateSamples.push(sample);
+      if (isBackgroundTab || isOffscreen) {
+        if (isOffscreen) offscreenCount += 1;
+        excludedNonVisibleCount += 1;
+      } else {
+        candidateSamples.push(sample);
+      }
     } else if (sample.outcome === 'abstain') {
-      abstainSamples.push(sample);
+      if (isBackgroundTab || isOffscreen) {
+        if (isOffscreen) offscreenCount += 1;
+        excludedNonVisibleCount += 1;
+      } else {
+        abstainSamples.push(sample);
+      }
     } else if (sample.outcome === 'unavailable') {
       unavailableCount += 1;
     } else if (sample.outcome === 'timeout') {
@@ -286,6 +320,7 @@ function summarizeBucket(samples) {
 
   const total = samples.length;
   const validClicks = total - cancelledCount;
+  const visibleDenominator = Math.max(0, validClicks - excludedNonVisibleCount);
 
   const candidateExternalValues = candidateSamples
     .map((sample) => sample.externalElapsedMs)
@@ -331,8 +366,9 @@ function summarizeBucket(samples) {
     timeoutCount,
     cancelledCount,
     backgroundTabCount,
+    offscreenCount,
     technicalErrorRate: validClicks > 0 ? (unavailableCount + timeoutCount) / validClicks : 0,
-    within12sRate: validClicks > 0 ? within12sCount / validClicks : 0,
+    within12sRate: visibleDenominator > 0 ? within12sCount / visibleDenominator : 0,
   };
 }
 
@@ -428,6 +464,8 @@ function compactBucket(bucket) {
     unavailableCount: bucket.unavailableCount,
     timeoutCount: bucket.timeoutCount,
     cancelledCount: bucket.cancelledCount,
+    backgroundTabCount: bucket.backgroundTabCount,
+    offscreenCount: bucket.offscreenCount,
     technicalErrorRate: bucket.technicalErrorRate,
     within12sRate: bucket.within12sRate,
   };
@@ -577,6 +615,65 @@ function isMockedAuthOrIdentifyUrl(url) {
   return false;
 }
 
+/**
+ * Tracks Playwright requests so any unmocked external request that escapes route abort
+ * is counted in counters.externalRequestsSent, while blocked ones stay at 0.
+ * @param {{ origin: string; counters: { externalRequestsSent: number; blockedExternalCount: number; blockedOrigins: Record<string, number> } }} params
+ */
+export function createExternalRequestMonitor({ origin, counters }) {
+  const abortedRequests = new WeakSet();
+  const mockedRequests = new WeakSet();
+
+  const classify = (rawUrl) => {
+    let url;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      return { kind: 'external-unmocked', origin: 'invalid-url' };
+    }
+    if (url.protocol === 'data:' || url.protocol === 'blob:' || url.protocol === 'about:') {
+      return { kind: 'internal', origin: url.origin };
+    }
+    if (url.origin === origin) {
+      return { kind: 'internal', origin: url.origin };
+    }
+    if (isMockedAuthOrIdentifyUrl(url)) {
+      return { kind: 'mocked', origin: url.origin };
+    }
+    return { kind: 'external-unmocked', origin: url.origin };
+  };
+
+  const trackIfLeaked = (request) => {
+    if (abortedRequests.has(request) || mockedRequests.has(request)) return;
+    if (classify(request.url()).kind === 'external-unmocked') {
+      counters.externalRequestsSent += 1;
+    }
+  };
+
+  return {
+    classify,
+    markBlocked(request, originKey) {
+      abortedRequests.add(request);
+      counters.blockedExternalCount += 1;
+      counters.blockedOrigins[originKey] = (counters.blockedOrigins[originKey] || 0) + 1;
+    },
+    unmarkBlocked(request) {
+      abortedRequests.delete(request);
+    },
+    markMocked(request) {
+      mockedRequests.add(request);
+    },
+    onRequestFinished(request) {
+      trackIfLeaked(request);
+    },
+    onRequestFailed(request) {
+      const errorText = request.failure?.()?.errorText || '';
+      if (errorText === 'net::ERR_BLOCKED_BY_CLIENT' && abortedRequests.has(request)) return;
+      trackIfLeaked(request);
+    },
+  };
+}
+
 function createUnconfiguredError(buildLabel, buildRoot) {
   return new Error(
     `[${buildLabel}] 정적 빌드(${buildRoot})에 온라인 식별 연결(NEXT_PUBLIC_IDENTIFY_URL / NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)이 설정되지 않았습니다. 아래 환경변수로 다시 빌드한 뒤 실행하세요:\n  ${RECOMMENDED_BUILD_COMMAND}`,
@@ -624,35 +721,32 @@ async function runSingleScenario({
 
   const pendingCleanup = [];
   const guestSession = makeMockGuestSession();
+  const networkMonitor = createExternalRequestMonitor({ origin, counters });
+
+  context.on('requestfinished', (request) => networkMonitor.onRequestFinished(request));
+  context.on('requestfailed', (request) => networkMonitor.onRequestFailed(request));
 
   await context.route('**/*', async (route) => {
     const request = route.request();
-    const rawUrl = request.url();
-    let url;
-    try {
-      url = new URL(rawUrl);
-    } catch {
-      counters.blockedExternalCount += 1;
-      await route.abort('blockedbyclient').catch(() => {});
-      return;
-    }
+    const info = networkMonitor.classify(request.url());
 
-    if (url.protocol === 'data:' || url.protocol === 'blob:') {
+    if (info.kind === 'internal') {
       await route.continue().catch(() => {});
       return;
     }
 
-    if (url.origin === origin) {
-      await route.continue().catch(() => {});
+    if (info.kind === 'external-unmocked') {
+      networkMonitor.markBlocked(request, info.origin);
+      try {
+        await route.abort('blockedbyclient');
+      } catch {
+        networkMonitor.unmarkBlocked(request);
+      }
       return;
     }
 
-    if (!isMockedAuthOrIdentifyUrl(url)) {
-      counters.blockedExternalCount += 1;
-      counters.blockedOrigins[url.origin] = (counters.blockedOrigins[url.origin] || 0) + 1;
-      await route.abort('blockedbyclient').catch(() => {});
-      return;
-    }
+    networkMonitor.markMocked(request);
+    const url = new URL(request.url());
 
     if (request.method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers: CORS_HEADERS }).catch(() => {});

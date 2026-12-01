@@ -1,22 +1,17 @@
 import { getSpeciesStory } from '../../lib/species-stories';
 import { getSpeciesProfile } from '../../lib/species-profiles';
-import { getSpeciesInsight, groupInsightFacts } from '../../lib/species-insights';
 import SpeciesProfile from './SpeciesProfile';
 import './species-story.css';
 
 export default function SpeciesStory({
   scientificName,
   rank,
-  showInsights = true,
 }: {
   scientificName: string;
   rank: string;
-  showInsights?: boolean;
 }) {
   const story = getSpeciesStory(scientificName, rank);
   const profile = getSpeciesProfile(scientificName, rank);
-  const insight = showInsights ? getSpeciesInsight(scientificName, rank) : undefined;
-  const insightCategories = insight ? groupInsightFacts(insight) : [];
   if (rank !== 'species') return null;
   return (
     <section className="nl-species-story" aria-label="후보 종 이야기">
@@ -73,19 +68,6 @@ export default function SpeciesStory({
           <a href={story.caution.url} target="_blank" rel="noreferrer">
             {story.caution.source} ↗
           </a>
-        </div>
-      )}
-      {insightCategories.length > 0 && (
-        <div className="nl-species-insights-summary">
-          <h5>더 살펴보기 요약</h5>
-          <dl>
-            {insightCategories.map((category) => (
-              <div key={category.key}>
-                <dt>{category.title}</dt>
-                <dd>{category.lead}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
       )}
       {story?.sources.length ? (

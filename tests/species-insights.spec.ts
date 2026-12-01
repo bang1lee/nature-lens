@@ -155,8 +155,22 @@ test('shows firstClue, keyboard-accessible 식물 더보기 with Kew 7-tier taxo
   const result = page.getByRole('region', { name: '식별 결과' });
 
   await expect(result.getByText('잎은 흔히 세 갈래이고 가장자리에 톱니가 있어요.')).toBeVisible();
-  await expect(result.getByText('마주 난 잎이 손바닥처럼 갈라져요.')).toBeVisible();
-  await expect(result.getByText('초록색 바늘잎이 둘씩 한 묶음으로 자라요.')).toBeVisible();
+  await expect(result.getByText('마주 난 잎이 손바닥처럼 갈라져요.')).toHaveCount(0);
+  await expect(result.getByText('초록색 바늘잎이 둘씩 한 묶음으로 자라요.')).toHaveCount(0);
+
+  const mapleCard = result
+    .locator('.nl-comparison-candidate')
+    .filter({ has: page.getByRole('button', { name: '단풍나무 이름을 미확정 초안에 반영' }) });
+  await mapleCard.getByLabel('단풍나무의 특징과 출처 보기').click();
+  await mapleCard.locator('.nl-more-insights > summary').click();
+  const mapleAppearance = mapleCard
+    .locator('.nl-more-insights .nl-insight-category')
+    .filter({ hasText: '생김새' });
+  await mapleAppearance.locator('> summary').click();
+  await expect(mapleAppearance).toContainText('날개 달린 열매');
+  await expect(
+    mapleAppearance.getByRole('link', { name: /NC State Extension/ }).first(),
+  ).toHaveAttribute('href', 'https://plants.ces.ncsu.edu/plants/acer-palmatum/');
 
   const hibiscusCard = result
     .locator('.nl-comparison-candidate')

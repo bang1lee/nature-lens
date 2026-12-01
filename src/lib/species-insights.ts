@@ -4,10 +4,11 @@ import {
   type Observation,
   type SavedObservationPrompt,
 } from './domain';
+import { readLibrary, saveObservation } from './storage';
 
-export type InsightSourceId = 'ncsu' | 'rhs' | 'kew' | 'bris';
+type InsightSourceId = 'ncsu' | 'rhs' | 'kew' | 'bris';
 
-export type SpeciesInsightField =
+type SpeciesInsightField =
   | 'type'
   | 'matureHeight'
   | 'timeToMaturity'
@@ -20,13 +21,13 @@ export type SpeciesInsightField =
   | 'propagation'
   | 'classification';
 
-export type RangeInsightValue = {
+type RangeInsightValue = {
   min: number;
   max: number;
   unit: 'm' | 'year';
 };
 
-export type SpeciesInsightFact = {
+type SpeciesInsightFact = {
   field: SpeciesInsightField;
   value: string | RangeInsightValue | readonly string[];
   scope: string;
@@ -43,9 +44,9 @@ export type SpeciesInsight = {
   sources: Partial<Record<InsightSourceId, string>>;
 };
 
-export type InsightCategoryKey = 'appearance' | 'ecology' | 'taxonomy';
+type InsightCategoryKey = 'appearance' | 'ecology' | 'taxonomy';
 
-export type GroupedInsightItem = {
+type GroupedInsightItem = {
   field: SpeciesInsightField;
   label: string;
   displayValue: string;
@@ -55,13 +56,13 @@ export type GroupedInsightItem = {
   sourceUrl: string;
 };
 
-export type TaxonomyStep = {
+type TaxonomyStep = {
   rankLabel: '종' | '속' | '과' | '목' | '아강' | '강' | '문';
   taxon: string;
   note: string;
 };
 
-export type GroupedTaxonomy = {
+type GroupedTaxonomy = {
   summary: string;
   description: string;
   scope: string;
@@ -69,7 +70,6 @@ export type GroupedTaxonomy = {
   sourceName: string;
   sourceUrl: string;
   steps: readonly TaxonomyStep[];
-  rawPath: readonly string[];
 };
 
 export type GroupedInsightCategory = {
@@ -79,12 +79,6 @@ export type GroupedInsightCategory = {
   items: readonly GroupedInsightItem[];
   taxonomy?: GroupedTaxonomy;
 };
-
-export const speciesInsightsMetadata = {
-  version: 1,
-  status: 'editorial_draft',
-  sourcesCheckedOn: '2026-11-27',
-} as const;
 
 const SOURCE_NAMES: Record<InsightSourceId, string> = {
   ncsu: 'NC State Extension',
@@ -295,7 +289,7 @@ export const speciesInsights: readonly SpeciesInsight[] = [
   },
 ];
 
-export function normalizeScientificName(scientificName: string): string {
+function normalizeScientificName(scientificName: string): string {
   return scientificName.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
@@ -346,7 +340,6 @@ function buildTaxonomy(insight: SpeciesInsight, fact: SpeciesInsightFact): Group
     sourceName: SOURCE_NAMES[fact.sourceId],
     sourceUrl: insight.sources[fact.sourceId] ?? '',
     steps,
-    rawPath: fact.value,
   };
 }
 
@@ -400,7 +393,7 @@ export type ObservationPromptInput = {
   prompt: string;
 };
 
-export type InheritedObservationPrompt = SavedObservationPrompt & {
+type InheritedObservationPrompt = SavedObservationPrompt & {
   observationId: string;
   observationDate: string;
   observationTitle: string;
@@ -453,6 +446,32 @@ export function toggleSavedPrompt(
     throw new Error('관찰 질문은 한 기록에 최대 20개까지 저장할 수 있어요.');
   }
   return [...list, createSavedPrompt(input, now)];
+}
+
+/** Toggles an observation prompt, persists to IndexedDB unless draft, and returns the latest record. */
+export async function persistToggledPrompt(
+  record: Observation,
+  input: ObservationPromptInput,
+  options?: { draft?: boolean },
+): Promise<{
+  record: Observation;
+  added: boolean;
+  statusMessage: string;
+}> {
+  const nextPrompts = toggleSavedPrompt(record.savedPrompts, input);
+  const added = nextPrompts.length > (record.savedPrompts?.length ?? 0);
+  const updated: Observation = { ...record };
+  if (nextPrompts.length > 0) updated.savedPrompts = nextPrompts;
+  else delete updated.savedPrompts;
+  const statusMessage = added
+    ? '다음 산책 관찰 질문을 저장했어요.'
+    : '저장한 관찰 질문에서 뺐어요.';
+  if (options?.draft) {
+    return { record: updated, added, statusMessage };
+  }
+  const stored = await saveObservation(updated, record.updatedAt);
+  const latest = (await readLibrary())?.observations.find((item) => item.id === record.id) ?? stored;
+  return { record: latest, added, statusMessage };
 }
 
 /** Collects prior prompts from the same Individual Specimen only (never merges by species alone). */

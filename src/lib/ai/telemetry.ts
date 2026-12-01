@@ -193,3 +193,319 @@ export function clearSpeedTelemetry(): void {
 if (typeof window !== 'undefined' && !Array.isArray(window.__natureLensSpeedTelemetry)) {
   window.__natureLensSpeedTelemetry = [];
 }
+
+export type AttemptStage = 'auth' | 'prepare' | 'request';
+
+export type AttemptTrackerCallbacks = {
+  onBusyChange: (busy: boolean) => void;
+  onSlow: () => void;
+  onTimeout: () => void;
+};
+
+export type StartAttemptParams = {
+  clickedAt: number;
+  entryPath: AttemptTelemetry['entryPath'];
+  mode: AttemptTelemetry['mode'];
+  taxonGroup: AttemptTelemetry['taxonGroup'];
+  hardTimeoutMs: number;
+};
+
+export type AttemptHandle = {
+  signal: AbortSignal;
+  isFlightValid: () => boolean;
+  isCommitValid: () => boolean;
+  advanceStage: (stage: 'prepare' | 'request') => void;
+  markNetworkSettled: () => boolean;
+  schedulePaint: (outcome: AttemptTelemetry['outcome'], reason?: string) => Promise<void>;
+  failWithError: (
+    error: unknown,
+  ) => { classified: ClassifiedIdentificationError; paintDone: Promise<void> } | null;
+  releaseLock: () => void;
+  markCompleted: () => void;
+  dispose: () => void;
+};
+
+export type AttemptTracker = {
+  mount: () => void;
+  unmount: () => void;
+  handleRecordChanged: () => void;
+  cancelActive: (reason: string) => boolean;
+  flushPaint: (getTarget: () => HTMLElement | null) => void;
+  beginAttempt: (params: StartAttemptParams) => AttemptHandle;
+};
+
+/** Records an immediate unavailable/offline telemetry entry when identification cannot start offline. */
+export function recordOfflineAttemptTelemetry(params: {
+  clickedAt: number;
+  entryPath: AttemptTelemetry['entryPath'];
+  mode: AttemptTelemetry['mode'];
+  taxonGroup: AttemptTelemetry['taxonGroup'];
+}): AttemptTelemetry {
+  const elapsed = roundDurationMs(monotonicNow() - params.clickedAt);
+  return recordAttemptTelemetry({
+    attemptId: crypto.randomUUID(),
+    entryPath: params.entryPath,
+    mode: params.mode,
+    taxonGroup: params.taxonGroup,
+    outcome: 'unavailable',
+    reason: 'offline',
+    tabVisible: typeof document !== 'undefined' && document.visibilityState === 'visible',
+    visibleInViewport: false,
+    durations: {
+      saveOrReadyMs: elapsed,
+      authMs: 0,
+      preparePhotoMs: 0,
+      requestMs: 0,
+      paintMs: 0,
+      totalToVisibleMs: elapsed,
+    },
+  });
+}
+
+/**
+ * Coordinates attempt generation guards, timers, stage durations, visible-paint
+ * measurement, and cancellation safety across network settlement and local persistence.
+ */
+export function createAttemptTracker(callbacks: AttemptTrackerCallbacks): AttemptTracker {
+  let mounted = true;
+  let seq = 0;
+  let activeAttempt: { cancel: (reason: string) => boolean } | null = null;
+  let pendingPaint: {
+    seq: number;
+    paintStartedAt: number;
+    finalize: (paint: VisiblePaintResult, visibleAt: number) => void;
+    done: () => void;
+  } | null = null;
+
+  const discardPendingPaint = () => {
+    pendingPaint?.done();
+    pendingPaint = null;
+  };
+
+  const cancelActive = (reason: string): boolean => {
+    discardPendingPaint();
+    if (activeAttempt) {
+      return activeAttempt.cancel(reason);
+    }
+    seq += 1;
+    callbacks.onBusyChange(false);
+    return false;
+  };
+
+  return {
+    mount() {
+      mounted = true;
+    },
+    unmount() {
+      mounted = false;
+      cancelActive('unmounted');
+    },
+    handleRecordChanged() {
+      cancelActive('record_changed');
+    },
+    cancelActive,
+    flushPaint(getTarget) {
+      const pending = pendingPaint;
+      if (!pending) return;
+      pendingPaint = null;
+      const { seq: targetSeq, paintStartedAt, finalize, done } = pending;
+      void measureVisiblePaint(getTarget).then((paint) => {
+        try {
+          if (!mounted || seq !== targetSeq) return;
+          const finishedAt = monotonicNow();
+          finalize({ ...paint, paintMs: roundDurationMs(finishedAt - paintStartedAt) }, finishedAt);
+        } finally {
+          done();
+        }
+      });
+    },
+    beginAttempt(params) {
+      discardPendingPaint();
+      const attemptSeq = ++seq;
+      const controller = new AbortController();
+      const attemptId = crypto.randomUUID();
+      const identifyStartedAt = monotonicNow();
+      const saveOrReadyMs = roundDurationMs(identifyStartedAt - params.clickedAt);
+
+      let authMs = 0;
+      let preparePhotoMs = 0;
+      let requestMs = 0;
+      let stage: AttemptStage | 'done' = 'auth';
+      let stageStartedAt = identifyStartedAt;
+      let networkSettled = false;
+      let completed = false;
+      let lockReleased = false;
+      let telemetryRecorded = false;
+      let slowTimer: ReturnType<typeof setTimeout> | undefined;
+      let hardTimer: ReturnType<typeof setTimeout> | undefined;
+
+      const clearTimers = () => {
+        if (slowTimer !== undefined) {
+          clearTimeout(slowTimer);
+          slowTimer = undefined;
+        }
+        if (hardTimer !== undefined) {
+          clearTimeout(hardTimer);
+          hardTimer = undefined;
+        }
+      };
+
+      const finalizeStageDuration = () => {
+        if (stage === 'done') return;
+        const elapsed = roundDurationMs(monotonicNow() - stageStartedAt);
+        if (stage === 'auth') authMs = elapsed;
+        else if (stage === 'prepare') preparePhotoMs = elapsed;
+        else if (stage === 'request') requestMs = elapsed;
+        stage = 'done';
+      };
+
+      const isFlightValid = () =>
+        mounted && seq === attemptSeq && !controller.signal.aborted && !networkSettled && !completed;
+
+      const isCommitValid = () => mounted && seq === attemptSeq && !completed;
+
+      const internal = {
+        cancel(reason: string): boolean {
+          if (completed) return false;
+          completed = true;
+          networkSettled = true;
+          clearTimers();
+          finalizeStageDuration();
+          if (seq <= attemptSeq) seq = attemptSeq + 1;
+          discardPendingPaint();
+          controller.abort();
+          releaseLock();
+          const tabVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
+          recordTerminal(
+            'cancelled',
+            reason,
+            { visibleInViewport: false, tabVisible, paintMs: 0 },
+            monotonicNow(),
+          );
+          return true;
+        },
+      };
+
+      const releaseLock = () => {
+        if (lockReleased) return;
+        lockReleased = true;
+        if (activeAttempt === internal) activeAttempt = null;
+        callbacks.onBusyChange(false);
+      };
+
+      const recordTerminal = (
+        outcome: AttemptTelemetry['outcome'],
+        reason: string | undefined,
+        paint: VisiblePaintResult,
+        visibleAt: number,
+      ) => {
+        if (telemetryRecorded) return;
+        telemetryRecorded = true;
+        recordAttemptTelemetry({
+          attemptId,
+          entryPath: params.entryPath,
+          mode: params.mode,
+          taxonGroup: params.taxonGroup,
+          outcome,
+          ...(reason ? { reason } : {}),
+          tabVisible: paint.tabVisible,
+          visibleInViewport: paint.visibleInViewport,
+          durations: {
+            saveOrReadyMs,
+            authMs,
+            preparePhotoMs,
+            requestMs,
+            paintMs: paint.paintMs,
+            totalToVisibleMs: roundDurationMs(visibleAt - params.clickedAt),
+          },
+        });
+      };
+
+      const schedulePaint = (
+        targetSeq: number,
+        outcome: AttemptTelemetry['outcome'],
+        reason?: string,
+      ): Promise<void> => {
+        discardPendingPaint();
+        let resolvePaint!: () => void;
+        const paintDone = new Promise<void>((resolve) => {
+          resolvePaint = resolve;
+        });
+        pendingPaint = {
+          seq: targetSeq,
+          paintStartedAt: monotonicNow(),
+          finalize: (paint, visibleAt) => recordTerminal(outcome, reason, paint, visibleAt),
+          done: resolvePaint,
+        };
+        return paintDone;
+      };
+
+      activeAttempt = internal;
+      callbacks.onBusyChange(true);
+
+      // The free identification host sleeps when idle; say so instead of looking stuck.
+      slowTimer = setTimeout(() => {
+        if (isFlightValid()) callbacks.onSlow();
+      }, 8000);
+
+      hardTimer = setTimeout(() => {
+        if (!isFlightValid()) return;
+        networkSettled = true;
+        clearTimers();
+        finalizeStageDuration();
+        const postTimeoutSeq = ++seq;
+        controller.abort();
+        releaseLock();
+        const paintDone = schedulePaint(postTimeoutSeq, 'timeout', 'timeout');
+        callbacks.onTimeout();
+        void paintDone.then(() => {
+          completed = true;
+        });
+      }, Math.max(1, params.hardTimeoutMs));
+
+      return {
+        signal: controller.signal,
+        isFlightValid,
+        isCommitValid,
+        advanceStage(nextStage) {
+          finalizeStageDuration();
+          stage = nextStage;
+          stageStartedAt = monotonicNow();
+        },
+        markNetworkSettled() {
+          if (!isFlightValid()) return false;
+          networkSettled = true;
+          clearTimers();
+          finalizeStageDuration();
+          return true;
+        },
+        schedulePaint(outcome, reason) {
+          return schedulePaint(attemptSeq, outcome, reason);
+        },
+        failWithError(error) {
+          if (!isFlightValid()) return null;
+          networkSettled = true;
+          clearTimers();
+          finalizeStageDuration();
+          const classified = classifyIdentificationError(error);
+          releaseLock();
+          const paintDone = schedulePaint(attemptSeq, classified.outcome, classified.reason);
+          return { classified, paintDone };
+        },
+        releaseLock,
+        markCompleted() {
+          completed = true;
+          clearTimers();
+          releaseLock();
+        },
+        dispose() {
+          clearTimers();
+          if (seq === attemptSeq) {
+            completed = true;
+            releaseLock();
+          }
+        },
+      };
+    },
+  };
+}

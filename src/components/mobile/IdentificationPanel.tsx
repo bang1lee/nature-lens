@@ -13,20 +13,18 @@ import {identificationEndpoint,requestIdentification} from '../../lib/ai/client'
 import type {IdentificationCandidate} from '../../lib/ai/contract';
 import type {Observation} from '../../lib/domain';
 import {readLibrary,saveObservation} from '../../lib/storage';
-import {toggleSavedPrompt} from '../../lib/species-insights';
+import {persistToggledPrompt} from '../../lib/species-insights';
 import DiscoveryPanel from './DiscoveryPanel';
 import {preparePhoto} from '../../lib/image';
 import ExpertRequest from './ExpertRequest';
 import {
   DEFAULT_HARD_TIMEOUT_MS,
   TIMEOUT_GUIDANCE_MESSAGE,
-  classifyIdentificationError,
-  measureVisiblePaint,
+  createAttemptTracker,
   monotonicNow,
-  recordAttemptTelemetry,
-  roundDurationMs,
+  recordOfflineAttemptTelemetry,
   type AttemptTelemetry,
-  type VisiblePaintResult,
+  type AttemptTracker,
 } from '../../lib/ai/telemetry';
 
 export type IdentificationIntent={
@@ -74,10 +72,26 @@ function ImmediateIdentification({
  const [busy,setBusy]=useState(false);const [saving,setSaving]=useState(false);
  const [message,setMessage]=useState('');
  const [decision,setDecision]=useState<IdentificationDecision|null>(record.aiIdentification?.decision||null);
- const controller=useRef<AbortController|null>(null);const mounted=useRef(true);const flight=useRef(false);
- const attemptSeq=useRef(0);
- const activeAttempt=useRef<{seq:number;cancel:(reason:string)=>void}|null>(null);
- const pendingTelemetry=useRef<{seq:number;paintStartedAt:number;finalize:(paint:VisiblePaintResult,visibleAt:number)=>void;done:()=>void}|null>(null);
+ const mounted=useRef(true);const flight=useRef(false);
+ const onBusyChangeRef=useRef(onBusyChange);onBusyChangeRef.current=onBusyChange;
+ const trackerRef=useRef<AttemptTracker|null>(null);
+ if(!trackerRef.current){
+  trackerRef.current=createAttemptTracker({
+   onBusyChange:(nextBusy)=>{
+    if(!nextBusy)flight.current=false;
+    onBusyChangeRef.current?.(nextBusy);
+    if(mounted.current)setBusy(nextBusy);
+   },
+   onSlow:()=>{
+    if(mounted.current)setMessage('처음 연결은 30초쯤 걸릴 수 있어요. 사진은 그대로예요.');
+   },
+   onTimeout:()=>{
+    if(!mounted.current)return;
+    setDecision({state:'unavailable',reason:'timeout',retryable:true,needsHumanReview:true});
+    setMessage(TIMEOUT_GUIDANCE_MESSAGE);
+   },
+  });
+ }
  const recordIdentity=useRef(`${record.id}\0${record.photo}`);
  const resultRegion=useRef<HTMLDivElement>(null);const focusFirstResult=useRef(Boolean(startIntent?.isPending()));
  useEffect(()=>{
@@ -90,36 +104,13 @@ function ImmediateIdentification({
     resultRegion.current?.scrollIntoView({block:'nearest',behavior:'auto'});
    }
   }
-  const pending=pendingTelemetry.current;
-  if(!pending)return;
-  pendingTelemetry.current=null;
-  const {seq,paintStartedAt,finalize,done}=pending;
-  void measureVisiblePaint(()=>resultRegion.current).then(paint=>{
-   try{
-    if(!mounted.current||attemptSeq.current!==seq)return;
-    const finishedAt=monotonicNow();
-    finalize({...paint,paintMs:roundDurationMs(finishedAt-paintStartedAt)},finishedAt);
-   }finally{
-    done();
-   }
-  });
+  trackerRef.current?.flushPaint(()=>resultRegion.current);
  },[decision]);
  useEffect(()=>{
   const nextIdentity=`${record.id}\0${record.photo}`;
   if(recordIdentity.current===nextIdentity)return;
   recordIdentity.current=nextIdentity;
-  pendingTelemetry.current?.done();
-  pendingTelemetry.current=null;
-  if(activeAttempt.current){
-   activeAttempt.current.cancel('record_changed');
-  }else{
-   ++attemptSeq.current;
-   controller.current?.abort();
-   controller.current=null;
-   flight.current=false;
-   onBusyChange?.(false);
-   setBusy(false);
-  }
+  trackerRef.current?.handleRecordChanged();
   setSaving(false);
   setMessage('');
   setGroup(record.taxonGroup==='insect'?'insect':'plant');
@@ -128,22 +119,12 @@ function ImmediateIdentification({
  },[record.id,record.photo]);
  useEffect(()=>{
   mounted.current=true;
+  trackerRef.current?.mount();
   const c=new AbortController();
   if(isLocalApp()){setLocalApp(true);void fetch(`${localEndpoint}/capabilities`,{signal:c.signal,credentials:'omit',cache:'no-store'}).then(r=>r.json()).then(raw=>{localCapabilitySchema.parse(raw);setLocalReady(true);if(!cloudConfig.enabled){startIntent?.cancel();setConsent(false);setNoPeople(false);setMode('local');}}).catch(()=>{});}
   return ()=>{
    mounted.current=false;
-   pendingTelemetry.current?.done();
-   pendingTelemetry.current=null;
-   if(activeAttempt.current){
-    activeAttempt.current.cancel('unmounted');
-   }else{
-    ++attemptSeq.current;
-    c.abort();
-    controller.current?.abort();
-    controller.current=null;
-    flight.current=false;
-    onBusyChange?.(false);
-   }
+   trackerRef.current?.unmount();
    c.abort();
   };
  },[]);
@@ -159,185 +140,74 @@ function ImmediateIdentification({
   const clickedAt=trigger?.startedAt??monotonicNow();
   if(mode==='external'&&!navigator.onLine){
    setMessage('오프라인이에요. 연결 후 다시 시도해 주세요.');
-   recordAttemptTelemetry({
-    attemptId:crypto.randomUUID(),
-    entryPath,
-    mode,
-    taxonGroup:group,
-    outcome:'unavailable',
-    reason:'offline',
-    tabVisible:typeof document!=='undefined'&&document.visibilityState==='visible',
-    visibleInViewport:false,
-    durations:{
-     saveOrReadyMs:roundDurationMs(monotonicNow()-clickedAt),
-     authMs:0,
-     preparePhotoMs:0,
-     requestMs:0,
-     paintMs:0,
-     totalToVisibleMs:roundDurationMs(monotonicNow()-clickedAt),
-    },
-   });
+   recordOfflineAttemptTelemetry({clickedAt,entryPath,mode,taxonGroup:group});
    return;
   }
-  const attemptId=crypto.randomUUID();
-  const seq=++attemptSeq.current;
-  const identifyStartedAt=monotonicNow();
-  const saveOrReadyMs=roundDurationMs(identifyStartedAt-clickedAt);
-  flight.current=true;onBusyChange?.(true);const c=new AbortController();controller.current=c;setBusy(true);setMessage('');setDecision(null);
-  let authMs=0,preparePhotoMs=0,requestMs=0;
-  let stage:'auth'|'prepare'|'request'|'done'='auth';
-  let stageStartedAt=identifyStartedAt;
-  let settled=false;
-  let telemetryRecorded=false;
-  let slowTimer:ReturnType<typeof setTimeout>|undefined;
-  let hardTimer:ReturnType<typeof setTimeout>|undefined;
-
-  const isCurrent=()=>mounted.current&&attemptSeq.current===seq&&controller.current===c&&!c.signal.aborted&&!settled;
-  const clearTimers=()=>{
-   if(slowTimer!==undefined){clearTimeout(slowTimer);slowTimer=undefined;}
-   if(hardTimer!==undefined){clearTimeout(hardTimer);hardTimer=undefined;}
-  };
-  const finalizeStageDuration=()=>{
-   const elapsed=roundDurationMs(monotonicNow()-stageStartedAt);
-   if(stage==='auth')authMs=elapsed;
-   else if(stage==='prepare')preparePhotoMs=elapsed;
-   else if(stage==='request')requestMs=elapsed;
-   stage='done';
-  };
-  const recordTerminal=(outcome:AttemptTelemetry['outcome'],reason:string|undefined,paint:{visibleInViewport:boolean;tabVisible:boolean;paintMs:number},visibleAt:number)=>{
-   if(telemetryRecorded)return;
-   telemetryRecorded=true;
-   recordAttemptTelemetry({
-    attemptId,
-    entryPath,
-    mode,
-    taxonGroup:group,
-    outcome,
-    ...(reason?{reason}:{}),
-    tabVisible:paint.tabVisible,
-    visibleInViewport:paint.visibleInViewport,
-    durations:{
-     saveOrReadyMs,
-     authMs,
-     preparePhotoMs,
-     requestMs,
-     paintMs:paint.paintMs,
-     totalToVisibleMs:roundDurationMs(visibleAt-clickedAt),
-    },
-   });
-  };
-  const releaseUiLock=()=>{
-   if(activeAttempt.current?.seq===seq)activeAttempt.current=null;
-   if(controller.current===c){
-    controller.current=null;
-    flight.current=false;
-    onBusyChange?.(false);
-    if(mounted.current)setBusy(false);
-   }
-  };
-  const schedulePaintTelemetry=(
-   targetSeq:number,
-   outcome:AttemptTelemetry['outcome'],
-   reason:string|undefined,
-  )=>{
-   let resolvePaint!:()=>void;
-   const paintDone=new Promise<void>(resolve=>{resolvePaint=resolve;});
-   pendingTelemetry.current={
-    seq:targetSeq,
-    paintStartedAt:monotonicNow(),
-    finalize:(paint,visibleAt)=>recordTerminal(outcome,reason,paint,visibleAt),
-    done:resolvePaint,
-   };
-   return paintDone;
-  };
-  const cancelAttempt=(reason:string)=>{
-   if(settled)return;
-   settled=true;
-   clearTimers();
-   finalizeStageDuration();
-   if(attemptSeq.current<=seq)attemptSeq.current=seq+1;
-   pendingTelemetry.current?.done();
-   pendingTelemetry.current=null;
-   c.abort();
-   releaseUiLock();
-   const tabVisible=typeof document!=='undefined'&&document.visibilityState==='visible';
-   recordTerminal('cancelled',reason,{visibleInViewport:false,tabVisible,paintMs:0},monotonicNow());
-  };
-  activeAttempt.current={seq,cancel:cancelAttempt};
-
-  // The free identification host sleeps when idle; say so instead of looking stuck.
-  slowTimer=setTimeout(()=>{if(isCurrent())setMessage('처음 연결은 30초쯤 걸릴 수 있어요. 사진은 그대로예요.');},8000);
-  hardTimer=setTimeout(()=>{
-   if(!isCurrent())return;
-   settled=true;
-   clearTimers();
-   finalizeStageDuration();
-   const postTimeoutSeq=++attemptSeq.current;
-   c.abort();
-   releaseUiLock();
-   const timeoutDecision:IdentificationDecision={state:'unavailable',reason:'timeout',retryable:true,needsHumanReview:true};
-   void schedulePaintTelemetry(postTimeoutSeq,'timeout','timeout');
-   setDecision(timeoutDecision);
-   setMessage(TIMEOUT_GUIDANCE_MESSAGE);
-  },Math.max(1,hardTimeoutMs));
+  flight.current=true;setMessage('');setDecision(null);
+  const attempt=trackerRef.current!.beginAttempt({
+   clickedAt,
+   entryPath,
+   mode,
+   taxonGroup:group,
+   hardTimeoutMs,
+  });
 
   try{
    let token='';
    if(mode==='external'){const client=await getSupabase();const {session}=await getOrCreateGuestSession(client);token=session.access_token;}
-   authMs=roundDurationMs(monotonicNow()-stageStartedAt);
-   if(!isCurrent())return;
-   stage='prepare';stageStartedAt=monotonicNow();
+   if(!attempt.isFlightValid())return;
+   attempt.advanceStage('prepare');
    const [prefix,encoded]=record.photo.split(',');
    const bytes=Uint8Array.from(atob(encoded),char=>char.charCodeAt(0));
    const photo=await preparePhoto(new File([bytes],'observation',{type:prefix.slice(5).split(';')[0]}));
-   preparePhotoMs=roundDurationMs(monotonicNow()-stageStartedAt);
-   if(!isCurrent())return;
-   stage='request';stageStartedAt=monotonicNow();
+   if(!attempt.isFlightValid())return;
+   attempt.advanceStage('request');
    const input={requestId:crypto.randomUUID(),observationId:record.id,photo,taxonGroup:group,transmissionConsent:true,noPeople:true};
    const started=performance.now();
-   const local=mode==='local'?await requestLocalIdentification(input,c.signal):null;
-   const answer=local?null:await requestIdentification(identificationEndpoint!,token,input,c.signal);
-   requestMs=roundDurationMs(monotonicNow()-stageStartedAt);
-   stage='done';
-   if(!isCurrent())return;
-   settled=true;
-   clearTimers();
+   const local=mode==='local'?await requestLocalIdentification(input,attempt.signal):null;
+   const answer=local?null:await requestIdentification(identificationEndpoint!,token,input,attempt.signal);
+   if(!attempt.markNetworkSettled())return;
+
    const next=local?.decision||fromGatewayResult(answer!);
    const outcome:AttemptTelemetry['outcome']=next.state==='candidates'?'candidates':next.state==='unavailable'?(next.reason==='timeout'?'timeout':'unavailable'):'abstain';
    const reason=next.state==='candidates'?undefined:next.state==='ancestor'?'ancestor':next.reason;
-   const paintDone=schedulePaintTelemetry(seq,outcome,reason);
-   setDecision(next);
-   const updated={...record,taxonGroup:group,aiIdentification:{decision:next,analyzedAt:new Date().toISOString(),elapsedMs:Math.round(performance.now()-started)}};
+   const updated:Observation={...record,taxonGroup:group,aiIdentification:{decision:next,analyzedAt:new Date().toISOString(),elapsedMs:Math.round(performance.now()-started)}};
    if(draft){
-    releaseUiLock();
+    attempt.releaseLock();
+    const paintDone=attempt.schedulePaint(outcome,reason);
+    setDecision(next);
     await paintDone;
-    if(!mounted.current||attemptSeq.current!==seq)return;
+    if(!attempt.isCommitValid())return;
+    attempt.markCompleted();
     onApplied(updated);
     return;
    }
-   await saveObservation(updated,record.updatedAt);
-   if(!mounted.current||attemptSeq.current!==seq)return;
-   const latest=(await readLibrary()).observations.find(o=>o.id===record.id);
-   if(!mounted.current||attemptSeq.current!==seq)return;
-   releaseUiLock();
-   await paintDone;
-   if(!mounted.current||attemptSeq.current!==seq)return;
-   if(latest){onApplied(latest);setMessage(local?`이 Mac에서 분석했어요 · ${local.metrics.elapsedMs}ms · 외부 API 비용 $0 (기기 비용 제외)`:'분석 결과를 기록에 보관했어요.');}
+   try{
+    await saveObservation(updated,record.updatedAt);
+    if(!attempt.isCommitValid())return;
+    const latest=(await readLibrary()).observations.find(o=>o.id===record.id);
+    if(!attempt.isCommitValid())return;
+    attempt.releaseLock();
+    const paintDone=attempt.schedulePaint(outcome,reason);
+    setDecision(next);
+    await paintDone;
+    if(!attempt.isCommitValid())return;
+    attempt.markCompleted();
+    if(latest){onApplied(latest);setMessage(local?`이 Mac에서 분석했어요 · ${local.metrics.elapsedMs}ms · 외부 API 비용 $0 (기기 비용 제외)`:'분석 결과를 기록에 보관했어요.');}
+   }catch(saveError){
+    if(!attempt.isCommitValid())return;
+    attempt.markCompleted();
+    setMessage(saveError instanceof Error?saveError.message:'분석 결과를 저장하지 못했어요.');
+   }
   }catch(error){
-   if(!isCurrent())return;
-   settled=true;
-   clearTimers();
-   finalizeStageDuration();
-   const classified=classifyIdentificationError(error);
-   const paintDone=schedulePaintTelemetry(seq,classified.outcome,classified.reason);
-   setDecision({state:'unavailable',reason:classified.reason,retryable:true,needsHumanReview:true});
-   setMessage(classified.message);
-   releaseUiLock();
-   await paintDone;
-  }
-  finally{
-   clearTimers();
-   if(attemptSeq.current===seq)releaseUiLock();
+   const failure=attempt.failWithError(error);
+   if(!failure)return;
+   setDecision({state:'unavailable',reason:failure.classified.reason,retryable:true,needsHumanReview:true});
+   setMessage(failure.classified.message);
+   await failure.paintDone;
+   if(attempt.isCommitValid())attempt.markCompleted();
+  }finally{
+   attempt.dispose();
   }
  }
  const identifyRef=useRef(identify);identifyRef.current=identify;
@@ -371,14 +241,8 @@ function ImmediateIdentification({
  async function togglePrompt(item:{scientificName:string;koreanName?:string;prompt:string}){
   if(flight.current||record.demo)return;flight.current=true;setSaving(true);onBusyChange?.(true);setMessage('');
   try{
-   const nextPrompts=toggleSavedPrompt(record.savedPrompts,item);
-   const added=nextPrompts.length>(record.savedPrompts?.length??0);
-   const updated={...record,savedPrompts:nextPrompts.length?nextPrompts:undefined};
-   const statusMessage=added?'다음 산책 관찰 질문을 저장했어요.':'저장한 관찰 질문에서 뺐어요.';
-   if(draft){onApplied(updated);if(mounted.current)setMessage(statusMessage);return;}
-   await saveObservation(updated,record.updatedAt);
-   const latest=(await readLibrary()).observations.find(o=>o.id===record.id);
-   if(mounted.current){if(latest)onApplied(latest);setMessage(statusMessage);}
+   const result=await persistToggledPrompt(record,item,{draft});
+   if(mounted.current){onApplied(result.record);setMessage(result.statusMessage);}
   }catch(error){if(mounted.current)setMessage(error instanceof Error?error.message:'관찰 질문을 저장하지 못했어요.');}
   finally{flight.current=false;onBusyChange?.(false);if(mounted.current)setSaving(false);}
  }
@@ -391,12 +255,12 @@ function ImmediateIdentification({
    <label className="m-identify-check"><input type="checkbox" checked={consent} disabled={busy||saving} onChange={e=>{if(!e.target.checked)startIntent?.cancel();setConsent(e.target.checked);}}/>{mode==='local'?'이 Mac에서 사진을 분석하는 데 동의합니다':'사진 전송과 처리 안내에 동의합니다'}</label>
   </>}
   <button type="button" className="m-secondary" disabled={!ready||!consent||!noPeople||busy||saving} onClick={()=>void identify({startedAt:monotonicNow(),entryPath:'saved_record'})}>{busy?<><LoaderCircle className="spin" size={18}/> 이름 후보 찾는 중</>:'이름 후보 찾기'}</button>
-  {busy&&<button type="button" className="m-text" onClick={()=>{if(activeAttempt.current){activeAttempt.current.cancel('user_cancelled');}else{++attemptSeq.current;controller.current?.abort();controller.current=null;flight.current=false;onBusyChange?.(false);setBusy(false);}setMessage('대기를 취소했어요. 이미 전송된 사진의 처리는 완료될 수 있어요.');}}>대기 취소</button>}
+  {busy&&<button type="button" className="m-text" onClick={()=>{trackerRef.current?.cancelActive('user_cancelled');setMessage('대기를 취소했어요. 이미 전송된 사진의 처리는 완료될 수 있어요.');}}>대기 취소</button>}
  </>;
  return <section className="m-identify" aria-labelledby="identify-title">
   <h2 id="identify-title"><Sparkles size={20} aria-hidden="true"/> 바로 확인하기</h2>
   <p>AI가 찾은 이름 후보예요. 확정된 이름은 아니에요.</p>
-  {decision&&<div ref={resultRegion} tabIndex={-1} role="region" aria-label="식별 결과"><DecisionResult decision={decision} saving={saving||busy} currentName={record.species} currentScientificName={record.scientificName} savedPrompts={record.savedPrompts} onTogglePrompt={record.demo?undefined:item=>void togglePrompt(item)} onRetake={onRetake} onCorrect={record.demo?undefined:(name,scientificName)=>void correctName(name,scientificName)} onCandidate={(index,koreanName)=>{const taxon=decision.state==='candidates'?decision.candidates[index]:null;if(taxon)void apply({scientificName:taxon.scientificName,commonName:(koreanName||taxon.koreanName||taxon.displayName||'').slice(0,100),score:taxon.score});}}/></div>}
+  {decision&&<div ref={resultRegion} tabIndex={-1} role="region" aria-label="식별 결과"><DecisionResult decision={decision} demo={record.demo} saving={saving||busy} currentName={record.species} currentScientificName={record.scientificName} savedPrompts={record.savedPrompts} onTogglePrompt={record.demo?undefined:item=>void togglePrompt(item)} onRetake={record.demo?undefined:onRetake} onCorrect={record.demo?undefined:(name,scientificName)=>void correctName(name,scientificName)} onCandidate={record.demo?undefined:(index,koreanName)=>{const taxon=decision.state==='candidates'?decision.candidates[index]:null;if(taxon)void apply({scientificName:taxon.scientificName,commonName:(koreanName||taxon.koreanName||taxon.displayName||'').slice(0,100),score:taxon.score});}}/></div>}
   {decision&&!hideExpertRequest&&<ExpertRequest observationId={record.id} demo={record.demo||draft}/>}
   <p role="status" aria-live="polite">{message}</p>
   {decision?<details><summary>다시 식별하기</summary>{controls}</details>:controls}

@@ -411,3 +411,162 @@ test('auto-terminates at 30,000ms under page.clock, preserves photo, and support
     releaseSignup();
   }
 });
+
+test('treats 401 unauthorized and malformed 200 JSON (invalid_response) as unavailable without abstain while preserving photo', async ({
+  page,
+}) => {
+  let attempt = 0;
+  await page.route('https://mock.supabase.co/**', (route) => {
+    if (new URL(route.request().url()).pathname === '/auth/v1/signup') {
+      return route.fulfill({ json: session() });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.route('**/capabilities', (route) =>
+    route.fulfill({
+      json: { groups: ['plant'], policyUrl: 'https://example.org/privacy' },
+    }),
+  );
+  await page.route('**/identify', (route) => {
+    attempt += 1;
+    if (attempt === 1) {
+      return route.fulfill({ status: 401, json: { error: 'unauthorized' } });
+    }
+    return route.fulfill({ status: 200, json: { state: 'candidates', candidates: [] } });
+  });
+
+  await saveDraftAndOpenDetail(page);
+  await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
+  await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+  await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
+
+  const result = page.getByRole('region', { name: '식별 결과' });
+  await expect(result.getByRole('heading', { name: '지금은 식별을 사용할 수 없어요' })).toBeVisible();
+  await expect(result.getByText('로그인이 필요하거나 세션이 만료됐어요.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '다른 각도 사진이 필요해요' })).toHaveCount(0);
+  await expect.poll(async () => (await readSpeedTelemetry(page)).length).toBe(1);
+  expect((await readSpeedTelemetry(page))[0]).toMatchObject({
+    entryPath: 'saved_record',
+    outcome: 'unavailable',
+    reason: 'unauthorized',
+  });
+
+  // Second attempt returns malformed JSON (ZodError -> invalid_response).
+  await page.getByText('다시 식별하기', { exact: true }).click();
+  await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
+
+  await expect(result.getByText('응답 형식을 확인하지 못했어요.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '다른 각도 사진이 필요해요' })).toHaveCount(0);
+  await expect.poll(async () => (await readSpeedTelemetry(page)).length).toBe(2);
+  expect((await readSpeedTelemetry(page))[1]).toMatchObject({
+    entryPath: 'saved_record',
+    outcome: 'unavailable',
+    reason: 'invalid_response',
+  });
+
+  const stored = await readObservations(page);
+  expect(stored).toHaveLength(1);
+  expect(stored[0].photo).toMatch(/^data:image/);
+
+  await result.getByText('이름 직접 수정하기', { exact: true }).click();
+  await result.getByLabel('직접 기록할 이름').fill('수동 저장 확인');
+  await result.getByRole('button', { name: '직접 쓴 이름으로 기록하기' }).click();
+  await expect.poll(async () => (await readObservations(page))[0]?.species).toBe('수동 저장 확인');
+});
+
+test('blocks late response after replacing with a new photo without overwriting new UI or IndexedDB', async ({
+  page,
+}) => {
+  let callCount = 0;
+  let firstIdentifyStarted!: () => void;
+  const firstStarted = new Promise<void>((resolve) => {
+    firstIdentifyStarted = resolve;
+  });
+  let releaseFirstIdentify!: () => void;
+  const firstIdentifyGate = new Promise<void>((resolve) => {
+    releaseFirstIdentify = resolve;
+  });
+
+  await page.route('https://mock.supabase.co/**', (route) => {
+    if (new URL(route.request().url()).pathname === '/auth/v1/signup') {
+      return route.fulfill({ json: session() });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.route('**/capabilities', (route) =>
+    route.fulfill({
+      json: { groups: ['plant'], policyUrl: 'https://example.org/privacy' },
+    }),
+  );
+  await page.route('**/identify', async (route) => {
+    callCount += 1;
+    if (callCount === 1) {
+      firstIdentifyStarted();
+      await firstIdentifyGate;
+      await route
+        .fulfill({
+          json: {
+            state: 'candidates',
+            provider: 'plantnet',
+            modelVersion: 'mock',
+            candidates: [{ scientificName: 'Acer palmatum', commonName: '단풍나무', score: 0.94 }],
+            needsHumanReview: true,
+          },
+        })
+        .catch(() => {});
+      return;
+    }
+    await route.fulfill({
+      json: {
+        state: 'candidates',
+        provider: 'plantnet',
+        modelVersion: 'mock',
+        candidates: [{ scientificName: 'Taraxacum officinale', commonName: '민들레', score: 0.91 }],
+        needsHumanReview: true,
+      },
+    });
+  });
+
+  try {
+    await saveDraftAndOpenDetail(page);
+    await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
+    await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+    await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
+    await firstStarted;
+
+    await page.getByRole('button', { name: '대기 취소' }).click();
+    await expect(page.getByText('대기를 취소했어요.', { exact: false })).toBeVisible();
+
+    // Navigate back and replace with a different photo in a new capture flow.
+    await page.getByRole('button', { name: '목록으로' }).click();
+    await page.getByRole('button', { name: '촬영', exact: true }).click();
+    await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-512.png');
+    await startGuestIdentification(page);
+    await expect(page.getByRole('button', { name: '민들레 이름을 미확정 초안에 반영' })).toBeVisible();
+
+    // Release the stale first request and verify zero overwrite in UI or IndexedDB.
+    releaseFirstIdentify();
+    await page.waitForTimeout(300);
+
+    await expect(page.getByText('단풍나무')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '민들레 이름을 미확정 초안에 반영' })).toBeVisible();
+    const stored = await readObservations(page);
+    expect(stored).toHaveLength(2);
+    expect(JSON.stringify(stored)).not.toContain('Acer palmatum');
+    expect(JSON.stringify(stored)).not.toContain('단풍나무');
+
+    const telemetry = await readSpeedTelemetry(page);
+    expect(telemetry).toHaveLength(2);
+    expect(telemetry[0]).toMatchObject({
+      entryPath: 'saved_record',
+      outcome: 'cancelled',
+      reason: 'user_cancelled',
+    });
+    expect(telemetry[1]).toMatchObject({
+      entryPath: 'quick_capture',
+      outcome: 'candidates',
+    });
+  } finally {
+    releaseFirstIdentify();
+  }
+});

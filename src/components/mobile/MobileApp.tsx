@@ -9,7 +9,7 @@ import {
   collectSpecimenPrompts,
   getSpeciesInsight,
   hasSavedPrompt,
-  toggleSavedPrompt,
+  persistToggledPrompt,
   type ObservationPromptInput,
 } from '@/lib/species-insights';
 const BackupPanel = dynamic(() => import('./BackupPanel'), {loading: () => <p className="m-loading" role="status">화면을 준비하고 있어요…</p>});
@@ -133,11 +133,7 @@ export default function MobileApp({webBoard=false,embed=false}:{webBoard?:boolea
     setDetailPromptBusy(true);
     setPromptError('');
     try {
-      const nextPrompts = toggleSavedPrompt(detail.savedPrompts, input);
-      const updated: Observation = { ...detail };
-      if (nextPrompts.length > 0) updated.savedPrompts = nextPrompts;
-      else delete updated.savedPrompts;
-      const stored = await saveObservation(updated, detail.updatedAt);
+      const { record: stored } = await persistToggledPrompt(detail, input);
       setDetail(stored);
       setRecords((current) => {
         const exists = current.some((item) => item.id === stored.id);

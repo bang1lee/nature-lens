@@ -81,10 +81,10 @@ function CandidateOption({
   {!korean&&primary&&<small>{lookup.state==='loading'?'한국어 이름 찾는 중…':'한국어 이름 미확인'}</small>}
   <small className="nl-strength">후보 점수 {Math.round(candidate.score*100)} / 100</small>
   {!demo&&onCandidate&&<button type="button" aria-label={`${name} 이름을 미확정 초안에 반영`} disabled={saving} onClick={()=>onCandidate(index,korean??undefined)}>이 이름으로 기록하기</button>}
-  {insight&&<p className="nl-field-clue"><strong>눈앞의 단서</strong> {insight.firstClue}</p>}
+  {primary&&insight&&<p className="nl-field-clue"><strong>눈앞의 단서</strong> {insight.firstClue}</p>}
   <details className="nl-candidate-evidence"><summary aria-label={`${name}의 특징과 출처 보기`}>특징과 출처 보기</summary>
    <p>{strength(candidate.score)}</p>
-   {primary&&(story||profile)?<SpeciesStory scientificName={candidate.scientificName} rank="species" showInsights={false}/>:<>
+   {primary&&(story||profile)?<SpeciesStory scientificName={candidate.scientificName} rank="species"/>:<>
     {profile?.facts.length?<dl>{profile.facts.map(fact=><div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>:<>
      {observations.map(observation=><p key={observation}>{observation}</p>)}
      {story?.seasons?.map(season=><p key={season.label}><strong>{season.label}</strong> {season.observation}</p>)}

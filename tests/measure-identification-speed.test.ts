@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SCENARIO_PROFILES,
   compareSpeedCohorts,
+  createExternalRequestMonitor,
   nearestRankPercentile,
   parseSpeedCliArgs,
   summarizeSamples,
@@ -93,6 +95,21 @@ describe('parseSpeedCliArgs', () => {
     expect(() => parseSpeedCliArgs(['positional'])).toThrow();
     expect(() => parseSpeedCliArgs(['--scenarios', ''])).toThrow();
     expect(() => parseSpeedCliArgs(['--scenarios', 'warm-120ms,not-a-scenario'])).toThrow();
+  });
+
+  it('supports Spec scenario aliases (warm, slow-mobile, server-cold, error-429, timeout-30s)', () => {
+    expect(SCENARIO_PROFILES['warm']).toMatchObject({ delayMs: 120, kind: 'candidates' });
+    expect(SCENARIO_PROFILES['slow-mobile']).toMatchObject({ delayMs: 900, kind: 'candidates' });
+    expect(SCENARIO_PROFILES['server-cold']).toMatchObject({ delayMs: 2500, kind: 'candidates' });
+    expect(SCENARIO_PROFILES['error-429']).toMatchObject({ delayMs: 60, kind: 'error-429' });
+    expect(SCENARIO_PROFILES['timeout-30s']).toMatchObject({ delayMs: null, kind: 'timeout-auto' });
+
+    expect(
+      parseSpeedCliArgs([
+        '--scenarios',
+        'warm,slow-mobile,server-cold,error-429,timeout-30s',
+      ]).scenarios,
+    ).toEqual(['warm', 'slow-mobile', 'server-cold', 'error-429', 'timeout-30s']);
   });
 });
 
@@ -265,6 +282,123 @@ describe('summarizeSamples', () => {
     expect(allCancelled.cancelledCount).toBe(1);
     expect(allCancelled.technicalErrorRate).toBe(0);
     expect(allCancelled.within12sRate).toBe(0);
+  });
+
+  it('excludes tabVisible=false and visibleInViewport=false candidates from latency percentiles and within12sRate denominator/numerator', () => {
+    const samples: SpeedSample[] = [
+      {
+        scenario: 'warm',
+        buildLabel: 'candidate',
+        outcome: 'candidates',
+        externalElapsedMs: 500,
+        telemetry: {
+          ...makeTelemetry({ requestMs: 400, totalToVisibleMs: 480 }),
+          tabVisible: true,
+          visibleInViewport: true,
+        },
+      },
+      {
+        scenario: 'warm',
+        buildLabel: 'candidate',
+        outcome: 'candidates',
+        externalElapsedMs: 50, // Fast background-tab sample must be excluded
+        telemetry: {
+          ...makeTelemetry({ requestMs: 30, totalToVisibleMs: 45 }),
+          tabVisible: false,
+          visibleInViewport: false,
+        },
+      },
+      {
+        scenario: 'warm',
+        buildLabel: 'candidate',
+        outcome: 'candidates',
+        externalElapsedMs: 80, // Fast offscreen sample must be excluded
+        telemetry: {
+          ...makeTelemetry({ requestMs: 60, totalToVisibleMs: 75 }),
+          tabVisible: true,
+          visibleInViewport: false,
+        },
+      },
+      {
+        scenario: 'warm',
+        buildLabel: 'candidate',
+        outcome: 'unavailable',
+        externalElapsedMs: 120,
+        telemetry: {
+          ...makeTelemetry({ outcome: 'unavailable', totalToVisibleMs: 110 }),
+          tabVisible: true,
+          visibleInViewport: false,
+        },
+      },
+    ];
+
+    const summary = summarizeSamples(samples);
+    expect(summary.total).toBe(4);
+    expect(summary.backgroundTabCount).toBe(1);
+    expect(summary.offscreenCount).toBe(1);
+    expect(summary.candidates.count).toBe(1);
+    expect(summary.candidates.p50ExternalMs).toBe(500);
+    expect(summary.candidates.p95ExternalMs).toBe(500);
+    expect(summary.candidates.p50TelemetryMs).toBe(480);
+    expect(summary.candidates.p95TelemetryMs).toBe(480);
+    expect(summary.candidates.minExternalMs).toBe(500);
+    expect(summary.candidates.maxExternalMs).toBe(500);
+    expect(summary.candidates.durations.requestMs).toBe(400);
+    // within12sRate excludes the 2 non-visible candidates from both numerator (1) and denominator (1 visible candidate + 1 unavailable = 2)
+    expect(summary.within12sRate).toBeCloseTo(1 / 2, 6);
+
+    const scenarioBucket = summary.byScenario['warm'];
+    expect(scenarioBucket.backgroundTabCount).toBe(1);
+    expect(scenarioBucket.offscreenCount).toBe(1);
+    expect(scenarioBucket.candidates.count).toBe(1);
+    expect(scenarioBucket.candidates.p50ExternalMs).toBe(500);
+    expect(scenarioBucket.within12sRate).toBeCloseTo(1 / 2, 6);
+  });
+});
+
+describe('createExternalRequestMonitor', () => {
+  it('records 0 externalRequestsSent when unmocked external requests are aborted, and increments when one passes through', () => {
+    const counters = {
+      externalRequestsSent: 0,
+      blockedExternalCount: 0,
+      blockedOrigins: {} as Record<string, number>,
+    };
+    const monitor = createExternalRequestMonitor({
+      origin: 'http://127.0.0.1:4100',
+      counters,
+    });
+
+    const localReq = { url: () => 'http://127.0.0.1:4100/mobile/index.html', failure: () => null };
+    const dataReq = { url: () => 'data:image/png;base64,AAA', failure: () => null };
+    const mockedReq = { url: () => 'http://127.0.0.1:8787/identify', failure: () => null };
+    const blockedExternalReq = {
+      url: () => 'https://unmocked.example.com/track',
+      failure: () => ({ errorText: 'net::ERR_BLOCKED_BY_CLIENT' }),
+    };
+    const leakedExternalReq = {
+      url: () => 'https://leaked.example.com/upload',
+      failure: () => null,
+    };
+
+    expect(monitor.classify(localReq.url()).kind).toBe('internal');
+    expect(monitor.classify(dataReq.url()).kind).toBe('internal');
+    expect(monitor.classify(mockedReq.url()).kind).toBe('mocked');
+    expect(monitor.classify(blockedExternalReq.url()).kind).toBe('external-unmocked');
+
+    monitor.markMocked(mockedReq);
+    monitor.onRequestFinished(localReq);
+    monitor.onRequestFinished(dataReq);
+    monitor.onRequestFinished(mockedReq);
+
+    monitor.markBlocked(blockedExternalReq, 'https://unmocked.example.com');
+    monitor.onRequestFailed(blockedExternalReq);
+    expect(counters.blockedExternalCount).toBe(1);
+    expect(counters.blockedOrigins['https://unmocked.example.com']).toBe(1);
+    expect(counters.externalRequestsSent).toBe(0);
+
+    // An external unmocked request that finishes without being aborted by route MUST increment externalRequestsSent.
+    monitor.onRequestFinished(leakedExternalReq);
+    expect(counters.externalRequestsSent).toBe(1);
   });
 });
 

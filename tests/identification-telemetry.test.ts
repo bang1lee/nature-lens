@@ -4,11 +4,13 @@ import { createRoot, type Root } from 'react-dom/client';
 import {
   attemptTelemetrySchema,
   clearSpeedTelemetry,
+  createAttemptTracker,
   getSpeedTelemetrySnapshot,
   measureVisiblePaint,
   recordAttemptTelemetry,
   type AttemptTelemetry,
 } from '../src/lib/ai/telemetry';
+import { identificationResultSchema } from '../src/lib/ai/contract';
 import type { Observation } from '../src/lib/domain';
 
 // --- Mock external side-effect modules for IdentificationPanel & QuickCapture unit tests ---
@@ -1119,7 +1121,10 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
       await new Promise((r) => setTimeout(r, 60));
     });
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setTimeout(r, 60));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
     });
 
     const snapshot = getSpeedTelemetrySnapshot();
@@ -1129,5 +1134,304 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
       outcome: 'candidates',
     });
     expect(snapshot[0].durations.saveOrReadyMs).toBeGreaterThanOrEqual(20);
+  });
+
+  it('cancels an attempt cleanly even after network settlement while saveObservation is pending and blocks late onApplied', async () => {
+    const IdentificationPanel = (await import('../src/components/mobile/IdentificationPanel')).default;
+    let resolveSave!: (v: Observation) => void;
+    mocks.saveObservation.mockImplementation(
+      () =>
+        new Promise<Observation>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const savedUpdated = makeObservation({
+      updatedAt: '2026-12-01T00:00:05.000Z',
+      aiIdentification: {
+        decision: {
+          state: 'candidates',
+          needsHumanReview: true,
+          provenance: { provider: 'plantnet', modelVersion: 'mock', policyVersion: 'gateway-adapter-v1' },
+          candidates: [
+            {
+              scientificName: 'Acer palmatum',
+              koreanName: null,
+              taxonId: null,
+              rank: 'unknown',
+              displayName: '단풍나무',
+              score: 0.91,
+              scoreMeaning: 'uncalibrated',
+            },
+          ],
+        },
+        analyzedAt: '2026-12-01T00:00:05.000Z',
+        elapsedMs: 12,
+      },
+    });
+    mocks.readLibrary.mockResolvedValue({ observations: [savedUpdated], collections: [] });
+    mocks.requestIdentification.mockResolvedValue({
+      state: 'candidates',
+      provider: 'plantnet',
+      modelVersion: 'mock',
+      candidates: [{ scientificName: 'Acer palmatum', commonName: '단풍나무', score: 0.91 }],
+      needsHumanReview: true,
+    });
+
+    const onApplied = vi.fn();
+    const onBusyChange = vi.fn();
+    const record = makeObservation();
+    root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root!.render(
+        React.createElement(IdentificationPanel, {
+          record,
+          onApplied,
+          onBusyChange,
+          hardTimeoutMs: 5000,
+        }),
+      );
+    });
+
+    for (const cb of findCheckboxes(container)) {
+      await act(async () => {
+        cb.checked = true;
+        cb.dispatchEvent({ type: 'click', bubbles: true });
+      });
+    }
+
+    await act(async () => {
+      findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    // At this point requestIdentification resolved and saveObservation is in flight.
+    expect(mocks.saveObservation).toHaveBeenCalledTimes(1);
+    const cancelBtn = findButtonByText(container, '대기 취소');
+    await act(async () => {
+      cancelBtn.dispatchEvent({ type: 'click', bubbles: true });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    // UI lock must release immediately and cancelled telemetry must be recorded.
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    expect(findNodes(container, (el) => el.tagName === 'BUTTON' && el.textContent.includes('대기 취소'))).toHaveLength(0);
+    expect(container.textContent).toContain('대기를 취소했어요');
+    expect(getSpeedTelemetrySnapshot()).toHaveLength(1);
+    expect(getSpeedTelemetrySnapshot()[0]).toMatchObject({
+      entryPath: 'saved_record',
+      outcome: 'cancelled',
+      reason: 'user_cancelled',
+    });
+
+    // Late resolution of saveObservation/readLibrary must NOT apply results or overwrite UI.
+    await act(async () => {
+      resolveSave(savedUpdated);
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain('단풍나무');
+    expect(getSpeedTelemetrySnapshot()).toHaveLength(1);
+  });
+
+  it('cancels an attempt when record.photo changes while saveObservation is pending', async () => {
+    const IdentificationPanel = (await import('../src/components/mobile/IdentificationPanel')).default;
+    let resolveSave!: (v: Observation) => void;
+    mocks.saveObservation.mockImplementation(
+      () =>
+        new Promise<Observation>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const savedUpdated = makeObservation({ id: 'obs-1', photo: 'data:image/jpeg;base64,MQ==' });
+    mocks.readLibrary.mockResolvedValue({ observations: [savedUpdated], collections: [] });
+    mocks.requestIdentification.mockResolvedValue({
+      state: 'candidates',
+      provider: 'plantnet',
+      modelVersion: 'mock',
+      candidates: [{ scientificName: 'Pinus densiflora', commonName: '소나무', score: 0.89 }],
+      needsHumanReview: true,
+    });
+
+    const onApplied = vi.fn();
+    const record1 = makeObservation({ id: 'obs-1', photo: 'data:image/jpeg;base64,MQ==' });
+    const record2 = makeObservation({ id: 'obs-1', photo: 'data:image/jpeg;base64,Mg==' });
+
+    root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root!.render(React.createElement(IdentificationPanel, { record: record1, onApplied }));
+    });
+    for (const cb of findCheckboxes(container)) {
+      await act(async () => {
+        cb.checked = true;
+        cb.dispatchEvent({ type: 'click', bubbles: true });
+      });
+    }
+    await act(async () => {
+      findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(mocks.saveObservation).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      root!.render(React.createElement(IdentificationPanel, { record: record2, onApplied }));
+    });
+
+    await act(async () => {
+      resolveSave(savedUpdated);
+      await new Promise((r) => setTimeout(r, 40));
+    });
+
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain('소나무');
+    expect(getSpeedTelemetrySnapshot()).toHaveLength(1);
+    expect(getSpeedTelemetrySnapshot()[0]).toMatchObject({
+      outcome: 'cancelled',
+      reason: 'record_changed',
+    });
+  });
+
+  it('classifies 401 unauthorized and ZodError invalid_response as unavailable without abstain while preserving photo', async () => {
+    const IdentificationPanel = (await import('../src/components/mobile/IdentificationPanel')).default;
+    let zodFailure: unknown;
+    try {
+      identificationResultSchema.parse({ state: 'candidates', candidates: [] });
+    } catch (err) {
+      zodFailure = err;
+    }
+
+    mocks.requestIdentification
+      .mockRejectedValueOnce(new Error('설정에서 로그인한 뒤 다시 시도해 주세요.'))
+      .mockRejectedValueOnce(zodFailure);
+
+    const record = makeObservation();
+    const onApplied = vi.fn();
+    root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root!.render(React.createElement(IdentificationPanel, { record, onApplied }));
+    });
+
+    for (const cb of findCheckboxes(container)) {
+      await act(async () => {
+        cb.checked = true;
+        cb.dispatchEvent({ type: 'click', bubbles: true });
+      });
+    }
+
+    // 401 unauthorized
+    await act(async () => {
+      findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 25));
+    });
+
+    expect(container.textContent).toContain('지금은 식별을 사용할 수 없어요');
+    expect(container.textContent).toContain('로그인이 필요하거나 세션이 만료됐어요.');
+    expect(container.textContent).not.toContain('다른 각도 사진이 필요해요');
+    expect(record.photo).toBe('data:image/jpeg;base64,ZmFrZXBob3Rv');
+
+    // ZodError invalid_response
+    await act(async () => {
+      findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 25));
+    });
+
+    expect(container.textContent).toContain('지금은 식별을 사용할 수 없어요');
+    expect(container.textContent).toContain('응답 형식을 확인하지 못했어요.');
+    expect(container.textContent).not.toContain('다른 각도 사진이 필요해요');
+    expect(mocks.saveObservation).not.toHaveBeenCalled();
+    expect(onApplied).not.toHaveBeenCalled();
+
+    const snapshot = getSpeedTelemetrySnapshot();
+    expect(snapshot).toHaveLength(2);
+    expect(snapshot[0]).toMatchObject({
+      entryPath: 'saved_record',
+      outcome: 'unavailable',
+      reason: 'unauthorized',
+    });
+    expect(snapshot[1]).toMatchObject({
+      entryPath: 'saved_record',
+      outcome: 'unavailable',
+      reason: 'invalid_response',
+    });
+  });
+
+  it('forwards demo={record.demo} to DecisionResult so demo mode renders zero action buttons', async () => {
+    const IdentificationPanel = (await import('../src/components/mobile/IdentificationPanel')).default;
+    const demoRecord = makeObservation({
+      demo: true,
+      aiIdentification: {
+        decision: {
+          state: 'candidates',
+          needsHumanReview: true,
+          provenance: { provider: '화면 시연', modelVersion: 'mock-v1', policyVersion: 'demo' },
+          candidates: [
+            {
+              scientificName: 'Pinus densiflora',
+              koreanName: '소나무',
+              taxonId: null,
+              rank: 'species',
+              score: 0.78,
+              scoreMeaning: 'uncalibrated',
+            },
+          ],
+        },
+        analyzedAt: '2026-12-01T00:00:00.000Z',
+        elapsedMs: 10,
+      },
+    });
+
+    root = createRoot(container as unknown as HTMLElement);
+    await act(async () => {
+      root!.render(
+        React.createElement(IdentificationPanel, {
+          record: demoRecord,
+          onApplied: vi.fn(),
+        }),
+      );
+    });
+
+    expect(container.textContent).toContain('화면 시연 · 실제 분석 아님');
+    expect(container.textContent).toContain('시연 결과는 저장하거나 기록에 적용할 수 없어요.');
+    const applyButtons = findNodes(
+      container,
+      (el) => el.tagName === 'BUTTON' && el.textContent.includes('미확정 초안에 반영'),
+    );
+    expect(applyButtons).toHaveLength(0);
+  });
+
+  it('createAttemptTracker separates network settlement from completion so cancelActive works until completed', () => {
+    const onBusyChange = vi.fn();
+    const onSlow = vi.fn();
+    const onTimeout = vi.fn();
+    const tracker = createAttemptTracker({ onBusyChange, onSlow, onTimeout });
+    tracker.mount();
+
+    const attempt = tracker.beginAttempt({
+      clickedAt: 0,
+      entryPath: 'saved_record',
+      mode: 'external',
+      taxonGroup: 'plant',
+      hardTimeoutMs: 5000,
+    });
+    expect(onBusyChange).toHaveBeenCalledWith(true);
+    expect(attempt.markNetworkSettled()).toBe(true);
+    expect(attempt.isFlightValid()).toBe(false);
+    expect(attempt.isCommitValid()).toBe(true);
+
+    // Even after network settlement, cancellation must succeed until markCompleted().
+    expect(tracker.cancelActive('user_cancelled')).toBe(true);
+    expect(attempt.isCommitValid()).toBe(false);
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    expect(getSpeedTelemetrySnapshot()).toHaveLength(1);
+    expect(getSpeedTelemetrySnapshot()[0]).toMatchObject({
+      outcome: 'cancelled',
+      reason: 'user_cancelled',
+    });
   });
 });
