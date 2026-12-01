@@ -19,3 +19,26 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 실사용 MVP UI 담당
 
 모바일 관찰·후보 비교·현장 도감의 UI 구현을 위임할 때 프로젝트 역할 `naturelens-mvp-ui`를 사용한다. [실사용 마일스톤과 판정 기준](docs/integration-20261025/system-20261026/field-mvp-20261124/README.md)에서 작업 ID와 근거를 선택한다. [역할 정의](.codex/agents/naturelens-mvp-ui.toml)는 이 Git에 포함된다.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues (`bang1lee/nature-lens`, via `gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Canonical 5-role triage labels + AFK/HITL gate mapping (`ready-for-agent` vs `ready-for-human`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` + `docs/adr/`). See `docs/agents/domain.md`.
+
+### Coding standards
+
+Review & boundary standards (`src/`/`server/` isolation, consent/privacy, exact species lookup, schema compatibility). See `CODING_STANDARDS.md`.
+
+### Orchestration
+
+Matt Pocock flow (`/grill-with-docs` → `/to-spec` → `/to-tickets` → `/implement-spec` → `/code-review` → `/pr` → `/retro`) + safety gates. See `docs/agents/orchestration.md`.
+
