@@ -5,6 +5,13 @@ import dynamic from 'next/dynamic';
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Camera, Check, ChevronRight, Download, FolderOpen, Home, ImagePlus, Images, Leaf, List, Search, Settings, ShieldCheck, Smartphone, WifiOff } from 'lucide-react';
 import { readLibrary, saveObservation } from '@/lib/storage';
 import type { Collection, Observation } from '@/lib/domain';
+import {
+  collectSpecimenPrompts,
+  getSpeciesInsight,
+  hasSavedPrompt,
+  toggleSavedPrompt,
+  type ObservationPromptInput,
+} from '@/lib/species-insights';
 const BackupPanel = dynamic(() => import('./BackupPanel'), {loading: () => <p className="m-loading" role="status">화면을 준비하고 있어요…</p>});
 const ReviewPreview = dynamic(() => import('./ReviewPreview'), {loading: () => <p className="m-loading" role="status">화면을 준비하고 있어요…</p>});
 const IdentificationPanel = dynamic(() => import('./IdentificationPanel'), {loading: () => <p className="m-loading" role="status">화면을 준비하고 있어요…</p>});
@@ -24,6 +31,7 @@ import ParticipationPanel from './ParticipationPanel';
 import {BetaFeed, BetaMine, BetaPublish} from './BetaPhotos';
 import './mobile.css';
 import './forest-journey.css';
+import './decision-result.css';
 
 type Tab = 'home' | 'discover' | 'records' | 'collections' | 'journal' | 'settings';
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -46,7 +54,9 @@ export default function MobileApp({webBoard=false,embed=false}:{webBoard?:boolea
   const [detailIdentifying,setDetailIdentifying]=useState(false);
   const [detailPublishing,setDetailPublishing]=useState(false);
   const [detailLocationBusy,setDetailLocationBusy]=useState(false);
-  const detailBusy=detailIdentifying||detailPublishing||detailLocationBusy;
+  const [detailPromptBusy,setDetailPromptBusy]=useState(false);
+  const [promptError,setPromptError]=useState('');
+  const detailBusy=detailIdentifying||detailPublishing||detailLocationBusy||detailPromptBusy;
   const editReturnFocus = useRef<HTMLElement | null>(null);
   const loginReturnMessage=useIdentificationReturn(setDetail);
   const [query, setQuery] = useState('');
@@ -117,6 +127,32 @@ export default function MobileApp({webBoard=false,embed=false}:{webBoard?:boolea
     setRecords(data.observations.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)));
     setCollections(data.collections);
   }
+  useEffect(() => { setPromptError(''); }, [detail?.id]);
+  async function handleToggleDetailPrompt(input: ObservationPromptInput) {
+    if (!detail || detail.demo || detailBusy) return;
+    setDetailPromptBusy(true);
+    setPromptError('');
+    try {
+      const nextPrompts = toggleSavedPrompt(detail.savedPrompts, input);
+      const updated: Observation = { ...detail };
+      if (nextPrompts.length > 0) updated.savedPrompts = nextPrompts;
+      else delete updated.savedPrompts;
+      const stored = await saveObservation(updated, detail.updatedAt);
+      setDetail(stored);
+      setRecords((current) => {
+        const exists = current.some((item) => item.id === stored.id);
+        return exists ? current.map((item) => (item.id === stored.id ? stored : item)) : [stored, ...current];
+      });
+    } catch (e) {
+      setPromptError(e instanceof Error ? e.message : '관찰 질문을 저장하지 못했어요.');
+    } finally {
+      setDetailPromptBusy(false);
+    }
+  }
+  const detailInsight = detail && detail.scientificName && !detail.demo ? getSpeciesInsight(detail.scientificName, 'species') : undefined;
+  const detailPromptState = detail ? collectSpecimenPrompts(records, detail) : { currentPrompts: [], inheritedPrompts: [] };
+  const hasDetailSuggestionSaved = detailInsight ? hasSavedPrompt(detailPromptState.currentPrompts, { scientificName: detailInsight.scientificName, prompt: detailInsight.nextObservation }) : false;
+  const savedPromptState = saved ? collectSpecimenPrompts(records, saved) : { currentPrompts: [], inheritedPrompts: [] };
   const filtered = records.filter(r => (taxonFilter==='all'||r.taxonGroup===taxonFilter) && (!group || r.sessionId === group) && `${r.title} ${r.species} ${r.notes}`.toLowerCase().includes(query.toLowerCase()));
   const standaloneLink = embed ? {target:'_blank',rel:'noopener noreferrer'} : {};
   const openCapture = () => { if(detailBusy||editing)return;setSaved(null); setReobserveFrom(null); setCapture(true); window.scrollTo(0, 0); };
@@ -127,7 +163,7 @@ export default function MobileApp({webBoard=false,embed=false}:{webBoard?:boolea
     <div className={`m-app ${capture && !saved ? 'm-in-capture' : ''}`}>
       <main id="main" className="m-content" tabIndex={-1} aria-busy={loading} data-ready={!loading}>
       {capture ? <QuickCapture key={captureKey} reobserveFrom={reobserveFrom} onClose={() => setCapture(false)} onSaved={(r,opened) => void afterSave(r,opened)} onRetake={r=>{setReobserveFrom(r);setCaptureKey(k=>k+1);window.scrollTo(0,0);void load().catch(()=>{});}}/> : saved ? <section className="m-success">
-        <div className="m-success-mark"><Smartphone size={32} aria-hidden="true"/></div><span className="m-muted">이 기기에 보관했어요</span><h1>발견 하나가 쌓였어요</h1><p>지금의 작은 관찰이<br/>나중엔 멋진 이야기가 될 거예요.</p><img src={saved.photo} alt="저장된 관찰 사진"/><strong>{saved.title}</strong><span className="m-draft-chip">기기 기록 · 초안</span><BetaPublish record={saved} onBusyChange={setDetailPublishing}/><p className="f-next-note">기록 상세에서 이름 후보를 확인하고,<br/>다음 만남을 같은 대상에 이어 남겨요.</p><div className="m-success-actions"><button disabled={detailPublishing} className="m-primary" onClick={() => { setDetail(saved); setSaved(null); setTab('records'); }}>내 기록 보기 <ArrowRight size={19}/></button><button disabled={detailPublishing} className="m-text" onClick={()=>{setJournalMonth(saved.date.slice(0,7));setSaved(null);navigate('journal');}}><BookOpen size={17}/> 이달의 도감에 모아 보기</button><button disabled={detailPublishing} className="m-secondary" onClick={()=>{setReobserveFrom(saved);setSaved(null);setCapture(true);window.scrollTo(0,0);}}><Camera size={19}/> 같은 대상 다시 관찰하기</button><button disabled={detailPublishing} className="m-text" onClick={openCapture}><Camera size={17}/> 하나 더 기록하기</button><button disabled={detailPublishing} className="m-text" onClick={() => { setSaved(null); navigate('home'); }}>홈으로</button></div>
+        <div className="m-success-mark"><Smartphone size={32} aria-hidden="true"/></div><span className="m-muted">이 기기에 보관했어요</span><h1>발견 하나가 쌓였어요</h1><p>지금의 작은 관찰이<br/>나중엔 멋진 이야기가 될 거예요.</p><img src={saved.photo} alt="저장된 관찰 사진"/><strong>{saved.title}</strong><span className="m-draft-chip">기기 기록 · 초안</span><BetaPublish record={saved} onBusyChange={setDetailPublishing}/>{savedPromptState.inheritedPrompts.length > 0 && <div className="m-private-note m-success-prompts"><strong>지난 관찰에서 남겨 둔 질문</strong>{savedPromptState.inheritedPrompts.map(item => <p key={`${item.observationId}-${item.id}`}>{item.prompt}</p>)}</div>}<p className="f-next-note">기록 상세에서 이름 후보를 확인하고,<br/>다음 만남을 같은 대상에 이어 남겨요.</p><div className="m-success-actions"><button disabled={detailPublishing} className="m-primary" onClick={() => { setDetail(saved); setSaved(null); setTab('records'); }}>내 기록 보기 <ArrowRight size={19}/></button><button disabled={detailPublishing} className="m-text" onClick={()=>{setJournalMonth(saved.date.slice(0,7));setSaved(null);navigate('journal');}}><BookOpen size={17}/> 이달의 도감에 모아 보기</button><button disabled={detailPublishing} className="m-secondary" onClick={()=>{setReobserveFrom(saved);setSaved(null);setCapture(true);window.scrollTo(0,0);}}><Camera size={19}/> 같은 대상 다시 관찰하기</button><button disabled={detailPublishing} className="m-text" onClick={openCapture}><Camera size={17}/> 하나 더 기록하기</button><button disabled={detailPublishing} className="m-text" onClick={() => { setSaved(null); navigate('home'); }}>홈으로</button></div>
       </section> : detail ? <section className="m-detail">
         <header className="m-header"><button className="m-icon" aria-label="목록으로" disabled={detailBusy||!!editing} onClick={() => { setDetail(null); setTab('records'); }}><ArrowLeft/></button><span>나의 관찰</span><span className="m-draft-chip">{detail.status === 'reviewed' ? '내 확인 완료' : '초안'}</span></header>
         <img className="m-detail-photo" src={detail.photo} alt={detail.title}/>
@@ -138,6 +174,76 @@ export default function MobileApp({webBoard=false,embed=false}:{webBoard?:boolea
             <PrivateLocationNote key={detail.id} id={detail.id} onBusyChange={setDetailLocationBusy} onRemoved={()=>refreshDetailAfterLocationRemoval(detail.id)}/>
             <p className="m-detail-notes">{detail.notes || '아직 메모가 없어요. 사진에 담긴 발견을 천천히 살펴보세요.'}</p>
             <SpecimenPanel record={detail} records={records} onOpen={record=>{setDetail(record);setRecords(current=>current.map(item=>item.id===record.id?record:item));window.scrollTo(0,0);}} onReobserve={()=>{setReobserveFrom(detail);setSaved(null);setCapture(true);window.scrollTo(0,0);}}/>
+            <section className="m-saved-prompts" aria-label="다음 산책 관찰 질문">
+              <h2>다음 산책 관찰 질문</h2>
+              {detailInsight && !detail.demo && (
+                <div className="m-prompt-suggestion">
+                  <p>
+                    <strong>{detailInsight.koreanName} 추천 질문</strong> {detailInsight.nextObservation}
+                  </p>
+                  <button
+                    type="button"
+                    className="m-secondary"
+                    aria-pressed={hasDetailSuggestionSaved}
+                    onClick={() =>
+                      void handleToggleDetailPrompt({
+                        scientificName: detailInsight.scientificName,
+                        koreanName: detailInsight.koreanName,
+                        prompt: detailInsight.nextObservation,
+                      })
+                    }
+                  >
+                    {hasDetailSuggestionSaved ? '저장한 관찰 질문에서 빼기' : '이 관찰 질문 저장하기'}
+                  </button>
+                </div>
+              )}
+              {detailPromptState.currentPrompts.length > 0 ? (
+                <ul className="m-prompt-list">
+                  {detailPromptState.currentPrompts.map((item) => (
+                    <li key={item.id}>
+                      <div>
+                        <strong>{item.koreanName || item.scientificName}</strong>
+                        <p>{item.prompt}</p>
+                      </div>
+                      {!detail.demo && (
+                        <button
+                          type="button"
+                          className="m-text"
+                          aria-label={`관찰 질문 빼기: ${item.prompt}`}
+                          onClick={() => void handleToggleDetailPrompt(item)}
+                        >
+                          빼기
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="m-muted">
+                  아직 저장한 관찰 질문이 없어요. 종이 확인되면 다음 산책에서 살펴볼 질문을 담아 둘 수 있어요.
+                </p>
+              )}
+              {detailPromptState.inheritedPrompts.length > 0 && (
+                <div className="m-inherited-prompts">
+                  <h3>같은 개체의 지난 관찰에서 남긴 질문</h3>
+                  <ul>
+                    {detailPromptState.inheritedPrompts.map((item) => (
+                      <li key={`${item.observationId}-${item.id}`}>
+                        <small>
+                          {item.observationDate} · {item.observationTitle}
+                        </small>
+                        <p>{item.prompt}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {promptError && (
+                <p className="m-error" role="alert">
+                  {promptError}
+                </p>
+              )}
+            </section>
             <button className="m-secondary f-month-link" onClick={()=>{setJournalMonth(detail.date.slice(0,7));navigate('journal');}}><BookOpen size={18}/> 이 기록의 월간 도감 보기</button>
             <button className="m-secondary" onClick={()=>openEditor(detail)}>기록 수정 및 공개 준비</button>
           </fieldset>
