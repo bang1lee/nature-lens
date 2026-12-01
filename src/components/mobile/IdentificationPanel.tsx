@@ -13,6 +13,7 @@ import {identificationEndpoint,requestIdentification} from '../../lib/ai/client'
 import type {IdentificationCandidate} from '../../lib/ai/contract';
 import type {Observation} from '../../lib/domain';
 import {readLibrary,saveObservation} from '../../lib/storage';
+import {toggleSavedPrompt} from '../../lib/species-insights';
 import DiscoveryPanel from './DiscoveryPanel';
 import {preparePhoto} from '../../lib/image';
 import ExpertRequest from './ExpertRequest';
@@ -367,6 +368,20 @@ function ImmediateIdentification({
   }catch(error){if(mounted.current)setMessage(error instanceof Error?error.message:'이름을 저장하지 못했어요.');}
   finally{flight.current=false;onBusyChange?.(false);if(mounted.current)setSaving(false);}
  }
+ async function togglePrompt(item:{scientificName:string;koreanName?:string;prompt:string}){
+  if(flight.current||record.demo)return;flight.current=true;setSaving(true);onBusyChange?.(true);setMessage('');
+  try{
+   const nextPrompts=toggleSavedPrompt(record.savedPrompts,item);
+   const added=nextPrompts.length>(record.savedPrompts?.length??0);
+   const updated={...record,savedPrompts:nextPrompts.length?nextPrompts:undefined};
+   const statusMessage=added?'다음 산책 관찰 질문을 저장했어요.':'저장한 관찰 질문에서 뺐어요.';
+   if(draft){onApplied(updated);if(mounted.current)setMessage(statusMessage);return;}
+   await saveObservation(updated,record.updatedAt);
+   const latest=(await readLibrary()).observations.find(o=>o.id===record.id);
+   if(mounted.current){if(latest)onApplied(latest);setMessage(statusMessage);}
+  }catch(error){if(mounted.current)setMessage(error instanceof Error?error.message:'관찰 질문을 저장하지 못했어요.');}
+  finally{flight.current=false;onBusyChange?.(false);if(mounted.current)setSaving(false);}
+ }
  const controls=<>
   {localApp&&<label>식별 처리 방식<select value={mode} disabled={busy||saving} onChange={e=>{startIntent?.cancel();setMode(e.target.value as typeof mode);setConsent(false);setNoPeople(false);setDecision(null);setMessage('');}}><option value="local">이 Mac에서 처리 · 실험용</option><option value="external">외부 API</option></select></label>}
   <details><summary>찾을 생물 바꾸기</summary><label>찾을 생물<select value={group} disabled={busy||saving} onChange={e=>{startIntent?.cancel();setGroup(e.target.value as typeof group);setDecision(null);setConsent(false);setNoPeople(false);setMessage('');}}><option value="plant">식물</option><option value="insect">곤충</option></select></label></details>
@@ -381,7 +396,7 @@ function ImmediateIdentification({
  return <section className="m-identify" aria-labelledby="identify-title">
   <h2 id="identify-title"><Sparkles size={20} aria-hidden="true"/> 바로 확인하기</h2>
   <p>AI가 찾은 이름 후보예요. 확정된 이름은 아니에요.</p>
-  {decision&&<div ref={resultRegion} tabIndex={-1} role="region" aria-label="식별 결과"><DecisionResult decision={decision} saving={saving||busy} currentName={record.species} currentScientificName={record.scientificName} onRetake={onRetake} onCorrect={record.demo?undefined:(name,scientificName)=>void correctName(name,scientificName)} onCandidate={(index,koreanName)=>{const taxon=decision.state==='candidates'?decision.candidates[index]:null;if(taxon)void apply({scientificName:taxon.scientificName,commonName:(koreanName||taxon.koreanName||taxon.displayName||'').slice(0,100),score:taxon.score});}}/></div>}
+  {decision&&<div ref={resultRegion} tabIndex={-1} role="region" aria-label="식별 결과"><DecisionResult decision={decision} saving={saving||busy} currentName={record.species} currentScientificName={record.scientificName} savedPrompts={record.savedPrompts} onTogglePrompt={record.demo?undefined:item=>void togglePrompt(item)} onRetake={onRetake} onCorrect={record.demo?undefined:(name,scientificName)=>void correctName(name,scientificName)} onCandidate={(index,koreanName)=>{const taxon=decision.state==='candidates'?decision.candidates[index]:null;if(taxon)void apply({scientificName:taxon.scientificName,commonName:(koreanName||taxon.koreanName||taxon.displayName||'').slice(0,100),score:taxon.score});}}/></div>}
   {decision&&!hideExpertRequest&&<ExpertRequest observationId={record.id} demo={record.demo||draft}/>}
   <p role="status" aria-live="polite">{message}</p>
   {decision?<details><summary>다시 식별하기</summary>{controls}</details>:controls}
