@@ -307,6 +307,7 @@ test('a result shows the Korean name, description and reference photo, and recor
   const result=page.getByRole('region',{name:'식별 결과'});
   await expect(result.getByText('소나무',{exact:true}).first()).toBeVisible();
   await expect(result.getByText('Pinus densiflora',{exact:true}).first()).toBeVisible();
+  await result.getByLabel('소나무의 특징과 출처 보기').click();
   await expect(result.getByText('소나무는 구과목 소나무과의 식물이다. 대한민국, 일본이 원산이다.')).toBeVisible();
   await expect(result.getByRole('img',{name:'소나무 참고 사진'})).toBeVisible();
   await expect(result.getByText('테스트 사진가',{exact:false})).toBeVisible();
