@@ -8,7 +8,7 @@ import {clearIdentificationReturn,pendingIdentification,rememberIdentification} 
 // Enable only after both signup and magic-link mail templates include {{ .Token }}.
 const emailCodeEnabled=process.env.NEXT_PUBLIC_AUTH_OTP_ENABLED==='true';
 
-export default function EmailSignIn({recordId,emailLabel,onAuthenticated}:{recordId?:string;emailLabel?:string;onAuthenticated?:()=>void}){
+export default function EmailSignIn({recordId,emailLabel,redirectPath='/mobile/',onAuthenticated}:{recordId?:string;emailLabel?:string;redirectPath?:string;onAuthenticated?:()=>void}){
  const [email,setEmail]=useState(''),[sentEmail,setSentEmail]=useState(''),[token,setToken]=useState('');
  const [message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[cooldown,setCooldown]=useState(false);
  const field=useId(),codeField=useId(),lock=useRef(false),alive=useRef(true);
@@ -25,7 +25,7 @@ export default function EmailSignIn({recordId,emailLabel,onAuthenticated}:{recor
     if(alive.current){setSentEmail(email.trim());setToken('');setMessage('인증번호를 요청했어요. 이메일을 확인해 주세요.');}
    }else{
     if(recordId)rememberIdentification(recordId);
-    await requestMagicLink(client,email,`${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH||''}/mobile/`);
+    await requestMagicLink(client,email,`${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH||''}${redirectPath}`);
     if(alive.current)setMessage(recordId?'로그인 링크를 요청했어요. 이메일의 링크를 같은 브라우저에서 열면 저장한 기록으로 돌아옵니다.':'로그인 링크를 요청했어요. 같은 브라우저에서 이메일의 링크를 열어 주세요.');
    }
   }catch(e){if(alive.current)setError(e instanceof Error?e.message:'로그인 요청을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');}

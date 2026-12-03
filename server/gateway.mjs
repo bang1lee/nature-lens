@@ -1,17 +1,25 @@
 import {identificationRequestSchema,identificationResultSchema} from '../src/lib/ai/contract.ts';
 import {discoveryRequest,photoHash} from './discovery.mjs';
+import {handleLensRequest} from './lens-routes.mjs';
 import {sanitizePhoto} from './photo.mjs';
 import {identifyWithProvider} from './providers.mjs';
-export function createGateway(config,{authenticate,ledger,discovery=undefined,sanitize=sanitizePhoto,provider=identifyWithProvider}) {
- return async request=>{
+/**
+ * @param {any} config
+ * @param {{authenticate:any,ledger:any,discovery?:any,vault?:any,geminiFetcher?:typeof fetch,sanitize?:any,provider?:any}} deps
+ */
+export function createGateway(config,{authenticate,ledger,discovery=undefined,vault=undefined,geminiFetcher=fetch,sanitize=sanitizePhoto,provider=identifyWithProvider}) {
+ return async (request, meta = {})=>{
   const origin=request.headers.get('origin');
-  const headers={'Content-Type':'application/json','Cache-Control':'no-store',Vary:'Origin'};
+  const headers={'Content-Type':'application/json','Cache-Control':'no-store',Vary:'Origin','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
   const send=(status,body)=>new Response(JSON.stringify(body),{status,headers});
   if(!origin||!config.origins.includes(origin))return send(403,{error:'origin-denied'});
   headers['Access-Control-Allow-Origin']=origin;
-  headers['Access-Control-Allow-Methods']='GET, POST, OPTIONS';headers['Access-Control-Allow-Headers']='Authorization, Content-Type';
+  headers['Access-Control-Allow-Methods']='GET, POST, PATCH, DELETE, OPTIONS';headers['Access-Control-Allow-Headers']='Authorization, Content-Type';
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   const path=new URL(request.url).pathname;
+  if(path.startsWith('/lens/')){
+   return handleLensRequest({path,method:request.method,request,peerIp:meta?.peerIp||'',corsHeaders:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, PATCH, DELETE, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type',Vary:'Origin'},config,authenticate,ledger,sanitize,provider,vault,geminiFetcher});
+  }
   const policyOK=typeof config.policyUrl==='string'&&config.policyUrl.startsWith('https://');
   const available=Boolean(config.enabled&&policyOK);
   const groups=available?[...(config.keys.plant?['plant']:[]),...(config.keys.insect?['insect']:[])]:[];
