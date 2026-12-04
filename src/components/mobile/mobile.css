@@ -118,6 +118,9 @@
 .m-quick-fields input,.m-quick-fields textarea { font-size:16px; border-radius:11px; border-color:#cedac2; padding:14px; }
 .m-quick-fields .m-private-note { color:#465a3c; margin:19px 0; font-size:11px; line-height:1.9; }
 .m-private-note { background:#edf2e4; border-radius:10px; padding:12px 14px; color:#586c4c; font-size:12px; }
+.m-v2-banner { margin:0 20px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.m-v2-banner a { min-height:44px; font-weight:600; white-space:nowrap; }
+@media(max-width:360px) { .m-v2-banner { margin:0 16px 14px; } }
 .m-quick-fields .m-error { margin:15px 0; }
 .m-success { padding:70px 25px 30px; display:flex; flex-direction:column; align-items:center; text-align:center; }
 .m-success-mark { width:68px; height:68px; display:grid; place-items:center; border-radius:50%; background:#e1eecf; color:#365d36; margin-bottom:22px; }

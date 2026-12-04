@@ -1,0 +1,771 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BookOpen, Camera, FolderHeart, Leaf, Sparkles, User, Users, WifiOff, X } from 'lucide-react';
+import {
+  LensHttpError,
+  deleteVaultObservation,
+  fetchLensCapabilities,
+  fetchSpeciesGuide,
+  listVaultRecords,
+  resolveLensEndpoint,
+  revokeGuestSession,
+  saveVaultObservation,
+  updateVaultObservation,
+} from '@/lib/lens/client';
+import {
+  speciesGuideSchema,
+  type GuestSession,
+  type LensCandidate,
+  type LensIdentifyResponse,
+  type SpeciesGuide,
+  type VaultRecord,
+} from '@/lib/lens/contract';
+import {
+  clearSavedGuestSession,
+  createClientId,
+  hasSeenLensIntro,
+  loadSavedGuestSession,
+  markLensIntroSeen,
+  saveGuestSession,
+  type ActiveLensSession,
+} from '@/lib/lens/session';
+import {
+  CURATED_SPECIES_CATALOG,
+  HOME_SPOTLIGHT_SCIENTIFIC_NAMES,
+  type CuratedSpeciesGuide,
+} from '@/lib/lens/species-catalog';
+import { cloudConfig } from '@/lib/cloud/config';
+import { getSupabase } from '@/lib/cloud/client';
+import AccountSheet from './AccountSheet';
+import CameraFlow from './CameraFlow';
+import CampPreviewView from './CampPreviewView';
+import GuideListView from './GuideListView';
+import PlantResultView, { type DraftResult } from './PlantResultView';
+import { useModalAccessibility } from './useModalAccessibility';
+import VaultImage from './VaultImage';
+import VaultView from './VaultView';
+import './lens-v2.css';
+
+type Tab = 'home' | 'guides' | 'vault' | 'camp';
+
+const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
+export default function LensApp() {
+  const [endpoint] = useState<string | null>(() => resolveLensEndpoint());
+  const [tab, setTab] = useState<Tab>('home');
+  const [session, setSession] = useState<ActiveLensSession | null>(null);
+  const [vault, setVault] = useState<VaultRecord[]>([]);
+  const [vaultLoading, setVaultLoading] = useState(false);
+  const [serverOffline, setServerOffline] = useState(false);
+
+  const [capturing, setCapturing] = useState(false);
+  const [activeRecord, setActiveRecord] = useState<VaultRecord | null>(null);
+  const [draft, setDraft] = useState<DraftResult | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [pendingSaveAfterAuth, setPendingSaveAfterAuth] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; label: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast] = useState('');
+  const [introSeen, setIntroSeen] = useState(true);
+
+  const sessionGenRef = useRef(0);
+  const draftIdRef = useRef<string | null>(null);
+  const saveLockRef = useRef(false);
+  const deleteModalRef = useRef<HTMLElement>(null);
+
+  draftIdRef.current = draft?.draftId ?? null;
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+  }, []);
+
+  useModalAccessibility(
+    Boolean(deleteTarget),
+    deleteModalRef,
+    () => {
+      if (!deleting) setDeleteTarget(null);
+    },
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 3400);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    if (
+      'serviceWorker' in navigator &&
+      process.env.NODE_ENV === 'production' &&
+      process.env.NEXT_PUBLIC_NATIVE_SHELL !== 'true'
+    ) {
+      void navigator.serviceWorker.register(`${base}/sw.js`).catch(() => {});
+    }
+    if (!endpoint) {
+      setServerOffline(true);
+      return;
+    }
+    void fetchLensCapabilities(endpoint)
+      .then(() => setServerOffline(false))
+      .catch(() => setServerOffline(true));
+  }, [endpoint]);
+
+  const reloadVault = useCallback(
+    async (active: ActiveLensSession | null, gen?: number) => {
+      if (!active || !endpoint) {
+        if (gen === undefined || sessionGenRef.current === gen) setVault([]);
+        return;
+      }
+      setVaultLoading(true);
+      try {
+        const items = await listVaultRecords(endpoint, active.token);
+        if (gen !== undefined && sessionGenRef.current !== gen) return;
+        setVault(items);
+        setServerOffline(false);
+      } catch (e) {
+        if (gen !== undefined && sessionGenRef.current !== gen) return;
+        if (e instanceof LensHttpError && e.status === 401) {
+          clearSavedGuestSession();
+          setSession(null);
+          setVault([]);
+          showToast('계정 연결이 만료되었어요. 이름을 다시 연결해 주세요.');
+        } else {
+          showToast(e instanceof Error ? e.message : '서버 보관함을 불러오지 못했어요.');
+        }
+      } finally {
+        if (gen === undefined || sessionGenRef.current === gen) setVaultLoading(false);
+      }
+    },
+    [endpoint, showToast],
+  );
+
+  const syncSessionAndVault = useCallback(async (): Promise<{ active: ActiveLensSession | null; gen: number }> => {
+    const gen = ++sessionGenRef.current;
+    setIntroSeen(hasSeenLensIntro());
+
+    const savedGuest = loadSavedGuestSession();
+    if (savedGuest) {
+      const next: ActiveLensSession = {
+        mode: 'guest-name',
+        ownerId: savedGuest.ownerId,
+        displayName: savedGuest.displayName,
+        token: savedGuest.token,
+        claimCode: savedGuest.claimCode,
+      };
+      if (sessionGenRef.current === gen) setSession(next);
+      return { active: next, gen };
+    }
+
+    if (cloudConfig.enabled) {
+      try {
+        const supabase = await getSupabase();
+        const { data } = await supabase.auth.getSession();
+        if (sessionGenRef.current !== gen) return { active: null, gen };
+        const userSession = data.session;
+        if (userSession && !userSession.user.is_anonymous) {
+          const next: ActiveLensSession = {
+            mode: 'supabase',
+            ownerId: userSession.user.id,
+            displayName: userSession.user.email?.split('@')[0] || '회원',
+            token: userSession.access_token,
+          };
+          setSession(next);
+          return { active: next, gen };
+        }
+      } catch {
+        // Cloud auth unavailable offline.
+      }
+    }
+    if (sessionGenRef.current === gen) setSession(null);
+    return { active: null, gen };
+  }, []);
+
+  useEffect(() => {
+    void syncSessionAndVault().then(({ active, gen }) => reloadVault(active, gen));
+  }, [syncSessionAndVault, reloadVault]);
+
+  async function persistDraftWithSession(targetDraft: DraftResult, active: ActiveLensSession) {
+    if (!endpoint) throw new Error('서버 연결이 설정되지 않았어요.');
+    if (targetDraft.readOnlyGuide) throw new Error('도감 예시는 촬영 후 저장할 수 있어요.');
+    if (saveLockRef.current) return;
+    saveLockRef.current = true;
+    try {
+      const chosen = targetDraft.candidates[targetDraft.selectedIndex] ?? targetDraft.candidates[0];
+      const useGuideNames =
+        targetDraft.guide &&
+        chosen &&
+        targetDraft.guide.scientificName.toLowerCase() === chosen.scientificName.toLowerCase();
+
+      const saved = await saveVaultObservation(endpoint, active.token, {
+        id: targetDraft.draftId,
+        photo: targetDraft.photoDataUrl,
+        speciesKorean:
+          (useGuideNames ? targetDraft.guide?.koreanName : '') ||
+          chosen?.commonName ||
+          chosen?.scientificName ||
+          '관찰 식물',
+        scientificName:
+          (useGuideNames ? targetDraft.guide?.scientificName : '') || chosen?.scientificName || 'Plantae',
+        confidence: chosen?.score ?? 0.5,
+        candidates: targetDraft.candidates,
+        guide: targetDraft.guide,
+        notes: '',
+      });
+
+      setVault((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
+      if (draftIdRef.current === targetDraft.draftId) {
+        setDraft(null);
+        setActiveRecord(saved);
+      }
+      showToast(`${active.displayName} 님의 서버 보관함에 저장했어요.`);
+    } finally {
+      saveLockRef.current = false;
+    }
+  }
+
+  async function handleIdentified(payload: { photoDataUrl: string; result: LensIdentifyResponse }) {
+    const draftId = createClientId();
+    const chosen = payload.result.candidates[0];
+    let guide = payload.result.guide;
+    if (!guide && chosen) {
+      guide = await fetchSpeciesGuide(endpoint, chosen.scientificName, chosen.commonName);
+    }
+
+    const nextDraft: DraftResult = {
+      draftId,
+      photoDataUrl: payload.photoDataUrl,
+      candidates:
+        payload.result.candidates.length > 0
+          ? payload.result.candidates
+          : [{ scientificName: 'Plantae', commonName: '미확인 식물', score: 0.2 }],
+      selectedIndex: 0,
+      guide,
+    };
+
+    // Open result screen immediately with loading spinner if logged in (no empty home flash!)
+    setActiveRecord(null);
+    setDraft(nextDraft);
+    draftIdRef.current = draftId;
+    setCapturing(false);
+
+    if (session && endpoint) {
+      setSavingDraft(true);
+      try {
+        await persistDraftWithSession(nextDraft, session);
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '자동 저장에 실패해 미리보기로 열었어요.');
+      } finally {
+        setSavingDraft(false);
+      }
+    }
+  }
+
+  async function handleGuestCreated(guest: GuestSession) {
+    const gen = ++sessionGenRef.current;
+    saveGuestSession(guest);
+    const next: ActiveLensSession = {
+      mode: 'guest-name',
+      ownerId: guest.ownerId,
+      displayName: guest.displayName,
+      token: guest.token,
+      claimCode: guest.claimCode,
+    };
+    setSession(next);
+    setAccountOpen(false);
+
+    if (pendingSaveAfterAuth && draft && !draft.readOnlyGuide) {
+      setPendingSaveAfterAuth(false);
+      setSavingDraft(true);
+      try {
+        await persistDraftWithSession(draft, next);
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '사진을 서버에 저장하지 못했어요.');
+      } finally {
+        setSavingDraft(false);
+      }
+      return;
+    }
+
+    showToast(`${guest.displayName} 님의 서버 보관함이 열렸어요.`);
+    void reloadVault(next, gen);
+  }
+
+  async function handleSupabaseAuthenticated() {
+    // Clear any temporary guest session so real account login takes precedence.
+    clearSavedGuestSession();
+    const { active, gen } = await syncSessionAndVault();
+    if (active && pendingSaveAfterAuth && draft && !draft.readOnlyGuide) {
+      setPendingSaveAfterAuth(false);
+      setSavingDraft(true);
+      try {
+        await persistDraftWithSession(draft, active);
+        return;
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '사진을 서버에 저장하지 못했어요.');
+      } finally {
+        setSavingDraft(false);
+      }
+    }
+    await reloadVault(active, gen);
+  }
+
+  function handleSignOut() {
+    ++sessionGenRef.current;
+    if (session?.mode === 'guest-name' && endpoint) {
+      void revokeGuestSession(endpoint, session.token).catch(() => {});
+    }
+    clearSavedGuestSession();
+    if (cloudConfig.enabled) {
+      void getSupabase().then((c) => c.auth.signOut()).catch(() => {});
+    }
+    setSession(null);
+    setVault([]);
+    setActiveRecord(null);
+    setAccountOpen(false);
+    showToast('계정 연결을 해제했어요.');
+  }
+
+  async function handleUpdateRecord(
+    id: string,
+    notes: string,
+    candidate?: LensCandidate,
+    guide?: SpeciesGuide | null,
+  ) {
+    if (!endpoint || !session) throw new Error('로그인이 필요해요.');
+    try {
+      const updated = await updateVaultObservation(endpoint, session.token, id, {
+        notes,
+        ...(candidate
+          ? {
+              speciesKorean:
+                (guide && guide.scientificName.toLowerCase() === candidate.scientificName.toLowerCase()
+                  ? guide.koreanName
+                  : '') ||
+                candidate.commonName ||
+                candidate.scientificName,
+              scientificName: candidate.scientificName,
+              confidence: candidate.score,
+            }
+          : {}),
+        ...(guide ? { guide } : {}),
+      });
+      setVault((prev) =>
+        [updated, ...prev.filter((item) => item.id !== updated.id)].sort((a, b) =>
+          b.updatedAt.localeCompare(a.updatedAt),
+        ),
+      );
+      setActiveRecord((current) => (current?.id === updated.id ? updated : current));
+      showToast('기록을 업데이트했어요.');
+    } catch (e) {
+      if (e instanceof LensHttpError && e.status === 404) {
+        setActiveRecord(null);
+        void reloadVault(session);
+      }
+      throw e;
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget || !endpoint || !session || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteVaultObservation(endpoint, session.token, deleteTarget.id);
+      setVault((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      if (activeRecord?.id === deleteTarget.id) {
+        setActiveRecord(null);
+        setTab('vault');
+      }
+      setDeleteTarget(null);
+      showToast('서버에서 기록을 완전히 삭제했어요.');
+    } catch (e) {
+      if (e instanceof LensHttpError && e.status === 404) {
+        setVault((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+        if (activeRecord?.id === deleteTarget.id) {
+          setActiveRecord(null);
+          setTab('vault');
+        }
+        setDeleteTarget(null);
+      }
+      showToast(e instanceof Error ? e.message : '삭제하지 못했어요.');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function openCuratedPlant(plant: CuratedSpeciesGuide) {
+    const { aliases: _aliases, ...rest } = plant;
+    const guide = speciesGuideSchema.parse(rest);
+    setActiveRecord(null);
+    setDraft({
+      draftId: `guide-${plant.scientificName}`,
+      photoDataUrl: plant.imagePath ? `${base}${plant.imagePath}` : '',
+      candidates: [{ scientificName: guide.scientificName, commonName: guide.koreanName, score: 1 }],
+      selectedIndex: 0,
+      guide,
+      readOnlyGuide: true,
+    });
+  }
+
+  const spotlightPlants = CURATED_SPECIES_CATALOG.filter((item) =>
+    (HOME_SPOTLIGHT_SCIENTIFIC_NAMES as readonly string[]).includes(item.scientificName),
+  );
+
+  const showingResult = Boolean(activeRecord || draft);
+  const fullScreenMode = capturing || showingResult;
+
+  return (
+    <div className="nl2-root">
+      <aside className="nl2-desktop-guide" aria-label="데스크톱 안내">
+        <div className="nl2-brand-mark">
+          <Leaf size={22} aria-hidden="true" />
+          <span>nature lens · newleaf</span>
+        </div>
+        <h2>사진 한 장으로 시작하는 숲의 깊이</h2>
+        <p>
+          옵션 선택 없이 촬영하면 바로 식물 이름을 찾고, 5단계 생태 도감과 추가 질문, 나만의 비공개 서버 보관함까지 한 번에 이어집니다.
+        </p>
+        <div className="nl2-desktop-meta">
+          <span>사단법인 뉴리프 키 컬러 적용</span>
+          <a href={`${base}/mobile/`}>기존 관찰실 보기</a>
+        </div>
+      </aside>
+
+      <div className="nl2-shell">
+        {!fullScreenMode && (
+          <header className="nl2-header">
+            <a className="nl2-brand" href={`${base}/lens/`}>
+              <span className="nl2-brand-dot" aria-hidden="true">
+                <Leaf size={17} />
+              </span>
+              <span>nature lens</span>
+            </a>
+
+            <button
+              type="button"
+              className="nl2-profile-chip"
+              aria-label="계정 및 이름 설정"
+              onClick={() => {
+                setPendingSaveAfterAuth(false);
+                setAccountOpen(true);
+              }}
+            >
+              <User size={15} aria-hidden="true" />
+              <span>{session ? session.displayName : '시작하기'}</span>
+            </button>
+          </header>
+        )}
+
+        <main id="main" className={`nl2-main ${fullScreenMode ? 'is-fullscreen' : ''}`} tabIndex={-1}>
+          {serverOffline && !fullScreenMode && (
+            <div className="nl2-offline-bar" role="status">
+              <WifiOff size={15} aria-hidden="true" />
+              <span>식별 서버 연결이 잠시 꺼져 있어요. 15종 식물 도감은 바로 볼 수 있어요.</span>
+            </div>
+          )}
+
+          {capturing ? (
+            <CameraFlow
+              endpoint={endpoint}
+              token={session?.token}
+              introSeen={introSeen}
+              onDismissIntro={() => {
+                markLensIntroSeen();
+                setIntroSeen(true);
+              }}
+              onClose={() => setCapturing(false)}
+              onIdentified={(payload) => void handleIdentified(payload)}
+            />
+          ) : showingResult ? (
+            <PlantResultView
+              endpoint={endpoint}
+              session={session}
+              record={activeRecord}
+              draft={draft}
+              saving={savingDraft}
+              onBack={() => {
+                setActiveRecord(null);
+                setDraft(null);
+              }}
+              onStartCapture={() => {
+                setActiveRecord(null);
+                setDraft(null);
+                setCapturing(true);
+              }}
+              onDraftChange={({ selectedIndex, guide }) => {
+                setDraft((prev) => (prev ? { ...prev, selectedIndex, guide } : prev));
+              }}
+              onRequestSaveDraft={() => {
+                if (savingDraft || saveLockRef.current) return;
+                if (session && draft) {
+                  setSavingDraft(true);
+                  void persistDraftWithSession(draft, session)
+                    .catch((e) => showToast(e instanceof Error ? e.message : '저장 실패'))
+                    .finally(() => setSavingDraft(false));
+                } else {
+                  setPendingSaveAfterAuth(true);
+                  setAccountOpen(true);
+                }
+              }}
+              onUpdateNotes={handleUpdateRecord}
+              onRequestDelete={(id, label) => setDeleteTarget({ id, label })}
+            />
+          ) : tab === 'guides' ? (
+            <GuideListView onSelectSpecies={openCuratedPlant} />
+          ) : tab === 'vault' ? (
+            <VaultView
+              endpoint={endpoint}
+              session={session}
+              records={vault}
+              loading={vaultLoading}
+              onOpenAccount={() => {
+                setPendingSaveAfterAuth(false);
+                setAccountOpen(true);
+              }}
+              onOpenCapture={() => setCapturing(true)}
+              onOpenRecord={(record) => {
+                setDraft(null);
+                setActiveRecord(record);
+              }}
+              onRequestDelete={(id, label) => setDeleteTarget({ id, label })}
+            />
+          ) : tab === 'camp' ? (
+            <CampPreviewView
+              session={session}
+              onOpenAccount={() => {
+                setPendingSaveAfterAuth(false);
+                setAccountOpen(true);
+              }}
+            />
+          ) : (
+            <div className="nl2-home">
+              <section className="nl2-hero">
+                <h1>
+                  찍기만 하면
+                  <br />
+                  식물이 말을 걸어요
+                </h1>
+                <p>복잡한 설정은 빼고, 이름 찾기부터 심층 생태 도감·내 서버 보관까지 한 번에.</p>
+                <button type="button" className="nl2-btn-key nl2-hero-cta" onClick={() => setCapturing(true)}>
+                  <Camera size={20} aria-hidden="true" /> 사진 찍고 바로 알아보기
+                </button>
+              </section>
+
+              {!session && (
+                <section className="nl2-quick-id-strip" aria-label="개인 보관함 시작 안내">
+                  <div>
+                    <strong>나만의 식물 기록함 시작</strong>
+                    <span>이름 하나만 정하면 찍은 사진이 서버에 자동 보관돼요.</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="nl2-btn-secondary"
+                    onClick={() => {
+                      setPendingSaveAfterAuth(false);
+                      setAccountOpen(true);
+                    }}
+                  >
+                    <Sparkles size={15} aria-hidden="true" /> 이름 정하기
+                  </button>
+                </section>
+              )}
+
+              {vault.length > 0 && (
+                <section className="nl2-home-section" aria-labelledby="nl2-recent-heading">
+                  <div className="nl2-section-head">
+                    <h2 id="nl2-recent-heading">최근 내 기록</h2>
+                    <button type="button" className="nl2-link-btn" onClick={() => setTab('vault')}>
+                      전체 {vault.length}건
+                    </button>
+                  </div>
+                  <div className="nl2-recent-row">
+                    {vault.slice(0, 4).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="nl2-recent-card"
+                        onClick={() => {
+                          setDraft(null);
+                          setActiveRecord(item);
+                        }}
+                      >
+                        <VaultImage
+                          src={item.photoUrl}
+                          alt={item.speciesKorean}
+                          endpoint={endpoint}
+                          token={session?.token}
+                        />
+                        <strong>{item.speciesKorean}</strong>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="nl2-home-section" aria-labelledby="nl2-explore-heading">
+                <div className="nl2-section-head">
+                  <h2 id="nl2-explore-heading">깊이 보는 한국 식물 도감</h2>
+                  <button type="button" className="nl2-link-btn" onClick={() => setTab('guides')}>
+                    전체 {CURATED_SPECIES_CATALOG.length}종 보기
+                  </button>
+                </div>
+                <div className="nl2-spotlight-grid">
+                  {spotlightPlants.map((plant) => (
+                    <button
+                      key={plant.scientificName}
+                      type="button"
+                      className="nl2-spotlight-card"
+                      onClick={() => openCuratedPlant(plant)}
+                    >
+                      {plant.imagePath && (
+                        <div className="nl2-spotlight-thumb">
+                          <img
+                            src={`${base}${plant.imagePath}`}
+                            alt={plant.koreanName}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </div>
+                      )}
+                      <div className="nl2-spotlight-body">
+                        <span className="nl2-spotlight-family">{plant.familyKorean}</span>
+                        <strong>{plant.koreanName}</strong>
+                        <em>{plant.scientificName}</em>
+                        <p>{plant.tagline}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+        </main>
+
+        {!fullScreenMode && (
+          <nav className="nl2-dock" aria-label="주요 메뉴">
+            <button
+              type="button"
+              className={tab === 'home' ? 'is-active' : ''}
+              aria-current={tab === 'home' ? 'page' : undefined}
+              onClick={() => setTab('home')}
+            >
+              <Leaf size={20} aria-hidden="true" />
+              <span>홈</span>
+            </button>
+
+            <button
+              type="button"
+              className={tab === 'guides' ? 'is-active' : ''}
+              aria-current={tab === 'guides' ? 'page' : undefined}
+              onClick={() => setTab('guides')}
+            >
+              <BookOpen size={20} aria-hidden="true" />
+              <span>도감</span>
+            </button>
+
+            <button
+              type="button"
+              className="nl2-dock-shutter"
+              aria-label="식물 사진 촬영하기"
+              onClick={() => setCapturing(true)}
+            >
+              <span>
+                <Camera size={24} aria-hidden="true" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={tab === 'vault' ? 'is-active' : ''}
+              aria-current={tab === 'vault' ? 'page' : undefined}
+              onClick={() => setTab('vault')}
+            >
+              <FolderHeart size={20} aria-hidden="true" />
+              <span>내 기록</span>
+            </button>
+
+            <button
+              type="button"
+              className={tab === 'camp' ? 'is-active' : ''}
+              aria-current={tab === 'camp' ? 'page' : undefined}
+              onClick={() => setTab('camp')}
+            >
+              <Users size={20} aria-hidden="true" />
+              <span>캠프</span>
+            </button>
+          </nav>
+        )}
+
+        <AccountSheet
+          open={accountOpen}
+          onClose={() => {
+            setPendingSaveAfterAuth(false);
+            setAccountOpen(false);
+          }}
+          endpoint={endpoint}
+          session={session}
+          vaultCount={vault.length}
+          pendingSavePrompt={pendingSaveAfterAuth}
+          onGuestCreated={(g) => void handleGuestCreated(g)}
+          onSupabaseAuthenticated={() => void handleSupabaseAuthenticated()}
+          onSignOut={handleSignOut}
+        />
+
+        {deleteTarget && (
+          <div className="nl2-sheet-backdrop" onClick={() => !deleting && setDeleteTarget(null)}>
+            <section
+              ref={deleteModalRef}
+              className="nl2-confirm-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="nl2-delete-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <header>
+                <h2 id="nl2-delete-title">서버에서 기록을 삭제할까요?</h2>
+                <button
+                  type="button"
+                  className="nl2-icon-btn"
+                  aria-label="삭제 취소"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                >
+                  <X size={18} />
+                </button>
+              </header>
+              <p>
+                <strong>{deleteTarget.label}</strong> 사진과 메모가 내 비공개 서버 보관함에서 영구 삭제되며 되돌릴 수 없어요.
+              </p>
+              <div className="nl2-confirm-actions">
+                <button
+                  type="button"
+                  className="nl2-btn-secondary"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                >
+                  유지하기
+                </button>
+                <button
+                  type="button"
+                  className="nl2-btn-danger"
+                  disabled={deleting}
+                  onClick={() => void confirmDelete()}
+                >
+                  {deleting ? '삭제 중…' : '영구 삭제'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {toast && (
+          <div className="nl2-toast" role="status" aria-live="polite">
+            {toast}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

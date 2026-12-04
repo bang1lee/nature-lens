@@ -1,0 +1,255 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import {
+  Compass,
+  Droplets,
+  Eye,
+  LoaderCircle,
+  MessageCircle,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  Sprout,
+  Sun,
+} from 'lucide-react';
+import { askSpeciesQuestion } from '@/lib/lens/client';
+import type { SpeciesAskResponse, SpeciesGuide } from '@/lib/lens/contract';
+import { createClientId } from '@/lib/lens/session';
+
+type QAEntry = {
+  id: string;
+  question: string;
+  response: SpeciesAskResponse;
+};
+
+type Props = {
+  guide: SpeciesGuide;
+  endpoint: string | null;
+};
+
+const SOURCE_BADGES: Record<SpeciesGuide['source'], string> = {
+  'curated-catalog': '뉴리프 검증 도감',
+  'gemini-live': 'Gemini 실시간 해설',
+  'gemini-cached': 'AI 검증 캐시 해설',
+  'fallback-catalog': '기본 생태 안내',
+};
+
+const HABITAT_LABELS: Record<SpeciesGuide['growingBasics']['habitatType'], string> = {
+  outdoor: '야외 자연·공원 중심',
+  indoor_pot: '실내 화분 식물',
+  both: '야외 및 화분 모두 가능',
+};
+
+export default function SpeciesDeepDive({ guide, endpoint }: Props) {
+  const [question, setQuestion] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState('');
+  const [qaHistory, setQaHistory] = useState<QAEntry[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  async function submitQuestion(text: string) {
+    const clean = text.trim();
+    if (!clean || asking) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setAsking(true);
+    setAskError('');
+    try {
+      const response = await askSpeciesQuestion(
+        endpoint,
+        {
+          scientificName: guide.scientificName,
+          commonName: guide.koreanName,
+          question: clean,
+          guide,
+        },
+        fetch,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setQaHistory((prev) => [...prev, { id: createClientId(), question: clean, response }]);
+      setQuestion('');
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      setAskError(e instanceof Error ? e.message : '질문에 답하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      if (!controller.signal.aborted) setAsking(false);
+    }
+  }
+
+  const askedSet = new Set(qaHistory.map((item) => item.question));
+
+  return (
+    <div className="nl2-deep-dive">
+      <div className="nl2-guide-meta">
+        <span className="nl2-source-pill">
+          <Sparkles size={13} aria-hidden="true" />
+          {SOURCE_BADGES[guide.source]}
+        </span>
+        <span className="nl2-tagline">{guide.tagline}</span>
+      </div>
+
+      <section className="nl2-guide-section" aria-labelledby="nl2-clues-heading">
+        <h2 id="nl2-clues-heading">
+          <Eye size={18} aria-hidden="true" />
+          한눈에 알아보는 핵심 단서
+        </h2>
+        <ul className="nl2-clue-list">
+          {guide.keyFeatures.map((feature, index) => (
+            <li key={`${guide.scientificName}-feat-${index}`}>
+              <span className="nl2-clue-dot" aria-hidden="true" />
+              <span>{feature}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {guide.similarSpecies.length > 0 && (
+        <section className="nl2-guide-section" aria-labelledby="nl2-similar-heading">
+          <h2 id="nl2-similar-heading">
+            <Compass size={18} aria-hidden="true" />
+            닮은 식물과 구별 포인트
+          </h2>
+          <div className="nl2-similar-list">
+            {guide.similarSpecies.map((item) => (
+              <article key={item.name} className="nl2-similar-item">
+                <div className="nl2-similar-title">
+                  <strong>{item.name}</strong>
+                  {item.scientificName && <em>{item.scientificName}</em>}
+                </div>
+                <p>{item.difference}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="nl2-guide-section" aria-labelledby="nl2-season-heading">
+        <h2 id="nl2-season-heading">
+          <Sprout size={18} aria-hidden="true" />
+          계절과 생태 이야기
+        </h2>
+        <p className="nl2-season-copy">{guide.seasonStory}</p>
+      </section>
+
+      <section className="nl2-guide-section" aria-labelledby="nl2-growing-heading">
+        <div className="nl2-section-head nl2-section-wrap">
+          <h2 id="nl2-growing-heading">
+            <Sun size={18} aria-hidden="true" />
+            기본 생육 환경
+          </h2>
+          <span className="nl2-habitat-pill">{HABITAT_LABELS[guide.growingBasics.habitatType]}</span>
+        </div>
+        <dl className="nl2-env-grid">
+          <div className="nl2-env-cell">
+            <dt>
+              <Sun size={14} aria-hidden="true" /> 햇빛
+            </dt>
+            <dd>{guide.growingBasics.light}</dd>
+          </div>
+          <div className="nl2-env-cell">
+            <dt>
+              <Droplets size={14} aria-hidden="true" /> 물
+            </dt>
+            <dd>{guide.growingBasics.water}</dd>
+          </div>
+          <div className="nl2-env-cell nl2-env-wide">
+            <dt>
+              <Sprout size={14} aria-hidden="true" /> 흙과 온도
+            </dt>
+            <dd>{guide.growingBasics.soilAndTemp}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="nl2-guide-section nl2-qa-section" aria-labelledby="nl2-qa-heading">
+        <h2 id="nl2-qa-heading">
+          <MessageCircle size={18} aria-hidden="true" />
+          이 식물 더 물어보기
+        </h2>
+        <p className="nl2-qa-sub">잎 모양, 구별 팁, 계절 특징 등 궁금한 점을 물어보세요.</p>
+        <div className="nl2-chip-row">
+          {guide.suggestedQuestions.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className={`nl2-q-chip ${askedSet.has(q) ? 'is-asked' : ''}`}
+              disabled={asking}
+              onClick={() => void submitQuestion(q)}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+
+        <form
+          className="nl2-qa-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitQuestion(question);
+          }}
+        >
+          <input
+            aria-label="식물에 대해 더 물어보기"
+            type="text"
+            maxLength={300}
+            value={question}
+            disabled={asking}
+            placeholder="예: 잎 뒷면 털이 있으면 무슨 특징인가요?"
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="nl2-qa-send"
+            aria-label="질문 보내기"
+            disabled={asking || !question.trim()}
+          >
+            {asking ? <LoaderCircle size={18} className="nl2-spin" /> : <Send size={18} />}
+          </button>
+        </form>
+
+        {askError && (
+          <p className="nl2-inline-error" role="alert">
+            {askError}
+          </p>
+        )}
+
+        {(qaHistory.length > 0 || asking) && (
+          <div className="nl2-qa-thread" aria-live="polite">
+            {qaHistory.map((item) => (
+              <div key={item.id} className="nl2-qa-pair">
+                <div className="nl2-qa-q">
+                  <span>질문</span>
+                  <p>{item.question}</p>
+                </div>
+                <div className={`nl2-qa-a ${item.response.blockedBySafety ? 'is-safety' : ''}`}>
+                  <span>{item.response.blockedBySafety ? '안전 안내' : guide.koreanName}</span>
+                  <p>{item.response.answer}</p>
+                </div>
+              </div>
+            ))}
+            {asking && (
+              <div className="nl2-qa-a" role="status">
+                <span>답변 작성 중</span>
+                <p>생태 도감 정보를 확인하고 있어요…</p>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <div className="nl2-safety-footer">
+        <ShieldAlert size={16} aria-hidden="true" />
+        <p>{guide.safetyNotice}</p>
+      </div>
+    </div>
+  );
+}

@@ -39,3 +39,7 @@ __pycache__/
 
 # Local Nx task graph and cache
 .nx/
+
+# Harness2 run artifacts and screenshots (lessons/config stay tracked)
+.harness2/runs/
+
