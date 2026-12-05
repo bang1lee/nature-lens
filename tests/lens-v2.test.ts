@@ -50,14 +50,15 @@ async function makeTinyJpeg(r = 30, g = 140, b = 70) {
 }
 
 describe('species catalog & hardened safety filters', () => {
-  it('ships 15 curated guides (5 with verified unique photos, 0 borrowed photos) and zero forbidden claims', () => {
-    expect(CURATED_SPECIES_CATALOG).toHaveLength(15);
+  it('ships 25 curated guides (5 with verified unique photos, 0 borrowed photos, fieldTags present) and zero forbidden claims', () => {
+    expect(CURATED_SPECIES_CATALOG).toHaveLength(25);
     const withPhotos = CURATED_SPECIES_CATALOG.filter((item) => Boolean(item.imagePath));
     expect(withPhotos).toHaveLength(5);
     for (const sciName of HOME_SPOTLIGHT_SCIENTIFIC_NAMES) {
       expect(findCuratedGuide(sciName)?.imagePath).toBeTruthy();
     }
     for (const item of CURATED_SPECIES_CATALOG) {
+      expect(item.fieldTags.length).toBeGreaterThanOrEqual(1);
       const { aliases: _aliases, ...rest } = item;
       const parsed = speciesGuideSchema.parse(rest);
       const allText = [
@@ -75,6 +76,16 @@ describe('species catalog & hardened safety filters', () => {
       expect(containsForbiddenClaim(allText)).toBe(false);
     }
     expect(findCuratedGuide('Taraxacum sect. Taraxacum')?.koreanName).toBe('민들레');
+    expect(findCuratedGuide('Suaeda japonica')?.koreanName).toBe('칠면초');
+    expect(findCuratedGuide('Suaeda maritima')?.koreanName).toBe('해홍나물');
+    expect(findCuratedGuide('Rosa rugosa')?.koreanName).toBe('해당화');
+    expect(findCuratedGuide('Calystegia soldanella')?.koreanName).toBe('갯메꽃');
+    expect(findCuratedGuide('Morus alba')?.koreanName).toBe('뽕나무');
+    expect(findCuratedGuide('Quercus variabilis')?.koreanName).toBe('굴참나무');
+    expect(findCuratedGuide('Pinus thunbergii')?.koreanName).toBe('곰솔 (해송)');
+    expect(findCuratedGuide('Pueraria lobata')?.koreanName).toBe('칡');
+    expect(findCuratedGuide('Viola mandshurica')?.koreanName).toBe('제비꽃');
+    expect(findCuratedGuide('Phragmites australis')?.koreanName).toBe('갈대');
     // Uncataloged scientific name must never hijack to '쑥' by substring!
     expect(findCuratedGuide('Aster yomena', '쑥부쟁이')).toBeNull();
   });
@@ -196,13 +207,25 @@ describe('LensVaultStore isolated guest sessions, HMAC claim codes & IDOR isolat
 });
 
 describe('static GitHub Pages demo fallback', () => {
-  it('identifies both hinted presets and arbitrary data URLs deterministically', () => {
+  it('identifies both hinted field presets (25-species catalog) and arbitrary data URLs deterministically', () => {
     const samplePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
     const maple = identifyPlantPhotoLocalDemo(samplePhoto, 'maple');
     expect(maple.provider).toBe('local-demo');
     expect(maple.candidates).toHaveLength(3);
     expect(maple.candidates[0]?.scientificName).toBe('Acer palmatum');
     expect(maple.guide?.koreanName).toBe('단풍나무');
+
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '칠면초').guide?.koreanName).toBe('칠면초');
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '뽕나무').guide?.koreanName).toBe('뽕나무');
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '굴참나무').guide?.koreanName).toBe('굴참나무');
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '갈대').guide?.koreanName).toBe('갈대');
+
+    const distinctSpecies = new Set<string>();
+    for (let i = 0; i < 40; i += 1) {
+      const res = identifyPlantPhotoLocalDemo(`${samplePhoto}SEED_${i * 17}`);
+      if (res.candidates[0]?.scientificName) distinctSpecies.add(res.candidates[0].scientificName);
+    }
+    expect(distinctSpecies.size).toBeGreaterThanOrEqual(8);
 
     const randomResult = identifyPlantPhotoLocalDemo(samplePhoto + 'XYZ123');
     expect(randomResult.provider).toBe('local-demo');
@@ -360,13 +383,25 @@ describe('species-guide Gemini systemInstruction, caching & safety scrubber', ()
 });
 
 describe('static GitHub Pages demo fallback', () => {
-  it('identifies both hinted presets and arbitrary data URLs deterministically', () => {
+  it('identifies both hinted field presets (25-species catalog) and arbitrary data URLs deterministically', () => {
     const samplePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
     const maple = identifyPlantPhotoLocalDemo(samplePhoto, 'maple');
     expect(maple.provider).toBe('local-demo');
     expect(maple.candidates).toHaveLength(3);
     expect(maple.candidates[0]?.scientificName).toBe('Acer palmatum');
     expect(maple.guide?.koreanName).toBe('단풍나무');
+
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '칠면초').guide?.koreanName).toBe('칠면초');
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '뽕나무').guide?.koreanName).toBe('뽕나무');
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '굴참나무').guide?.koreanName).toBe('굴참나무');
+    expect(identifyPlantPhotoLocalDemo(samplePhoto, '갈대').guide?.koreanName).toBe('갈대');
+
+    const distinctSpecies = new Set<string>();
+    for (let i = 0; i < 40; i += 1) {
+      const res = identifyPlantPhotoLocalDemo(`${samplePhoto}SEED_${i * 17}`);
+      if (res.candidates[0]?.scientificName) distinctSpecies.add(res.candidates[0].scientificName);
+    }
+    expect(distinctSpecies.size).toBeGreaterThanOrEqual(8);
 
     const randomResult = identifyPlantPhotoLocalDemo(samplePhoto + 'XYZ123');
     expect(randomResult.provider).toBe('local-demo');

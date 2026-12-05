@@ -26,6 +26,13 @@ import {
   resolveSlideDeck,
   serializeCampBackup,
 } from '../src/lib/lens/camp-export';
+import { CampApiError, isRetryableCampNetworkError } from '../src/lib/lens/camp-client';
+import {
+  enqueuePendingCampCard,
+  flushPendingCampCards,
+  listPendingCampCards,
+  removePendingCampCard,
+} from '../src/lib/lens/camp-offline-queue';
 import {
   addDemoCampComment,
   createDemoCampBoard,
@@ -662,5 +669,141 @@ describe('M3 camp presentation deck, backup export/validation, and idempotent re
     });
     expect(second.imported).toBe(0);
     expect(second.skipped).toBe(payload.cards.length);
+  });
+});
+
+describe('M4 offline pendingSync queue for forest/tidal shadow zones', () => {
+  it('queues valid drafts offline, blocks unsafe/PII drafts immediately, deduplicates idempotently, and flushes safely when back online', async () => {
+    expect(isRetryableCampNetworkError(new CampApiError('bad input', 400))).toBe(false);
+    expect(isRetryableCampNetworkError(new CampApiError('unavailable', 503))).toBe(true);
+    expect(isRetryableCampNetworkError(new TypeError('Failed to fetch'))).toBe(true);
+
+    await createDemoCampBoard(
+      {
+        classCode: 'SHADOW-M4',
+        title: '안성 금수원 뒷산 음영 테스트',
+        location: '금수원 뒷산',
+        template: 'field-expedition',
+        teacherPin: '2026',
+      },
+      'guest:teacher',
+    );
+
+    const session = {
+      mode: 'guest-name' as const,
+      ownerId: 'guest:hiker-1',
+      displayName: '산길탐험',
+      token: 'demo-token',
+    };
+
+    // Unsafe claim & PII must be blocked BEFORE queuing
+    await expect(
+      enqueuePendingCampCard(
+        'SHADOW-M4',
+        {
+          photo: '/lens-plants/maple.jpg',
+          teamName: '1조 소나무',
+          missionId: 'leaf-shape',
+          speciesKorean: '단풍나무',
+          scientificName: 'Acer palmatum',
+          note: '끓여 마시면 좋대요',
+          oneWord: '#금지',
+        },
+        session,
+      ),
+    ).rejects.toThrow(/식용·약용·독성/);
+
+    await expect(
+      enqueuePendingCampCard(
+        'SHADOW-M4',
+        {
+          photo: '/lens-plants/maple.jpg',
+          teamName: '1조 소나무',
+          missionId: 'leaf-shape',
+          speciesKorean: '단풍나무',
+          scientificName: 'Acer palmatum',
+          note: '연락처 010-2222-3333',
+          oneWord: '#개인정보',
+        },
+        session,
+      ),
+    ).rejects.toThrow(/개인정보/);
+
+    const draft = {
+      photo: '/lens-plants/maple.jpg',
+      teamName: '1조 소나무',
+      missionId: 'leaf-shape',
+      speciesKorean: '굴참나무',
+      scientificName: 'Quercus variabilis',
+      note: '금수원 뒷산 음영지역에서 두꺼운 코르크 껍질을 찾았어요.',
+      oneWord: '#코르크나무',
+    };
+
+    const queued = await enqueuePendingCampCard('SHADOW-M4', draft, session);
+    // Identical redraft returns existing queued record without creating duplicate
+    const queuedDup = await enqueuePendingCampCard('SHADOW-M4', draft, session);
+    expect(queuedDup.id).toBe(queued.id);
+
+    const pendingList = await listPendingCampCards('SHADOW-M4', session.ownerId);
+    expect(pendingList).toHaveLength(1);
+
+    // Transient network outage keeps item queued and records attempt + lastError
+    const outageFlush = await flushPendingCampCards({
+      endpoint: 'https://api.example.test',
+      classCode: 'SHADOW-M4',
+      session,
+      createCardImpl: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    expect(outageFlush.uploaded).toBe(0);
+    expect(outageFlush.remaining).toBe(1);
+    const afterOutage = await listPendingCampCards('SHADOW-M4', session.ownerId);
+    expect(afterOutage[0]?.attempts).toBe(1);
+    expect(afterOutage[0]?.lastError).toContain('Failed to fetch');
+
+    // Concurrent online flush invokes upload only once (in-flight lock)
+    const [resA, resB] = await Promise.all([
+      flushPendingCampCards({ endpoint: null, classCode: 'SHADOW-M4', session }),
+      flushPendingCampCards({ endpoint: null, classCode: 'SHADOW-M4', session }),
+    ]);
+    expect(resA).toBe(resB);
+    expect(resA.uploaded).toBe(1);
+    expect(resA.remaining).toBe(0);
+
+    const boardAfterSync = await loadDemoCampBoard('SHADOW-M4', session.ownerId);
+    expect(boardAfterSync.cards).toHaveLength(1);
+    expect(boardAfterSync.cards[0]?.speciesKorean).toBe('굴참나무');
+
+    // Existing-card deduplication clears already uploaded pending entries without duplicating
+    const alreadyExistsPending = await enqueuePendingCampCard('SHADOW-M4', draft, session);
+    expect(alreadyExistsPending.id).toBeTruthy();
+    const dedupFlush = await flushPendingCampCards({
+      endpoint: null,
+      classCode: 'SHADOW-M4',
+      session,
+      existingCards: boardAfterSync.cards,
+    });
+    expect(dedupFlush.uploaded).toBe(0);
+    expect(dedupFlush.skippedDuplicates).toBe(1);
+    expect(dedupFlush.remaining).toBe(0);
+    expect((await loadDemoCampBoard('SHADOW-M4', session.ownerId)).cards).toHaveLength(1);
+
+    // Manual removal removes queued item cleanly
+    const removable = await enqueuePendingCampCard(
+      'SHADOW-M4',
+      {
+        photo: '/lens-plants/pine.jpg',
+        teamName: '2조 단풍',
+        missionId: 'forest-scent',
+        speciesKorean: '곰솔 (해송)',
+        scientificName: 'Pinus thunbergii',
+        note: '취소 테스트용 임시 카드',
+        oneWord: '#취소',
+      },
+      session,
+    );
+    expect(await removePendingCampCard(removable.id, session.ownerId)).toBe(true);
+    expect(await listPendingCampCards('SHADOW-M4', session.ownerId)).toHaveLength(0);
   });
 });

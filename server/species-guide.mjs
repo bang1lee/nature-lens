@@ -351,6 +351,70 @@ const DEMO_CANDIDATE_PRESETS = [
       { scientificName: 'Forsythia koreana', commonName: '개나리', score: 0.15 },
     ],
   },
+  {
+    match: /칠면초|suaeda|해홍|갯벌|염생/i,
+    candidates: [
+      { scientificName: 'Suaeda japonica', commonName: '칠면초', score: 0.9 },
+      { scientificName: 'Suaeda maritima', commonName: '해홍나물', score: 0.44 },
+      { scientificName: 'Phragmites australis', commonName: '갈대', score: 0.18 },
+    ],
+  },
+  {
+    match: /해당화|rugosa|갯메꽃|calystegia|해안/i,
+    candidates: [
+      { scientificName: 'Rosa rugosa', commonName: '해당화', score: 0.89 },
+      { scientificName: 'Calystegia soldanella', commonName: '갯메꽃', score: 0.42 },
+      { scientificName: 'Pinus thunbergii', commonName: '곰솔 (해송)', score: 0.17 },
+    ],
+  },
+  {
+    match: /뽕나무|morus|오디/i,
+    candidates: [
+      { scientificName: 'Morus alba', commonName: '뽕나무', score: 0.91 },
+      { scientificName: 'Quercus variabilis', commonName: '굴참나무', score: 0.36 },
+      { scientificName: 'Acer palmatum', commonName: '단풍나무', score: 0.14 },
+    ],
+  },
+  {
+    match: /굴참나무|참나무|quercus|도토리/i,
+    candidates: [
+      { scientificName: 'Quercus variabilis', commonName: '굴참나무', score: 0.88 },
+      { scientificName: 'Pinus densiflora', commonName: '소나무', score: 0.35 },
+      { scientificName: 'Morus alba', commonName: '뽕나무', score: 0.16 },
+    ],
+  },
+  {
+    match: /곰솔|해송|thunbergii/i,
+    candidates: [
+      { scientificName: 'Pinus thunbergii', commonName: '곰솔 (해송)', score: 0.9 },
+      { scientificName: 'Pinus densiflora', commonName: '소나무', score: 0.47 },
+      { scientificName: 'Rosa rugosa', commonName: '해당화', score: 0.14 },
+    ],
+  },
+  {
+    match: /갈대|억새|reed|phragmites/i,
+    candidates: [
+      { scientificName: 'Phragmites australis', commonName: '갈대', score: 0.89 },
+      { scientificName: 'Setaria viridis', commonName: '강아지풀', score: 0.39 },
+      { scientificName: 'Suaeda japonica', commonName: '칠면초', score: 0.15 },
+    ],
+  },
+  {
+    match: /제비꽃|viola/i,
+    candidates: [
+      { scientificName: 'Viola mandshurica', commonName: '제비꽃', score: 0.91 },
+      { scientificName: 'Taraxacum officinale', commonName: '민들레', score: 0.36 },
+      { scientificName: 'Trifolium repens', commonName: '토끼풀', score: 0.16 },
+    ],
+  },
+  {
+    match: /칡|pueraria/i,
+    candidates: [
+      { scientificName: 'Pueraria montana', commonName: '칡', score: 0.88 },
+      { scientificName: 'Trifolium repens', commonName: '토끼풀', score: 0.33 },
+      { scientificName: 'Quercus variabilis', commonName: '굴참나무', score: 0.15 },
+    ],
+  },
 ];
 
 export function demoIdentifyFromPhoto(jpegBuffer, hintName = '') {

@@ -46,3 +46,16 @@
   2. **캠프 도감·사진집 PDF 인쇄 뷰 (`@media print`)**: A4 표지(`break-after: page`) + 관찰 카드 시트(`break-inside: avoid`)로 인쇄 가능하며, 위치정보(EXIF/GPS) 자동 제거 및 식용·약용·독성 미포함 안전 각주를 포함한다.
   3. **안전한 JSON 백업 내보내기/가져오기 (`zod` 엄격 검증 + 멱등 복원)**: `campBoardBackupSchema`로 구조를 검증하고 식용/약용(`containsForbiddenClaim`)과 개인정보(`containsPersonalContact`)를 차단한다. 사진 URL은 `data:image/(jpeg|png|webp)` 및 `/lens-plants/*`만 허용해 SVG/외부 URL 주입을 원천 봉쇄하며, 동일 내용 카드는 중복 건너뛰기(`skipped`)로 멱등 복원한다.
   4. **서버 사진 인라인 변환 백업 호환**: 서버 경로(`/lens/camp/photo/:id`) 사진은 동일 오리진·경로 검증 후 브라우저에서 `data:image/jpeg;base64,...`로 변환해 JSON에 포함하므로 오프라인이나 다른 방·정적 체험 모드에서도 사진 깨짐 없이 그대로 복원된다.
+
+## Round 3 (2026-12-06) — M4 리서치 (야외 음영지역 오프라인 대기열 · 오흥리/왜목마을/굴업도 25종 도감)
+- **참조 위키 문서 (읽기 전용)**:
+  - `/Users/light_one/Documents/#Wiki/뉴리프/자료/자연캠프/V03_mlx__a093cc16c382.md` (안성 오흥리 현장 식물 해설: 뽕나무 암수딴그루, 강아지풀 C4 식물 특징)
+  - `/Users/light_one/Documents/#Wiki/뉴리프/자료/자연캠프/caption__65084087fb80.md` ("뽕나무 한 그루에서 이어지는 이야기 — 잎에서 누에로, 꽃에서 오디로")
+  - `/Users/light_one/Documents/#Wiki/뉴리프/자료/자연캠프/V02_mlx__823aa15e9b64.md` (오흥리 갈대·달맞이꽃 현장 기록)
+  - `/Users/light_one/Documents/#Wiki/뉴리프/자료/심포지엄·강좌/09-09 회의_ NURIF 하반기 일정 계획 — 갯벌 강좌, 자연 사진__a9d7d7e7470d.md` (당진 왜목마을·서천 장항 갯벌 염생식물 탐사)
+  - `/Users/light_one/Documents/#Wiki/뉴리프/자료/굴업도·환경활동/_별지_천년의숲- 굴업도__173dcd0dfdf3.md` & `new굴업도 Ocean Park 관광단지 지정논란을 넘어서서_편__101f22cb122d.md` (해당화·갯메꽃·곰솔/해송·억새)
+- **실제 제품/코드에 반영할 구체적 결정 4가지**:
+  1. **현장 식물 도감 15→25종 확장 + `fieldTags`(`해안·갯벌`, `산림·숲길`, `들풀·길가`, `실내 화분`) 도입**: 해안·갯벌 4종(칠면초·해홍나물·해당화·갯메꽃) + 산림 수목 3종(뽕나무·굴참나무·곰솔) + 들풀·습지 3종(칡·제비꽃·갈대)을 추가한다. 기존 5종 실사진 자산을 유지하고 차용 사진 0장 원칙을 지키며, 25종 전수 `containsForbiddenClaim === false` 및 `speciesGuideSchema` 검증을 통과시킨다.
+  2. **캠프 카드 오프라인 대기열 (`pendingSync` 전용 IndexedDB)**: `navigator.onLine === false` 또는 재시도 가능한 네트워크/게이트웨이 오류(`TypeError`, `AbortError`/`TimeoutError`, HTTP 408/502/503/504) 발생 시 카드를 로컬 `nature-lens-v2-camp-offline-queue` DB에 임시 보관한다. 식용/약용·개인정보·4xx 입력 검증 실패는 절대 큐잉하지 않고 즉시 차단한다.
+  3. **전파 복귀 자동 동기화 + 원탭 수동 동기화 + 중복 업로드 방지**: `window` `online` 이벤트 수신 시 자동 플러시하고 수동 `지금 동기화` 버튼을 제공하며, 보드×사용자 단위 in-flight lock과 중복 키(`dedupKey`)로 중복 업로드 0건을 보장한다.
+  4. **오프라인 사진 추천 폴백 & 25종 로컬 데모 다양화**: 오프라인·통신 음영지역에서 사진을 고를 때도 25종 로컬 도감 데모 판별(`identifyPlantPhotoLocalDemo`)로 폴백해 현장 식물 이름을 제안한다.

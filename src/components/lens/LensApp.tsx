@@ -499,7 +499,7 @@ export default function LensApp() {
           ) : serverOffline && !fullScreenMode ? (
             <div className="nl2-offline-bar" role="status">
               <WifiOff size={15} aria-hidden="true" />
-              <span>식별 서버 연결이 잠시 꺼져 있어요. 15종 식물 도감은 바로 볼 수 있어요.</span>
+              <span>식별 서버 연결이 잠시 꺼져 있어요. {CURATED_SPECIES_CATALOG.length}종 식물 도감은 바로 볼 수 있어요.</span>
             </div>
           ) : null}
 

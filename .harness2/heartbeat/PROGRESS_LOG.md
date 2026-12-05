@@ -25,3 +25,13 @@
     - `src/components/lens/CampBoardView.tsx`: 툴바(`1분 발표`, `도감 · 백업`) 및 공개 카드별 1탭 `발표` 버튼 연결.
   - 검증 통과: `vitest` 39개 파일 221개 테스트 PASS, `test:boundary` 107개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (브라우저 React 경고 0건, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, 실제 JSON 다운로드 및 `FIELD-M2` 복원 검증, 23.6s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `3ffb838c2425`) + `test:production` PASS.
   - 다음 목표: **M4** (야외 음영지역 오프라인 대기열 + 위키 현장 식물 도감 15→25종 확장).
+- **2026-12-06T00:08+09:00 [M4 완료]**:
+  - 옵시디언 위키 리서치(`V03_mlx__a093cc16c382.md`, `caption__65084087fb80.md`, `V02_mlx__823aa15e9b64.md`, `09-09 회의_ NURIF 하반기 일정 계획 — 갯벌 강좌, 자연 사진__a9d7d7e7470d.md`, `_별지_천년의숲- 굴업도__173dcd0dfdf3.md`) 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 3 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/contract.ts` & `src/lib/lens/species-catalog.ts`: `speciesFieldTagSchema` (`해안·갯벌`, `산림·숲길`, `들풀·길가`, `실내 화분`) 도입 및 현장 도감 15→25종 확장(해안·갯벌 칠면초·해홍나물·해당화·갯메꽃, 산림·숲길 뽕나무·굴참나무·곰솔, 들풀·습지 칡·제비꽃·갈대 추가 — 차용 사진 0장, 25종 전수 `containsForbiddenClaim === false` 및 `speciesGuideSchema` 검증 통과).
+    - `src/lib/lens/demo-fallback.ts` & `server/species-guide.mjs`: 신규 10종 현장 식물 힌트 프리셋 확장 및 25종 로컬 데모 다양화.
+    - `src/components/lens/GuideListView.tsx` & `LensApp.tsx`: `전체 25종`, `야외 자연`, `실내 화분`, `해안·갯벌`, `산림·숲길`, `들풀·길가` 서식 필터 칩과 카드 서식 배지 추가(체크박스 0개).
+    - `src/lib/lens/camp-client.ts` & `src/lib/lens/camp-offline-queue.ts`: `CampApiError`/`isRetryableCampNetworkError` 분리 및 IndexedDB 기반 `pendingSync` 큐(`enqueuePendingCampCard`, `listPendingCampCards`, `removePendingCampCard`, `flushPendingCampCards`) 구축(안전/개인정보 위반 4xx는 큐잉 원천 차단, 멱등 중복 키 및 보드×사용자 in-flight lock).
+    - `src/components/lens/CampBoardView.tsx` & `src/components/lens/lens-v2.css`: 오프라인 음영지역 안내 배너, 전송 대기 트레이(`전송 대기 N장`, `지금 동기화`, `취소`), 전파 복귀(`online`) 자동 동기화, 오프라인 사진 추천 로컬 도감 폴백 통합.
+  - 검증 통과: `vitest` 39개 파일 222개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (25종 도감·서식 필터 + 오프라인 대기열→온라인 복구 자동 동기화, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, pageerror 0건, 23.0s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `14594f2b3a77`) + `test:production` PASS.
+  - 다음 목표: **M5** (보안 감사 P2 해소 + AI 기본법 제31조 표기 + Supabase 캠프 패들렛 RLS 동기화).

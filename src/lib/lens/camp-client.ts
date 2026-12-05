@@ -21,6 +21,29 @@ import type { ActiveLensSession } from './session';
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
+export class CampApiError extends Error {
+  readonly status: number;
+  readonly retryable: boolean;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'CampApiError';
+    this.status = status;
+    this.retryable = status === 0 || status === 408 || status === 502 || status === 503 || status === 504;
+  }
+}
+
+export function isRetryableCampNetworkError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (err instanceof CampApiError) return err.retryable;
+  if (err instanceof TypeError) return true;
+  if (err && typeof err === 'object' && 'name' in err) {
+    const name = String((err as { name?: unknown }).name || '');
+    if (name === 'AbortError' || name === 'TimeoutError') return true;
+  }
+  return false;
+}
+
 async function readApiError(res: Response, fallback: string): Promise<string> {
   try {
     const data = (await res.json()) as { message?: string };
@@ -103,7 +126,7 @@ export async function fetchCampBoard(
   }
 
   if (!res.ok) {
-    throw new Error(await readApiError(res, '캠프 보드를 불러오지 못했어요.'));
+    throw new CampApiError(await readApiError(res, '캠프 보드를 불러오지 못했어요.'), res.status);
   }
   return campBoardResponseSchema.parse(await res.json());
 }
@@ -135,7 +158,7 @@ export async function createCampBoard(
     cache: 'no-store',
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '새 캠프 방을 만들지 못했어요.'));
+    throw new CampApiError(await readApiError(res, '새 캠프 방을 만들지 못했어요.'), res.status);
   }
   return campBoardResponseSchema.parse(await res.json());
 }
@@ -170,7 +193,7 @@ export async function createCampCard(
     cache: 'no-store',
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '캠프 보드에 카드를 올리지 못했어요.'));
+    throw new CampApiError(await readApiError(res, '캠프 보드에 카드를 올리지 못했어요.'), res.status);
   }
   const data = (await res.json()) as { card: unknown };
   return campCardSchema.parse(data.card);
@@ -197,7 +220,7 @@ export async function toggleCampReaction(
     cache: 'no-store',
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '공감 반응을 남기지 못했어요.'));
+    throw new CampApiError(await readApiError(res, '공감 반응을 남기지 못했어요.'), res.status);
   }
   const data = (await res.json()) as { card: unknown };
   return campCardSchema.parse(data.card);
@@ -224,7 +247,7 @@ export async function addCampComment(
     cache: 'no-store',
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '댓글을 남기지 못했어요.'));
+    throw new CampApiError(await readApiError(res, '댓글을 남기지 못했어요.'), res.status);
   }
   const data = (await res.json()) as { card: unknown };
   return campCardSchema.parse(data.card);
@@ -251,7 +274,7 @@ export async function moderateCampCard(
     cache: 'no-store',
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '선생님 관리를 적용하지 못했어요.'));
+    throw new CampApiError(await readApiError(res, '선생님 관리를 적용하지 못했어요.'), res.status);
   }
   const data = (await res.json()) as { card: unknown };
   return campCardSchema.parse(data.card);
@@ -279,6 +302,6 @@ export async function deleteCampCard(
     cache: 'no-store',
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '카드를 삭제하지 못했어요.'));
+    throw new CampApiError(await readApiError(res, '카드를 삭제하지 못했어요.'), res.status);
   }
 }

@@ -5,6 +5,7 @@ import {
   BookOpen,
   Camera,
   Check,
+  CloudUpload,
   Columns3,
   Copy,
   Eye,
@@ -28,6 +29,7 @@ import {
   Trash2,
   Type,
   Users,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -50,16 +52,27 @@ import {
   type CampReactionKey,
 } from '@/lib/lens/camp-contract';
 import {
+  CampApiError,
   addCampComment,
   createCampCard,
   deleteCampCard,
   fetchCampBoard,
+  isRetryableCampNetworkError,
   moderateCampCard,
   resolveCampPhotoUrl,
   toggleCampReaction,
   vaultRecordToCampPhoto,
 } from '@/lib/lens/camp-client';
 import { subscribeDemoCampSync } from '@/lib/lens/camp-demo-store';
+import {
+  assertSafeCampDraftFields,
+  enqueuePendingCampCard,
+  flushPendingCampCards,
+  listPendingCampCards,
+  removePendingCampCard,
+  subscribePendingCampQueue,
+  type PendingCampCard,
+} from '@/lib/lens/camp-offline-queue';
 import { resolveSlideDeck } from '@/lib/lens/camp-export';
 import CampAlbumModal from './CampAlbumModal';
 import CampCreateRoomModal from './CampCreateRoomModal';
@@ -160,6 +173,12 @@ export default function CampBoardView({
   const [identifyingPhoto, setIdentifyingPhoto] = useState(false);
   const [composeError, setComposeError] = useState('');
 
+  // M4 Offline pending queue state
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  const [pendingCards, setPendingCards] = useState<PendingCampCard[]>([]);
+  const [syncingPending, setSyncingPending] = useState(false);
+  const [onlinePulse, setOnlinePulse] = useState(0);
+
   // Comments state
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
@@ -243,7 +262,11 @@ export default function CampBoardView({
     });
 
     const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        (typeof navigator === 'undefined' || navigator.onLine !== false)
+      ) {
         void loadBoard(activeCode, undefined, true);
       }
     }, 10_000);
@@ -253,6 +276,93 @@ export default function CampBoardView({
       clearInterval(interval);
     };
   }, [activeCode, loadBoard]);
+
+  const refreshPendingQueue = useCallback(async () => {
+    try {
+      const items = await listPendingCampCards(activeCode, session?.ownerId);
+      setPendingCards(items);
+    } catch {
+      // Ignore IndexedDB unavailability in restricted contexts.
+    }
+  }, [activeCode, session?.ownerId]);
+
+  useEffect(() => {
+    void refreshPendingQueue();
+    const unsub = subscribePendingCampQueue((changedCode) => {
+      if (changedCode === activeCode) {
+        void refreshPendingQueue();
+      }
+    });
+    return unsub;
+  }, [activeCode, refreshPendingQueue]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setIsOnline(true);
+      setOnlinePulse((prev) => prev + 1);
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const syncPendingQueue = useCallback(
+    async (silentIfEmpty = false) => {
+      if (!session) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!silentIfEmpty) {
+          onToast('아직 오프라인 상태예요. 전파가 잡히면 자동으로 올라가요.');
+        }
+        return;
+      }
+      setSyncingPending(true);
+      try {
+        const result = await flushPendingCampCards({
+          endpoint,
+          classCode: activeCode,
+          session,
+          existingCards: boardData?.cards || [],
+        });
+        await refreshPendingQueue();
+        if (result.uploadedCards.length > 0) {
+          setBoardData((prev) => {
+            if (!prev) return prev;
+            const merged = [...result.uploadedCards, ...prev.cards];
+            const dedup = Array.from(new Map(merged.map((c) => [c.id, c])).values()).sort((a, b) => {
+              if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+              return b.createdAt.localeCompare(a.createdAt);
+            });
+            return { ...prev, cards: dedup };
+          });
+          void loadBoard(activeCode, undefined, true);
+          onToast(`오프라인 대기열에서 ${result.uploadedCards.length}장을 보드에 올렸어요!`);
+        } else if (result.skippedDuplicates > 0) {
+          onToast('이미 보드에 올라간 중복 대기 카드를 정리했어요.');
+        } else if (result.failed > 0 && !silentIfEmpty) {
+          onToast('안전 기준이나 입력 조건에 맞지 않아 보류된 대기 카드가 있어요.');
+        }
+      } catch {
+        if (!silentIfEmpty) {
+          onToast('대기 카드를 동기화하지 못했어요. 잠시 후 다시 시도해 주세요.');
+        }
+      } finally {
+        setSyncingPending(false);
+      }
+    },
+    [session, endpoint, activeCode, boardData?.cards, refreshPendingQueue, loadBoard, onToast],
+  );
+
+  useEffect(() => {
+    if (!isOnline || !session || pendingCards.length === 0) return;
+    void syncPendingQueue(true);
+  }, [isOnline, onlinePulse, session, pendingCards.length, syncPendingQueue]);
 
   function switchBoard(code: string) {
     const clean = normalizeCampCode(code);
@@ -275,8 +385,9 @@ export default function CampBoardView({
     try {
       const cleanedDataUrl = await preparePhoto(file);
       setComposePhoto(cleanedDataUrl);
+      const canCallOnlineIdentify = Boolean(endpoint) && (typeof navigator === 'undefined' || navigator.onLine !== false);
       try {
-        const result = endpoint
+        const result = canCallOnlineIdentify && endpoint
           ? await identifyPlantPhoto(endpoint, {
               photo: cleanedDataUrl,
               hintName: file.name,
@@ -289,7 +400,16 @@ export default function CampBoardView({
           setComposeScientific(top.scientificName);
         }
       } catch {
-        if (!composeSpecies) setComposeSpecies('현장 식물 관찰');
+        try {
+          const fallback = identifyPlantPhotoLocalDemo(cleanedDataUrl, file.name);
+          const top = fallback.candidates[0];
+          if (top) {
+            setComposeSpecies(top.commonName || top.scientificName);
+            setComposeScientific(top.scientificName);
+          }
+        } catch {
+          if (!composeSpecies) setComposeSpecies('현장 식물 관찰');
+        }
       }
     } catch (e) {
       setComposeError(e instanceof Error ? e.message : '사진을 읽지 못했어요. 다른 사진을 골라 주세요.');
@@ -338,34 +458,64 @@ export default function CampBoardView({
     }
     setComposeBusy(true);
     setComposeError('');
-    try {
-      const created = await createCampCard(
-        endpoint,
-        activeCode,
-        {
-          photo: composePhoto,
-          teamName: composeTeam,
-          missionId: composeMission,
-          speciesKorean: composeSpecies.trim(),
-          scientificName: composeScientific.trim() || 'Plantae',
-          note: composeNote.trim(),
-          oneWord: composeOneWord.trim(),
-        },
-        session,
-      );
-      setBoardData((prev) =>
-        prev
-          ? { ...prev, cards: [created, ...prev.cards.filter((c) => c.id !== created.id)] }
-          : prev,
-      );
+    const draftPayload = {
+      photo: composePhoto,
+      teamName: composeTeam,
+      missionId: composeMission,
+      speciesKorean: composeSpecies.trim(),
+      scientificName: composeScientific.trim() || 'Plantae',
+      note: composeNote.trim(),
+      oneWord: composeOneWord.trim(),
+    };
+    const clearAndCloseCompose = () => {
       setComposePhoto('');
       setComposeSpecies('');
       setComposeScientific('Plantae');
       setComposeNote('');
       setComposeOneWord('');
       setComposeOpen(false);
+    };
+
+    try {
+      assertSafeCampDraftFields([
+        draftPayload.teamName,
+        draftPayload.missionId,
+        draftPayload.speciesKorean,
+        draftPayload.scientificName,
+        draftPayload.note,
+        draftPayload.oneWord,
+      ]);
+
+      const offlineNow = !isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      if (offlineNow) {
+        await enqueuePendingCampCard(activeCode, draftPayload, session);
+        await refreshPendingQueue();
+        clearAndCloseCompose();
+        onToast('오프라인 상태라 기기에 안전하게 임시 보관했어요. 전파가 잡히면 자동으로 올라가요.');
+        return;
+      }
+
+      const created = await createCampCard(endpoint, activeCode, draftPayload, session);
+      setBoardData((prev) =>
+        prev
+          ? { ...prev, cards: [created, ...prev.cards.filter((c) => c.id !== created.id)] }
+          : prev,
+      );
+      clearAndCloseCompose();
       onToast(`${composeTeam} · ${session.displayName} 님의 발견을 보드에 올렸어요!`);
     } catch (e) {
+      if (!(e instanceof CampApiError && e.status >= 400 && e.status < 500 && e.status !== 408) && isRetryableCampNetworkError(e)) {
+        try {
+          await enqueuePendingCampCard(activeCode, draftPayload, session);
+          await refreshPendingQueue();
+          clearAndCloseCompose();
+          onToast('전파가 불안정해 기기에 임시 보관했어요. 연결되면 자동으로 올라가요.');
+          return;
+        } catch (queueErr) {
+          setComposeError(queueErr instanceof Error ? queueErr.message : '임시 보관하지 못했어요.');
+          return;
+        }
+      }
       setComposeError(e instanceof Error ? e.message : '보드를 올리지 못했어요.');
     } finally {
       setComposeBusy(false);
@@ -504,6 +654,16 @@ export default function CampBoardView({
       // Ignore storage restriction.
     }
     onToast(next ? '어린이 큰 글씨·스티커 모드를 켰어요.' : '기본 글씨 크기로 돌아왔어요.');
+  }
+
+  async function handleRemovePendingCard(id: string) {
+    try {
+      await removePendingCampCard(id, session?.ownerId);
+      await refreshPendingQueue();
+      onToast('임시 보관 중이던 대기 카드를 취소했어요.');
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : '대기 카드를 취소하지 못했어요.');
+    }
   }
 
   function handleQuickCompose(teamName: string, missionId: string) {
@@ -1104,9 +1264,75 @@ export default function CampBoardView({
 
               <button type="submit" className="nl2-btn-key" disabled={composeBusy || identifyingPhoto}>
                 <Sparkles size={16} aria-hidden="true" />
-                <span>{composeBusy ? '보드에 올리는 중…' : '친구들과 나누기'}</span>
+                <span>
+                  {composeBusy
+                    ? '보관·전송 중…'
+                    : isOnline
+                      ? '친구들과 나누기'
+                      : '오프라인 임시 보관하기'}
+                </span>
               </button>
             </form>
+          )}
+
+          {!isOnline && (
+            <div className="nl2-offline-banner" role="status">
+              <WifiOff size={16} aria-hidden="true" />
+              <span>
+                산·갯벌 음영지역(오프라인)이에요. 카드를 올리면 기기에 안전 보관했다가 전파가 잡히면 자동 업로드해요.
+              </span>
+            </div>
+          )}
+
+          {pendingCards.length > 0 && (
+            <section className="nl2-pending-tray" aria-label="오프라인 전송 대기 목록">
+              <header className="nl2-pending-head">
+                <div className="nl2-pending-title">
+                  <CloudUpload size={16} aria-hidden="true" />
+                  <strong>전송 대기 {pendingCards.length}장</strong>
+                  <span className="nl2-pending-badge">
+                    {syncingPending ? '업로드 중…' : isOnline ? '동기화 준비됨' : '오프라인 보관 중'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="nl2-mini-btn nl2-quick-mission-btn"
+                  disabled={!isOnline || syncingPending}
+                  onClick={() => void syncPendingQueue(false)}
+                >
+                  <RefreshCw size={13} className={syncingPending ? 'nl2-spin' : ''} aria-hidden="true" />
+                  <span>{syncingPending ? '동기화 중…' : '지금 동기화'}</span>
+                </button>
+              </header>
+              <ul className="nl2-pending-list">
+                {pendingCards.map((item) => (
+                  <li key={item.id} className="nl2-pending-item">
+                    <img
+                      src={resolveCampPhotoUrl(item.photo, endpoint)}
+                      alt={item.speciesKorean}
+                      className="nl2-pending-thumb"
+                    />
+                    <div className="nl2-pending-meta">
+                      <strong>{item.speciesKorean}</strong>
+                      <span>
+                        {item.teamName} · {missions.find((m) => m.id === item.missionId)?.title || item.missionId}
+                      </span>
+                      <p>{item.note}</p>
+                      {item.lastError && <small>{item.lastError}</small>}
+                    </div>
+                    <button
+                      type="button"
+                      className="nl2-mod-btn is-danger"
+                      aria-label={`${item.speciesKorean} 대기 카드 취소`}
+                      onClick={() => void handleRemovePendingCard(item.id)}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      <span>취소</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           <CampMissionDashboard

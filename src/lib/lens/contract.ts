@@ -71,6 +71,9 @@ export const growingBasicsSchema = z
   })
   .strict();
 
+export const speciesFieldTagSchema = z.enum(['해안·갯벌', '산림·숲길', '들풀·길가', '실내 화분']);
+export type SpeciesFieldTag = z.infer<typeof speciesFieldTagSchema>;
+
 export const speciesGuideSchema = z
   .object({
     scientificName: cleanText(140),
@@ -85,6 +88,7 @@ export const speciesGuideSchema = z
     source: z.enum(['curated-catalog', 'gemini-cached', 'gemini-live', 'fallback-catalog']),
     safetyNotice: z.string().trim().min(1).max(240),
     imagePath: z.string().regex(/^\/[a-z0-9/._-]+$/i).optional(),
+    fieldTags: z.array(speciesFieldTagSchema).min(1).max(3).optional(),
   })
   .strict();
 export type SpeciesGuide = z.infer<typeof speciesGuideSchema>;

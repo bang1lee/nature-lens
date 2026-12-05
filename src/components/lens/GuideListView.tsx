@@ -2,23 +2,33 @@
 
 import { useState } from 'react';
 import { BookOpen, Leaf, Search } from 'lucide-react';
-import { CURATED_SPECIES_CATALOG, type CuratedSpeciesGuide } from '@/lib/lens/species-catalog';
+import {
+  CURATED_SPECIES_CATALOG,
+  type CuratedSpeciesGuide,
+  type SpeciesFieldTag,
+} from '@/lib/lens/species-catalog';
 
 type Props = {
   onSelectSpecies: (plant: CuratedSpeciesGuide) => void;
 };
 
+type GuideFilterKey = 'all' | 'outdoor' | 'indoor_pot' | SpeciesFieldTag;
+
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export default function GuideListView({ onSelectSpecies }: Props) {
   const [query, setQuery] = useState('');
-  const [habitatFilter, setHabitatFilter] = useState<'all' | 'outdoor' | 'indoor_pot'>('all');
+  const [habitatFilter, setHabitatFilter] = useState<GuideFilterKey>('all');
 
   const clean = query.trim().toLowerCase();
   const filtered = CURATED_SPECIES_CATALOG.filter((item) => {
-    if (habitatFilter !== 'all' && item.growingBasics.habitatType !== habitatFilter) return false;
+    if (habitatFilter === 'outdoor' || habitatFilter === 'indoor_pot') {
+      if (item.growingBasics.habitatType !== habitatFilter) return false;
+    } else if (habitatFilter !== 'all') {
+      if (!item.fieldTags.includes(habitatFilter)) return false;
+    }
     if (!clean) return true;
-    return `${item.koreanName} ${item.scientificName} ${item.familyKorean} ${item.tagline}`
+    return `${item.koreanName} ${item.scientificName} ${item.familyKorean} ${item.tagline} ${item.fieldTags.join(' ')}`
       .toLowerCase()
       .includes(clean);
   });
@@ -38,7 +48,7 @@ export default function GuideListView({ onSelectSpecies }: Props) {
           aria-label="도감 식물 검색"
           type="search"
           value={query}
-          placeholder="식물 이름, 학명, 과명 검색"
+          placeholder="식물 이름, 학명, 과명, 서식지 검색"
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
@@ -49,6 +59,9 @@ export default function GuideListView({ onSelectSpecies }: Props) {
             ['all', `전체 ${CURATED_SPECIES_CATALOG.length}종`],
             ['outdoor', '야외 자연'],
             ['indoor_pot', '실내 화분'],
+            ['해안·갯벌', '해안·갯벌'],
+            ['산림·숲길', '산림·숲길'],
+            ['들풀·길가', '들풀·길가'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -90,11 +103,14 @@ export default function GuideListView({ onSelectSpecies }: Props) {
               ) : (
                 <div className="nl2-spotlight-thumb is-placeholder" aria-hidden="true">
                   <Leaf size={26} />
-                  <span>{plant.growingBasics.habitatType === 'indoor_pot' ? '실내 식생 도감' : '야외 자생 도감'}</span>
+                  <span>{plant.fieldTags[0] || (plant.growingBasics.habitatType === 'indoor_pot' ? '실내 식생 도감' : '야외 자생 도감')}</span>
                 </div>
               )}
               <div className="nl2-spotlight-body">
-                <span className="nl2-spotlight-family">{plant.familyKorean}</span>
+                <div className="nl2-spotlight-tags">
+                  <span className="nl2-spotlight-family">{plant.familyKorean}</span>
+                  {plant.fieldTags[0] && <span className="nl2-field-tag">{plant.fieldTags[0]}</span>}
+                </div>
                 <strong>{plant.koreanName}</strong>
                 <em>{plant.scientificName}</em>
                 <p>{plant.tagline}</p>

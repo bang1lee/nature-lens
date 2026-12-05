@@ -90,10 +90,17 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   await measureOverflow(page, 'home-1280', 1280, 820);
   await measureOverflow(page, 'home-390', 390, 844);
 
-  // Check 15-species Guide tab & spotlight read-only guide CTA (including placeholder species with no borrowed photo!)
+  // Check 25-species Guide tab, fieldTags filter, & spotlight read-only guide CTA (including placeholder species with no borrowed photo!)
   await page.getByRole('button', { name: '도감', exact: true }).click();
   await expect(page.getByRole('heading', { name: '한국 식물 도감' })).toBeVisible();
-  expect(await page.locator('.nl2-spotlight-thumb.is-placeholder').count()).toBeGreaterThanOrEqual(5);
+  await expect(page.getByRole('button', { name: '전체 25종' })).toBeVisible();
+  expect(await page.locator('.nl2-spotlight-thumb.is-placeholder').count()).toBeGreaterThanOrEqual(15);
+
+  await page.getByRole('button', { name: '해안·갯벌', exact: true }).click();
+  await page.getByRole('button', { name: /칠면초/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '칠면초' })).toBeVisible();
+  await page.getByRole('button', { name: '돌아가기' }).click();
+  await page.getByRole('button', { name: '전체 25종' }).click();
 
   await page.getByRole('button', { name: /무궁화/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: '무궁화' })).toBeVisible();
@@ -102,7 +109,7 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   await expect(page.getByRole('button', { name: '사진 찍기' })).toBeVisible();
   await page.getByRole('button', { name: '돌아가기' }).click();
 
-  await page.getByRole('button', { name: '실내 화분' }).click();
+  await page.getByRole('button', { name: '실내 화분', exact: true }).click();
   await page.getByRole('button', { name: /몬스테라/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: '몬스테라' })).toBeVisible();
   await expect(page.getByRole('button', { name: '사진 찍기' })).toBeVisible();
@@ -374,6 +381,31 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
     await expect(
       page.locator('.nl2-padlet-card').filter({ hasText: '별 모양처럼 7갈래로 쫙 뻗은 잎을 찾았어요!' }),
     ).toBeVisible({ timeout: 10_000 });
+
+    // M4: Offline pending queue in shaded field areas + online auto-sync
+    await page.context().setOffline(true);
+    try {
+      await expect(page.getByText(/산·갯벌 음영지역\(오프라인\)이에요/)).toBeVisible({ timeout: 5_000 });
+      await page.getByRole('button', { name: '카드 올리기' }).click();
+      await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/maple.jpg');
+      await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue(/단풍나무/, { timeout: 10_000 });
+      await page.getByLabel('왜 찍었나요? 관찰 한 줄 소감').fill('안성 뒷산 음영지역에서 오프라인 기록 테스트');
+      await page.getByLabel('오늘의 한 단어').fill('#오프라인테스트');
+      await page.getByRole('button', { name: '오프라인 임시 보관하기' }).click();
+
+      const pendingTray = page.getByRole('region', { name: '오프라인 전송 대기 목록' });
+      await expect(pendingTray).toBeVisible({ timeout: 10_000 });
+      await expect(pendingTray.getByText('전송 대기 1장')).toBeVisible();
+      await auditScreen(page, 'camp-offline-queue');
+      await measureOverflow(page, 'camp-offline-360', 360, 780);
+    } finally {
+      await page.context().setOffline(false);
+    }
+
+    await expect(page.getByRole('region', { name: '오프라인 전송 대기 목록' })).toHaveCount(0, { timeout: 15_000 });
+    await expect(
+      page.locator('.nl2-padlet-card').filter({ hasText: '안성 뒷산 음영지역에서 오프라인 기록 테스트' }),
+    ).toBeVisible({ timeout: 15_000 });
 
     expect(await page.locator('.nl2-camp input[type="checkbox"]').count()).toBe(0);
 
