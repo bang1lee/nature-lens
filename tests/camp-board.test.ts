@@ -1,0 +1,666 @@
+import 'fake-indexeddb/auto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  CAMP_CODE_RE,
+  CAMP_MISSIONS,
+  CAMP_SESSION_MINUTES,
+  CAMP_TEAM_NAME_POOL,
+  CAMP_TEMPLATES,
+  PRESET_CAMP_BOARDS,
+  buildCampTeamNames,
+  containsPersonalContact,
+  generateSuggestedCampCode,
+  normalizeCampCode,
+  type CampCard,
+} from '../src/lib/lens/camp-contract';
+import { computeCampMissionProgress } from '../src/lib/lens/camp-progress';
+import {
+  buildCampBackupPayload,
+  importCampBackupCards,
+  parseCampBackupJson,
+  PRESENTATION_SECONDS,
+  resolveSlideDeck,
+  serializeCampBackup,
+} from '../src/lib/lens/camp-export';
+import {
+  addDemoCampComment,
+  createDemoCampBoard,
+  createDemoCampCard,
+  deleteDemoCampCard,
+  loadDemoCampBoard,
+  moderateDemoCampCard,
+  toggleDemoCampReaction,
+  verifyDemoTeacherPin,
+} from '../src/lib/lens/camp-demo-store';
+import { createGateway } from '../server/gateway.mjs';
+import { LensCampStore } from '../server/camp-store.mjs';
+import { QuotaLedger } from '../server/quota.mjs';
+import { LensVaultStore } from '../server/vault-store.mjs';
+
+const tempDirs: string[] = [];
+function makeDir() {
+  const d = mkdtempSync(path.join(tmpdir(), 'nl2-camp-test-'));
+  tempDirs.push(d);
+  return d;
+}
+
+afterEach(() => {
+  while (tempDirs.length) {
+    const d = tempDirs.pop();
+    if (d) rmSync(d, { recursive: true, force: true });
+  }
+});
+
+async function makeExifLadenJpegDataUrl() {
+  const buf = await sharp({
+    create: { width: 80, height: 80, channels: 3, background: { r: 24, g: 150, b: 78 } },
+  })
+    .withMetadata({
+      exif: {
+        IFD0: { ImageDescription: 'Secret-GPS-Camp-Test', Make: 'PhoneTest' },
+      },
+    })
+    .jpeg({ quality: 82 })
+    .toBuffer();
+  return `data:image/jpeg;base64,${buf.toString('base64')}`;
+}
+
+describe('camp-contract & minor privacy guards', () => {
+  it('normalizes class codes and detects personal contact info (phone/email/id) while allowing botanical text', () => {
+    expect(normalizeCampCode('  nl-kids-01!! ')).toBe('NL-KIDS-01');
+    expect(containsPersonalContact('연락처 010-1234-5678로 문자 주세요')).toBe(true);
+    expect(containsPersonalContact('메일은 kid@example.com 입니다')).toBe(true);
+    expect(containsPersonalContact('02-345-6789 사무실')).toBe(true);
+    expect(containsPersonalContact('단풍나무 잎 갈래 7개와 2026-06-07 자연캠프 기록')).toBe(false);
+    expect(PRESET_CAMP_BOARDS.map((b) => b.classCode)).toEqual(['NL-KIDS-01', 'NL-FIELD-01', 'GREEN-07']);
+  });
+});
+
+describe('camp-demo-store IndexedDB Padlet engine', () => {
+  it('seeds preset camp boards, creates rooms/cards, toggles reactions, adds comments, moderates and deletes securely', async () => {
+    const initial = await loadDemoCampBoard('NL-KIDS-01', 'guest:a');
+    expect(initial.board.title).toContain('초등');
+    expect(initial.cards.length).toBeGreaterThanOrEqual(3);
+
+    const createdRoom = await createDemoCampBoard(
+      {
+        classCode: 'FOREST-99',
+        title: '안성 오흥리 주말 가족반',
+        location: '오흥리 생태터',
+        template: 'field-expedition',
+        teacherPin: '4820',
+      },
+      'guest:teacher',
+    );
+    expect(createdRoom.board.classCode).toBe('FOREST-99');
+    expect(await verifyDemoTeacherPin('FOREST-99', '4820')).toBe(true);
+    expect(await verifyDemoTeacherPin('FOREST-99', '0000')).toBe(false);
+
+    const photo = await makeExifLadenJpegDataUrl();
+    const card = await createDemoCampCard(
+      'FOREST-99',
+      {
+        photo,
+        teamName: '1조 소나무',
+        missionId: 'leaf-shape',
+        speciesKorean: '단풍나무',
+        scientificName: 'Acer palmatum',
+        note: '나뭇잎이 손바닥 모양이에요',
+        oneWord: '#손바닥잎',
+      },
+      { id: 'guest:kid-1', displayName: '하늘' },
+    );
+
+    // Toggle reaction on & off
+    const reacted = await toggleDemoCampReaction(card.id, 'guest:kid-2', 'sprout');
+    expect(reacted.reactions.sprout).toBe(1);
+    expect(reacted.myReactions).toEqual(['sprout']);
+    const unreacted = await toggleDemoCampReaction(card.id, 'guest:kid-2', 'sprout');
+    expect(unreacted.reactions.sprout).toBe(0);
+
+    // Comment blocks unsafe/personal text
+    await expect(addDemoCampComment(card.id, { id: 'guest:kid-2', displayName: '바다' }, '먹어도 되나요?')).rejects.toThrow();
+    await expect(
+      addDemoCampComment(card.id, { id: 'guest:kid-2', displayName: '바다' }, '전화번호 010-9876-5432'),
+    ).rejects.toThrow();
+
+    const commented = await addDemoCampComment(card.id, { id: 'guest:kid-2', displayName: '바다' }, '색이 정말 곱네요!');
+    expect(commented.comments).toHaveLength(1);
+
+    // Wrong teacher PIN cannot moderate; right PIN can pin & hide
+    await expect(moderateDemoCampCard(card.id, { teacherPin: '9999', pinned: true })).rejects.toThrow();
+    const pinned = await moderateDemoCampCard(card.id, { teacherPin: '4820', pinned: true, hidden: true });
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.hidden).toBe(true);
+
+    // Public load hides hidden card, teacher load reveals it
+    expect((await loadDemoCampBoard('FOREST-99', 'guest:kid-2', false)).cards).toHaveLength(0);
+    expect((await loadDemoCampBoard('FOREST-99', 'guest:teacher', true, '4820')).cards).toHaveLength(1);
+
+    // Non-owner without PIN cannot delete
+    await expect(deleteDemoCampCard(card.id, { actorId: 'guest:kid-2' })).rejects.toThrow();
+    await deleteDemoCampCard(card.id, { actorId: 'guest:kid-1' });
+    expect((await loadDemoCampBoard('FOREST-99', 'guest:teacher', true, '4820')).cards).toHaveLength(0);
+  });
+});
+
+describe('Server gateway /lens/camp/* routes (SQLite + EXIF scrub + RBAC)', () => {
+  it('supports camp board reads, EXIF-stripped photo posts, reactions, comments, and strict teacher PIN moderation/deletion', async () => {
+    const dir = makeDir();
+    const ledger = new QuotaLedger(':memory:');
+    const vault = new LensVaultStore(dir, { guestSecret: 'camp-gateway-secret-0123456789abcdef' });
+    const camp = new LensCampStore(dir);
+    const origin = 'http://127.0.0.1:3155';
+
+    const gw = createGateway(
+      {
+        enabled: true,
+        origins: [origin],
+        keys: { plant: 'secret' },
+        policyUrl: 'https://example.org/policy',
+        demoIdentify: true,
+        guestNameAuthEnabled: true,
+      },
+      { authenticate: async () => null, ledger, vault, camp },
+    );
+
+    try {
+      const capRes = await gw(new Request('http://gw.test/lens/capabilities', { headers: { Origin: origin } }));
+      expect((await capRes.json()).campBoard).toBe(true);
+
+      const boardRes = await gw(
+        new Request('http://gw.test/lens/camp/boards/NL-KIDS-01', { headers: { Origin: origin } }),
+      );
+      expect(boardRes.status).toBe(200);
+      const boardJson = await boardRes.json();
+      expect(boardJson.board.classCode).toBe('NL-KIDS-01');
+      expect(boardJson.cards.length).toBeGreaterThanOrEqual(3);
+
+      const kidA = await (
+        await gw(
+          new Request('http://gw.test/lens/session/guest', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: '별이' }),
+          }),
+        )
+      ).json();
+      const kidB = await (
+        await gw(
+          new Request('http://gw.test/lens/session/guest', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: '솔이' }),
+          }),
+        )
+      ).json();
+
+      // Upload card with EXIF metadata -> gateway sanitize strips EXIF before storing on disk
+      const exifPhoto = await makeExifLadenJpegDataUrl();
+      const postRes = await gw(
+        new Request('http://gw.test/lens/camp/boards/NL-KIDS-01/cards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            photo: exifPhoto,
+            teamName: '1조 소나무',
+            missionId: 'forest-scent',
+            speciesKorean: '소나무',
+            scientificName: 'Pinus densiflora',
+            note: '두 가닥 솔잎이 나란히 있어요.',
+            oneWord: '#솔내음',
+          }),
+        }),
+      );
+      expect(postRes.status).toBe(201);
+      const { card } = await postRes.json();
+      expect(card.photoUrl).toMatch(/^\/lens\/camp\/photo\/[0-9a-f-]+$/);
+
+      // Verify stored photo exists and EXIF stripped!
+      const photoRes = await gw(
+        new Request(`http://gw.test${card.photoUrl}`, { headers: { Origin: origin } }),
+      );
+      expect(photoRes.status).toBe(200);
+      const storedBytes = Buffer.from(await photoRes.arrayBuffer());
+      const meta = await sharp(storedBytes).metadata();
+      expect(meta.exif).toBeUndefined();
+
+      // Reject forbidden safety wording & personal contact in card & comments
+      const unsafeCard = await gw(
+        new Request('http://gw.test/lens/camp/boards/NL-KIDS-01/cards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            photo: '/lens-plants/maple.jpg',
+            teamName: '1조 소나무',
+            missionId: 'leaf-shape',
+            speciesKorean: '단풍나무',
+            scientificName: 'Acer palmatum',
+            note: '끓여 마시면 약효가 좋아요',
+            oneWord: '#위험',
+          }),
+        }),
+      );
+      expect(unsafeCard.status).toBe(400);
+
+      // React + comment by kidB
+      const reactRes = await gw(
+        new Request(`http://gw.test/lens/camp/cards/${card.id}/react`, {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidB.token}`,
+          },
+          body: JSON.stringify({ reaction: 'heart' }),
+        }),
+      );
+      expect(reactRes.status).toBe(200);
+      expect((await reactRes.json()).card.reactions.heart).toBe(1);
+
+      const badComment = await gw(
+        new Request(`http://gw.test/lens/camp/cards/${card.id}/comments`, {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidB.token}`,
+          },
+          body: JSON.stringify({ text: '문의 test@example.com' }),
+        }),
+      );
+      expect(badComment.status).toBe(400);
+
+      // Other student cannot delete kidA's card
+      const forbiddenDel = await gw(
+        new Request(`http://gw.test/lens/camp/cards/${card.id}/delete`, {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidB.token}`,
+          },
+          body: JSON.stringify({}),
+        }),
+      );
+      expect(forbiddenDel.status).toBe(403);
+
+      // Wrong PIN moderation rejected with 403; correct preset PIN (2026) succeeds
+      const badMod = await gw(
+        new Request(`http://gw.test/lens/camp/cards/${card.id}/moderate`, {
+          method: 'PATCH',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teacherPin: '9999', pinned: true }),
+        }),
+      );
+      expect(badMod.status).toBe(403);
+
+      const goodMod = await gw(
+        new Request(`http://gw.test/lens/camp/cards/${card.id}/moderate`, {
+          method: 'PATCH',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teacherPin: '2026', pinned: true }),
+        }),
+      );
+      expect(goodMod.status).toBe(200);
+      expect((await goodMod.json()).card.pinned).toBe(true);
+
+      // Delete with teacher PIN deletes DB row AND photo file
+      const teacherDel = await gw(
+        new Request(`http://gw.test/lens/camp/cards/${card.id}/delete`, {
+          method: 'POST',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teacherPin: '2026' }),
+        }),
+      );
+      expect(teacherDel.status).toBe(200);
+
+      const photoAfterDel = await gw(
+        new Request(`http://gw.test${card.photoUrl}`, { headers: { Origin: origin } }),
+      );
+      expect(photoAfterDel.status).toBe(404);
+
+      // Custom teams creation & safety/privacy validation via gateway POST /lens/camp/boards
+      const customBoardRes = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'FIELD-CUSTOM-1',
+            title: '오흥리 M2 맞춤 모둠방',
+            location: '안성 오흥리 숲길',
+            template: 'field-expedition',
+            teams: ['숲길 1반', '물길 2반', '하늘 3반'],
+            teacherPin: '4820',
+          }),
+        }),
+      );
+      expect(customBoardRes.status).toBe(201);
+      const customBoardJson = await customBoardRes.json();
+      expect(customBoardJson.board.teams).toEqual(['숲길 1반', '물길 2반', '하늘 3반']);
+
+      const unsafeTeamBoardRes = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'BAD-TEAM-01',
+            title: '금지 팀명 테스트',
+            location: '안성 오흥리',
+            template: 'children-play',
+            teams: ['010-1234-5678 연락팀'],
+            teacherPin: '4820',
+          }),
+        }),
+      );
+      expect(unsafeTeamBoardRes.status).toBe(400);
+
+      const claimTeamBoardRes = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'BAD-TEAM-02',
+            title: '금지 문구 팀명 테스트',
+            location: '안성 오흥리',
+            template: 'children-play',
+            teams: ['식용 가능 탐색반'],
+            teacherPin: '4820',
+          }),
+        }),
+      );
+      expect(claimTeamBoardRes.status).toBe(400);
+    } finally {
+      ledger.close();
+      vault.close();
+      camp.close();
+    }
+  });
+});
+
+function makeMockCard(overrides: Partial<CampCard>): CampCard {
+  return {
+    id: 'card-1',
+    classCode: 'NL-KIDS-01',
+    authorOwnerId: 'guest:kid-1',
+    authorName: '하늘',
+    teamName: '1조 소나무',
+    missionId: 'leaf-shape',
+    speciesKorean: '단풍나무',
+    scientificName: 'Acer palmatum',
+    photoUrl: '/lens-plants/maple.jpg',
+    note: '잎이 멋져요',
+    oneWord: '#단풍',
+    reactions: { sprout: 0, eye: 0, sparkle: 0, heart: 0 },
+    myReactions: [],
+    pinned: false,
+    hidden: false,
+    comments: [],
+    storageMode: 'browser-demo',
+    createdAt: '2026-06-07T01:00:00.000Z',
+    updatedAt: '2026-06-07T01:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('M2 camp team builders, templates, and mission progress dashboard', () => {
+  it('exposes 15-minute session metadata and builds clamped or custom NFC camp team names', () => {
+    expect(CAMP_SESSION_MINUTES).toBe(15);
+    expect(CAMP_TEAM_NAME_POOL).toHaveLength(8);
+    expect(CAMP_TEMPLATES['children-play'].recommendedTeamCount).toBe(5);
+    expect(CAMP_TEMPLATES['children-play'].guideSteps).toHaveLength(3);
+    expect(CAMP_TEMPLATES['field-expedition'].recommendedTeamCount).toBe(4);
+    expect(CAMP_TEMPLATES['field-expedition'].codePrefix).toBe('FIELD');
+
+    expect(buildCampTeamNames(3)).toEqual(['1조 소나무', '2조 단풍', '3조 민들레']);
+    expect(buildCampTeamNames(1)).toEqual(['1조 소나무', '2조 단풍']);
+    expect(buildCampTeamNames(12)).toHaveLength(8);
+
+    const nfd = '소나무조';
+    expect(buildCampTeamNames(4, ` 별조, 달조\n별조 , ${nfd} `)).toEqual(['별조', '달조', '소나무조']);
+
+    const manyCsv = Array.from({ length: 10 }, (_, i) => `모둠${i + 1}`).join(', ');
+    expect(buildCampTeamNames(5, manyCsv)).toHaveLength(8);
+
+    const kidsCode = generateSuggestedCampCode('children-play', 'summer-camp-1');
+    const fieldCode = generateSuggestedCampCode('field-expedition', 'forest-walk');
+    expect(kidsCode).toMatch(/^KIDS-[A-Z0-9]{4}$/);
+    expect(fieldCode).toMatch(/^FIELD-[A-Z0-9]{4}$/);
+    expect(CAMP_CODE_RE.test(kidsCode)).toBe(true);
+    expect(CAMP_CODE_RE.test(fieldCode)).toBe(true);
+  });
+
+  it('computes team × 5-sense sticker dashboard accurately while excluding hidden cards', () => {
+    const teams = ['1조 소나무', '2조 단풍'];
+    const cards: CampCard[] = [
+      makeMockCard({ id: 'c1', teamName: '1조 소나무', missionId: 'leaf-shape', speciesKorean: '단풍나무', createdAt: '2026-06-07T01:00:00.000Z' }),
+      makeMockCard({ id: 'c2', teamName: '1조 소나무', missionId: 'leaf-shape', speciesKorean: '은행나무', createdAt: '2026-06-07T02:00:00.000Z' }),
+      makeMockCard({ id: 'c3', teamName: '1조 소나무', missionId: 'forest-scent', speciesKorean: '소나무' }),
+      makeMockCard({ id: 'c4', teamName: '1조 소나무', missionId: 'nature-sound', speciesKorean: '민들레' }),
+      makeMockCard({ id: 'c5', teamName: '1조 소나무', missionId: 'bark-soil', speciesKorean: '참나무' }),
+      makeMockCard({ id: 'c6', teamName: '1조 소나무', missionId: 'coast-water', speciesKorean: '갈대' }),
+      // Hidden card in 2조 must NOT count toward dashboard progress
+      makeMockCard({ id: 'c7', teamName: '2조 단풍', missionId: 'leaf-shape', speciesKorean: '숨긴식물', hidden: true }),
+      makeMockCard({ id: 'c8', teamName: '2조 단풍', missionId: 'forest-scent', speciesKorean: '산딸기' }),
+    ];
+
+    const summary = computeCampMissionProgress(teams, CAMP_MISSIONS, cards);
+    expect(summary.totalCards).toBe(7);
+    expect(summary.totalSlots).toBe(10);
+    expect(summary.completedSlots).toBe(6);
+    expect(summary.completionPercent).toBe(60);
+    expect(summary.completedMissionIds).toEqual([
+      'leaf-shape',
+      'forest-scent',
+      'nature-sound',
+      'bark-soil',
+      'coast-water',
+    ]);
+    expect(summary.remainingMissionIds).toEqual([]);
+    expect(summary.recommendedMissionId).toBe('nature-sound');
+
+    const partial = computeCampMissionProgress(
+      teams,
+      CAMP_MISSIONS,
+      cards.filter((c) => c.missionId !== 'coast-water'),
+    );
+    expect(partial.remainingMissionIds).toEqual(['coast-water']);
+    expect(partial.recommendedMissionId).toBe('coast-water');
+
+    const row1 = summary.rows[0];
+    expect(row1.teamName).toBe('1조 소나무');
+    expect(row1.completedCount).toBe(5);
+    expect(row1.totalCards).toBe(6);
+    expect(row1.allDone).toBe(true);
+    expect(row1.nextMissionId).toBeNull();
+    expect(row1.cells[0]).toEqual({
+      missionId: 'leaf-shape',
+      count: 2,
+      completed: true,
+      latestSpecies: '은행나무',
+    });
+
+    const row2 = summary.rows[1];
+    expect(row2.teamName).toBe('2조 단풍');
+    expect(row2.completedCount).toBe(1);
+    expect(row2.totalCards).toBe(1);
+    expect(row2.allDone).toBe(false);
+    expect(row2.nextMissionId).toBe('leaf-shape');
+    expect(row2.cells[0]).toEqual({
+      missionId: 'leaf-shape',
+      count: 0,
+      completed: false,
+      latestSpecies: null,
+    });
+  });
+
+  it('supports custom team creation and rejects unsafe or PII team names in camp-demo-store', async () => {
+    const custom = await createDemoCampBoard(
+      {
+        classCode: 'CUSTOM-M2',
+        title: '어린이 3모둠 체험방',
+        location: '안성 오흥리',
+        template: 'children-play',
+        teams: ['숲길 1반', '물길 2반', '하늘 3반'],
+        teacherPin: '2468',
+      },
+      'guest:teacher',
+    );
+    expect(custom.board.teams).toEqual(['숲길 1반', '물길 2반', '하늘 3반']);
+
+    await expect(
+      createDemoCampBoard({
+        classCode: 'CUSTOM-PII',
+        title: '개인정보 팀 테스트',
+        teams: ['연락 010-1234-5678'],
+        teacherPin: '2468',
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      createDemoCampBoard({
+        classCode: 'CUSTOM-SAFE',
+        title: '안전 필터 팀 테스트',
+        teams: ['식용 가능 반'],
+        teacherPin: '2468',
+      }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('M3 camp presentation deck, backup export/validation, and idempotent restore', () => {
+  it('builds presentation slide deck excluding hidden cards and sorting pinned-first newest-first', () => {
+    expect(PRESENTATION_SECONDS).toBe(60);
+    const cards: CampCard[] = [
+      makeMockCard({ id: 's1', pinned: false, createdAt: '2026-06-07T01:00:00.000Z', teamName: '1조 소나무', missionId: 'leaf-shape' }),
+      makeMockCard({ id: 's2', pinned: true, createdAt: '2026-06-07T00:30:00.000Z', teamName: '2조 단풍', missionId: 'forest-scent' }),
+      makeMockCard({ id: 's3', pinned: false, createdAt: '2026-06-07T03:00:00.000Z', teamName: '1조 소나무', missionId: 'forest-scent' }),
+      makeMockCard({ id: 's4', hidden: true, pinned: true, createdAt: '2026-06-07T04:00:00.000Z', teamName: '1조 소나무', missionId: 'leaf-shape' }),
+    ];
+
+    expect(resolveSlideDeck(cards).map((c) => c.id)).toEqual(['s2', 's3', 's1']);
+    expect(resolveSlideDeck(cards, { teamFilter: '1조 소나무', missionFilter: 'all' }).map((c) => c.id)).toEqual([
+      's3',
+      's1',
+    ]);
+    expect(resolveSlideDeck(cards, { teamFilter: 'all', missionFilter: 'forest-scent' }).map((c) => c.id)).toEqual([
+      's2',
+      's3',
+    ]);
+  });
+
+  it('serializes and parses camp board JSON backups while blocking unsafe claims, PII, and dangerous photo URIs', async () => {
+    const initial = await loadDemoCampBoard('NL-KIDS-01', 'guest:presenter');
+    const hiddenInjected: CampCard[] = [
+      ...initial.cards,
+      makeMockCard({ id: 'hidden-card', hidden: true, note: '숨겨진 카드는 백업에서 제외돼요' }),
+    ];
+
+    const payload = buildCampBackupPayload(initial.board, hiddenInjected, {
+      now: new Date('2026-06-07T06:00:00.000Z'),
+    });
+    expect(payload.cards.some((c) => c.id === 'hidden-card')).toBe(false);
+    expect(payload.cards.length).toBe(initial.cards.length);
+
+    const serialized = serializeCampBackup(payload);
+    expect(serialized.filename).toBe('nature-lens-camp-NL-KIDS-01-2026-06-07.json');
+    const roundtripped = parseCampBackupJson(serialized.json);
+    expect(roundtripped.board.classCode).toBe('NL-KIDS-01');
+    expect(roundtripped.cards).toHaveLength(initial.cards.length);
+
+    // Block forbidden medical/edible claim
+    const claimTampered = structuredClone(payload);
+    claimTampered.cards[0].note = '끓여 먹으면 좋아요';
+    expect(() => parseCampBackupJson(JSON.stringify(claimTampered))).toThrow(/식용·약용·독성/);
+
+    // Block personal contact info (phone / email)
+    const phoneTampered = structuredClone(payload);
+    phoneTampered.cards[0].note = '전화번호 010-1234-5678로 연락 주세요';
+    expect(() => parseCampBackupJson(JSON.stringify(phoneTampered))).toThrow(/개인정보/);
+
+    const emailTampered = structuredClone(payload);
+    emailTampered.cards[0].note = '문의는 kid@example.com 입니다';
+    expect(() => parseCampBackupJson(JSON.stringify(emailTampered))).toThrow(/개인정보/);
+
+    // Block SVG data URI, external HTTP URL, and javascript URI
+    for (const dangerousUrl of [
+      'data:image/svg+xml;base64,PHN2Zz4=',
+      'https://evil.example/a.jpg',
+      'javascript:alert(1)',
+    ]) {
+      const photoTampered = JSON.parse(serialized.json);
+      photoTampered.cards[0].photoUrl = dangerousUrl;
+      expect(() => parseCampBackupJson(JSON.stringify(photoTampered))).toThrow();
+    }
+  });
+
+  it('imports backup cards into demo board idempotently without duplicating existing entries', async () => {
+    const source = await loadDemoCampBoard('NL-KIDS-01', 'guest:teacher');
+    const payload = buildCampBackupPayload(source.board, source.cards);
+
+    await createDemoCampBoard(
+      {
+        classCode: 'RESTORE-M3',
+        title: '복원 테스트 방',
+        location: '안성 오흥리',
+        template: 'field-expedition',
+        teacherPin: '1234',
+      },
+      'guest:teacher',
+    );
+
+    const session = {
+      mode: 'guest-name' as const,
+      ownerId: 'guest:restorer',
+      displayName: '복원교사',
+      token: 'demo-token',
+    };
+
+    const first = await importCampBackupCards({
+      endpoint: null,
+      targetClassCode: 'RESTORE-M3',
+      existingCards: [],
+      backup: payload,
+      session,
+    });
+    expect(first.imported).toBe(payload.cards.length);
+    expect(first.skipped).toBe(0);
+
+    const afterFirst = await loadDemoCampBoard('RESTORE-M3', session.ownerId);
+    expect(afterFirst.cards).toHaveLength(payload.cards.length);
+
+    const second = await importCampBackupCards({
+      endpoint: null,
+      targetClassCode: 'RESTORE-M3',
+      existingCards: afterFirst.cards,
+      backup: payload,
+      session,
+    });
+    expect(second.imported).toBe(0);
+    expect(second.skipped).toBe(payload.cards.length);
+  });
+});

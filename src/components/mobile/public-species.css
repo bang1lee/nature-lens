@@ -1,0 +1,31 @@
+.public-species{max-width:680px;margin:0 auto;padding:28px 20px 72px;color:#24392d}
+.public-species-back{display:inline-flex;align-items:center;min-height:44px;color:#315b40}
+.public-species h1{font-family:var(--serif);font-size:clamp(27px,6vw,35px);font-weight:500;line-height:1.4;margin:20px 0 12px;letter-spacing:-.03em}
+.public-species h2{font-family:var(--serif);font-size:22px;font-weight:500;line-height:1.45;margin:0 0 12px}
+.public-species h3{font-size:15px;margin:24px 0 8px}
+.public-species p,.public-species li{line-height:1.75;overflow-wrap:anywhere}
+.public-species a{color:#285b3c}
+.field-guide{margin:32px 0 42px}
+.field-guide-label{color:#526b4b;font-size:12px;font-weight:700;letter-spacing:.04em;margin:0 0 8px}
+.field-guide-notice{padding:12px 14px;background:#edf2e7;border-left:3px solid #8ca780;font-size:13px}
+.field-guide-offline{color:#536752;font-size:13px}
+.field-guide-list{list-style:none;padding:0;margin:20px 0 0;border-top:1px solid #cfdac9}
+.field-guide-list>li{border-bottom:1px solid #cfdac9}
+.field-guide-entry>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;padding:14px 2px;list-style:none}
+.field-guide-entry>summary::-webkit-details-marker{display:none}
+.field-guide-entry>summary strong,.field-guide-entry>summary i{display:block}
+.field-guide-entry>summary strong{font-size:17px;font-weight:600}
+.field-guide-entry>summary i{color:#596d59;font-size:13px}
+.field-guide-toggle{flex:none;width:12px;height:12px;border-right:1.5px solid #315b40;border-bottom:1.5px solid #315b40;transform:rotate(45deg);margin-right:8px}
+.field-guide-entry[open]>.field-guide-entry-body{padding:0 2px 20px}
+.field-guide-entry[open]>summary .field-guide-toggle{transform:rotate(225deg)}
+.field-guide-entry-body h3:first-of-type{margin-top:18px}
+.field-guide-entry-body ul{padding-left:20px}
+.field-guide-story-sources summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.field-guide-story-sources small{display:block;color:#52654e;font-size:12px}
+.public-observations{padding-top:28px;border-top:1px solid #cfdac9}
+.public-observations ul{padding-left:22px}
+.public-observations li a{display:inline-block;min-height:44px;padding:8px 0}
+.public-species-retry{min-height:44px;padding:9px 16px;border:1px solid #315b40;border-radius:5px;background:#fff;color:#254f3b;font-weight:600}
+.public-species summary:focus-visible{outline:3px solid #376a4a;outline-offset:3px}
+@media(max-width:400px){.public-species{padding:20px 16px 56px}.field-guide{margin:26px 0 36px}}

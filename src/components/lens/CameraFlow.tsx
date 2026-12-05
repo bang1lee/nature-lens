@@ -1,0 +1,330 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Aperture, Camera, ImagePlus, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { preparePhoto } from '@/lib/image';
+import { identifyPlantPhoto } from '@/lib/lens/client';
+import type { LensIdentifyResponse } from '@/lib/lens/contract';
+import { identifyPlantPhotoLocalDemo } from '@/lib/lens/demo-fallback';
+
+type Props = {
+  endpoint: string | null;
+  token?: string;
+  introSeen: boolean;
+  onDismissIntro: () => void;
+  onClose: () => void;
+  onIdentified: (payload: { photoDataUrl: string; result: LensIdentifyResponse }) => void;
+};
+
+const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
+const QUICK_SAMPLES = [
+  { label: '단풍나무 샘플', hint: 'maple', assetPath: '/lens-plants/maple.jpg' },
+  { label: '민들레 샘플', hint: 'dandelion', assetPath: '/lens-plants/dandelion.jpg' },
+  { label: '몬스테라 샘플', hint: 'monstera', assetPath: '/lens-plants/monstera.jpg' },
+] as const;
+
+export default function CameraFlow({
+  endpoint,
+  token,
+  introSeen,
+  onDismissIntro,
+  onClose,
+  onIdentified,
+}: Props) {
+  const albumRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const lockRef = useRef(false);
+  const [liveStream, setLiveStream] = useState<MediaStream | null>(null);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState('');
+  const [error, setError] = useState('');
+  const [cameraPermissionDenied, setCameraPermissionDenied] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let stream: MediaStream | null = null;
+
+    function stopStream() {
+      stream?.getTracks().forEach((t) => t.stop());
+      stream = null;
+      if (active) {
+        setLiveStream(null);
+        setCameraReady(false);
+      }
+    }
+
+    function startCamera() {
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setCameraReady(false);
+        return;
+      }
+      void navigator.mediaDevices
+        .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+        .then((media) => {
+          if (!active) {
+            media.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          stream = media;
+          setLiveStream(media);
+          setCameraReady(true);
+          setCameraPermissionDenied(false);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setCameraReady(false);
+          if (err && typeof err === 'object' && 'name' in err && err.name === 'NotAllowedError') {
+            setCameraPermissionDenied(true);
+          }
+        });
+    }
+
+    startCamera();
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') stopStream();
+      else if (active && !stream) startCamera();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+      stopStream();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (videoRef.current && liveStream) {
+      videoRef.current.srcObject = liveStream;
+    }
+  }, [liveStream]);
+
+  async function runIdentifyLocked(photoDataUrl: string, hintName?: string) {
+    setPreviewPhoto(photoDataUrl);
+    setScanning(true);
+    setError('');
+    try {
+      let result: LensIdentifyResponse;
+      if (endpoint) {
+        result = await identifyPlantPhoto(endpoint, {
+          photo: photoDataUrl,
+          hintName,
+          token,
+        });
+      } else {
+        await new Promise((r) => setTimeout(r, 260));
+        result = identifyPlantPhotoLocalDemo(photoDataUrl, hintName);
+      }
+      onDismissIntro();
+      onIdentified({ photoDataUrl, result });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '식물 이름을 찾지 못했어요. 다시 촬영해 주세요.');
+      setPreviewPhoto('');
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  async function handleFileChange(file?: File) {
+    if (!file || lockRef.current) return;
+    lockRef.current = true;
+    setError('');
+    try {
+      const cleanedDataUrl = await preparePhoto(file);
+      await runIdentifyLocked(cleanedDataUrl, file.name);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '사진을 읽지 못했어요. 다른 사진을 골라 주세요.');
+    } finally {
+      lockRef.current = false;
+      if (albumRef.current) albumRef.current.value = '';
+      if (cameraRef.current) cameraRef.current.value = '';
+    }
+  }
+
+  async function captureLiveFrame() {
+    const video = videoRef.current;
+    if (!cameraReady || !video || !video.videoWidth || !video.videoHeight) {
+      cameraRef.current?.click();
+      return;
+    }
+    if (lockRef.current) return;
+    lockRef.current = true;
+    try {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      await runIdentifyLocked(dataUrl);
+    } finally {
+      lockRef.current = false;
+    }
+  }
+
+  async function handleQuickSample(sample: (typeof QUICK_SAMPLES)[number]) {
+    if (lockRef.current) return;
+    lockRef.current = true;
+    setError('');
+    try {
+      const response = await fetch(`${base}${sample.assetPath}`);
+      if (!response.ok) throw new Error('샘플 사진을 불러오지 못했어요.');
+      const blob = await response.blob();
+      const file = new File([blob], `${sample.hint}.jpg`, { type: 'image/jpeg' });
+      const cleanedDataUrl = await preparePhoto(file);
+      await runIdentifyLocked(cleanedDataUrl, sample.hint);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      const isRawFetchError = !msg || /fetch|network|load failed|aborted/i.test(msg);
+      setError(isRawFetchError ? '샘플 사진을 불러오지 못했어요.' : msg);
+    } finally {
+      lockRef.current = false;
+    }
+  }
+
+  return (
+    <section className="nl2-camera" aria-label="식물 바로 촬영 및 식별">
+      <header className="nl2-camera-top">
+        <button
+          type="button"
+          className="nl2-icon-btn"
+          aria-label="촬영 화면 닫기"
+          disabled={scanning}
+          onClick={onClose}
+        >
+          <X size={22} />
+        </button>
+        <span>식물 바로 알아보기</span>
+        <span className="nl2-camera-spacer" aria-hidden="true" />
+      </header>
+
+      {!introSeen && (
+        <div className="nl2-intro-banner" role="note">
+          <span>사람·개인정보가 없는 식물 사진만 사용해요. 위치 정보(EXIF)는 자동 제거됩니다.</span>
+          <button type="button" onClick={onDismissIntro} aria-label="안내 닫기">
+            확인
+          </button>
+        </div>
+      )}
+
+      <div className="nl2-viewfinder">
+        {previewPhoto ? (
+          <img className="nl2-viewfinder-media" src={previewPhoto} alt="분석 중인 식물 사진" />
+        ) : cameraReady ? (
+          <video ref={videoRef} className="nl2-viewfinder-media" autoPlay playsInline muted />
+        ) : (
+          <div className="nl2-viewfinder-idle">
+            <Camera size={38} strokeWidth={1.5} aria-hidden="true" />
+            <h1>식물을 화면 중앙에<br />맞춰 주세요</h1>
+            <p>
+              {cameraPermissionDenied
+                ? '카메라 권한이 꺼져 있어도 아래 앨범이나 샘플로 바로 알아볼 수 있어요.'
+                : '옵션 선택 없이 사진만 고르면 곧바로 이름과 생태 도감을 보여 드려요.'}
+            </p>
+          </div>
+        )}
+
+        <div className="nl2-reticle" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+
+        {scanning && (
+          <div className="nl2-scan-overlay" role="status" aria-live="polite">
+            <div className="nl2-scan-beam" aria-hidden="true" />
+            <div className="nl2-scan-pill">
+              <LoaderCircle size={18} className="nl2-spin" aria-hidden="true" />
+              <span>잎과 꽃 특징을 읽고 있어요…</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <p className="nl2-camera-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <input
+        ref={albumRef}
+        hidden
+        type="file"
+        aria-label="앨범에서 사진 고르기"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => void handleFileChange(e.target.files?.[0])}
+      />
+      <input
+        ref={cameraRef}
+        hidden
+        type="file"
+        aria-label="기기 카메라로 촬영"
+        capture="environment"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => void handleFileChange(e.target.files?.[0])}
+      />
+
+      <div className="nl2-shutter-dock">
+        <button
+          type="button"
+          className="nl2-album-btn"
+          disabled={scanning}
+          onClick={() => albumRef.current?.click()}
+        >
+          <ImagePlus size={22} aria-hidden="true" />
+          <span>앨범</span>
+        </button>
+
+        <button
+          type="button"
+          className="nl2-shutter-btn"
+          aria-label={cameraReady ? '지금 촬영하고 바로 알아보기' : '기기 카메라로 촬영'}
+          disabled={scanning}
+          onClick={() => void captureLiveFrame()}
+        >
+          <span className="nl2-shutter-core">
+            <Camera size={24} aria-hidden="true" />
+          </span>
+        </button>
+
+        {cameraReady ? (
+          <button
+            type="button"
+            className="nl2-album-btn"
+            disabled={scanning}
+            onClick={() => cameraRef.current?.click()}
+          >
+            <Aperture size={22} aria-hidden="true" />
+            <span>고화질 촬영</span>
+          </button>
+        ) : (
+          <span className="nl2-shutter-balance" aria-hidden="true" />
+        )}
+      </div>
+
+      <div className="nl2-sample-strip" aria-label="빠른 샘플 체험">
+        <span className="nl2-sample-label">
+          <Sparkles size={13} aria-hidden="true" /> 샘플:
+        </span>
+        {QUICK_SAMPLES.map((s) => (
+          <button
+            key={s.hint}
+            type="button"
+            className="nl2-sample-chip"
+            disabled={scanning}
+            onClick={() => void handleQuickSample(s)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
