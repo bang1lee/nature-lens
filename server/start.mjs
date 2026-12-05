@@ -7,6 +7,7 @@ import {homedir} from 'node:os';
 import {SupabaseQuotaLedger} from './supabase-quota.mjs';
 import {QuotaLedger} from './quota.mjs';
 import {DiscoveryStore} from './discovery-store.mjs';
+import {LensCampStore} from './camp-store.mjs';
 import {LensVaultStore} from './vault-store.mjs';
 import {createSupabaseAuthenticator} from './supabase-auth.mjs';
 import {createGateway} from './gateway.mjs';
@@ -17,6 +18,7 @@ const remoteLedger=env.IDENTIFY_LEDGER_BACKEND==='supabase';
 if(!remoteLedger)mkdirSync(dirname(database),{recursive:true,mode:0o700});
 const ledger=remoteLedger?new SupabaseQuotaLedger(env.SUPABASE_URL||'',env.SUPABASE_SERVICE_ROLE_KEY||''):new QuotaLedger(database);
 const vault=new LensVaultStore(vaultDir,{guestSecret:env.LENS_GUEST_AUTH_SECRET||''});
+const camp=new LensCampStore(vaultDir);
 const authURL=env.SUPABASE_URL||'';
 if(authURL&&!authURL.startsWith('https://'))throw new Error('SUPABASE_URL must use HTTPS');
 const gateway=createGateway({
@@ -27,7 +29,7 @@ const gateway=createGateway({
  demoIdentify:env.LENS_DEMO_IDENTIFY==='true',
  guestNameAuthEnabled:env.LENS_GUEST_AUTH_ENABLED==='true',
  trustProxy:env.TRUST_PROXY==='true',
-},{ledger,vault,discovery:env.DISCOVERY_ENABLED==='true'?new DiscoveryStore(authURL,env.SUPABASE_SERVICE_ROLE_KEY):undefined,
+},{ledger,vault,camp,discovery:env.DISCOVERY_ENABLED==='true'?new DiscoveryStore(authURL,env.SUPABASE_SERVICE_ROLE_KEY):undefined,
  authenticate:createSupabaseAuthenticator(authURL,env.SUPABASE_PUBLISHABLE_KEY)});
 const server=createServer(async(req,res)=>{
  try {
@@ -39,4 +41,4 @@ const server=createServer(async(req,res)=>{
 });
 server.requestTimeout=30_000;server.headersTimeout=10_000;
 server.listen(Number(env.PORT||env.IDENTIFY_PORT||8787),env.IDENTIFY_HOST||'127.0.0.1',()=>console.log('Identification gateway listening; provider access requires explicit server configuration.'));
-for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>{ledger.close();vault.close();process.exit(0);}));
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>{ledger.close();vault.close();camp.close();process.exit(0);}));

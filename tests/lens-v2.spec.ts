@@ -221,15 +221,63 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   await expect(page.getByText('서버 보관 0건 · 나만 보는 비공개 공간')).toBeVisible({ timeout: 10_000 });
   metrics.vaultRoundtripAndDelete = true;
 
-  // 4. Camp tab preview + accessibility check
+  // 4. Camp Padlet board E2E + accessibility check
   await page.getByRole('button', { name: '캠프' }).click();
-  await expect(page.getByRole('heading', { name: '뉴리프 자연캠프 학급 채널' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '뉴리프 자연캠프 학급 보드' })).toBeVisible();
+  expect(await page.locator('.nl2-camp input[type="checkbox"]').count()).toBe(0);
+
   const green07Btn = page.getByRole('button', { name: 'GREEN-07' });
   await green07Btn.click();
   await expect(green07Btn).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('heading', { name: /GREEN-07 실시간 공유 미리보기/ })).toBeVisible();
-  await auditScreen(page, 'camp-preview');
+  await expect(page.getByRole('heading', { name: 'GREEN-07 실시간 공유 보드' })).toBeVisible({ timeout: 10_000 });
+
+  await page.getByRole('button', { name: 'NL-KIDS-01' }).click();
+  await expect(page.getByRole('heading', { name: 'NL-KIDS-01 실시간 공유 보드' })).toBeVisible({ timeout: 10_000 });
+
+  // Compose & publish a new camp card
+  await page.getByRole('button', { name: '카드 올리기' }).click();
+  await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/pine.jpg');
+  await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue(/소나무/, { timeout: 10_000 });
+  await page.getByLabel('모둠 선택', { exact: true }).selectOption('1조 소나무');
+  await page.getByLabel('오감 미션', { exact: true }).selectOption('forest-scent');
+  await page.getByLabel('왜 찍었나요? 관찰 한 줄 소감').fill('오흥리 숲길에서 솔방울과 두 가닥 솔잎을 찾았어요.');
+  await page.getByLabel('오늘의 한 단어').fill('#솔향기');
+  await page.getByRole('button', { name: '친구들과 나누기' }).click();
+
+  const myCard = page
+    .locator('.nl2-padlet-card')
+    .filter({ hasText: '오흥리 숲길에서 솔방울과 두 가닥 솔잎을 찾았어요.' });
+  await expect(myCard).toBeVisible({ timeout: 10_000 });
+
+  // React & comment on the newly posted camp card
+  const sproutBtn = myCard.getByRole('button', { name: /멋져요/ });
+  await sproutBtn.click();
+  await expect(sproutBtn).toHaveAttribute('aria-pressed', 'true');
+
+  await myCard.getByRole('button', { name: /친구 한마디/ }).click();
+  await myCard.getByLabel(/카드에 댓글 남기기/).fill('솔향기 진짜 좋았겠어요!');
+  await myCard.getByRole('button', { name: '댓글 보내기' }).click();
+  await expect(myCard.getByText('솔향기 진짜 좋았겠어요!')).toBeVisible({ timeout: 10_000 });
+
+  // Activate teacher mode with preset PIN (2026) and pin the card
+  await page.getByRole('button', { name: '선생님 관리' }).click();
+  await page.getByLabel(/선생님 PIN 입력/).fill('2026');
+  await page.getByRole('button', { name: '선생님 모드 켜기' }).click();
+  await expect(page.getByRole('button', { name: '선생님 모드 켜짐' })).toBeVisible({ timeout: 10_000 });
+
+  await myCard.getByRole('button', { name: '맨 위 고정' }).click();
+  await expect(myCard.getByText('선생님 추천')).toBeVisible({ timeout: 10_000 });
+
+  await auditScreen(page, 'camp-padlet-board');
   await snap(page, '06-camp.png');
+
+  // Switch to team column view and verify QR invite modal
+  await page.getByRole('button', { name: '모둠별' }).click();
+  await expect(page.locator('.nl2-team-group').filter({ hasText: '1조 소나무' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'QR 초대' }).click();
+  await expect(page.getByRole('heading', { name: 'NL-KIDS-01 QR 초대장' })).toBeVisible();
+  await page.getByRole('button', { name: 'QR 초대 창 닫기' }).click();
 
   await measureOverflow(page, 'camp-360', 360, 780);
   await measureOverflow(page, 'camp-390', 390, 844);

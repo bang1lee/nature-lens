@@ -61,6 +61,7 @@ export default function LensApp() {
   const [endpoint] = useState<string | null>(() => resolveLensEndpoint());
   const isStaticDemo = !endpoint;
   const [tab, setTab] = useState<Tab>('home');
+  const [initialCampCode, setInitialCampCode] = useState<string>('NL-KIDS-01');
   const [session, setSession] = useState<ActiveLensSession | null>(null);
   const [vault, setVault] = useState<VaultRecord[]>([]);
   const [vaultLoading, setVaultLoading] = useState(false);
@@ -195,6 +196,19 @@ export default function LensApp() {
   useEffect(() => {
     void syncSessionAndVault().then(({ active, gen }) => reloadVault(active, gen));
   }, [syncSessionAndVault, reloadVault]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const reqTab = params.get('tab');
+    const reqCamp = params.get('camp');
+    if (reqCamp) {
+      setInitialCampCode(reqCamp);
+    }
+    if (reqTab === 'camp' || reqTab === 'guides' || reqTab === 'vault' || reqTab === 'home') {
+      setTab(reqTab);
+    }
+  }, []);
 
   async function persistDraftWithSession(targetDraft: DraftResult, active: ActiveLensSession) {
     if (targetDraft.readOnlyGuide) throw new Error('도감 예시는 촬영 후 저장할 수 있어요.');
@@ -556,11 +570,15 @@ export default function LensApp() {
             />
           ) : tab === 'camp' ? (
             <CampPreviewView
+              endpoint={endpoint}
               session={session}
+              vault={vault}
+              initialClassCode={initialCampCode}
               onOpenAccount={() => {
                 setPendingSaveAfterAuth(false);
                 setAccountOpen(true);
               }}
+              onToast={showToast}
             />
           ) : (
             <div className="nl2-home">

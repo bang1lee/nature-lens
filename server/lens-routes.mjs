@@ -9,6 +9,15 @@ import {
   vaultPatchSchema,
 } from '../src/lib/lens/contract.ts';
 import {
+  campBoardCreateSchema,
+  campCardCreateSchema,
+  campCommentCreateSchema,
+  campDeleteRequestSchema,
+  campModerateRequestSchema,
+  campReactRequestSchema,
+  campTeacherViewRequestSchema,
+} from '../src/lib/lens/camp-contract.ts';
+import {
   answerSpeciesQuestion,
   demoIdentifyFromPhoto,
   generateSpeciesGuide,
@@ -126,6 +135,7 @@ export async function handleLensRequest({
   sanitize,
   provider,
   vault,
+  camp = undefined,
   geminiFetcher = fetch,
 }) {
   const headers = {
@@ -150,6 +160,7 @@ export async function handleLensRequest({
           plantnet: Boolean(config.enabled && config.keys?.plant),
           demoIdentify: Boolean(config.demoIdentify),
           campPreview: true,
+          campBoard: Boolean(camp),
         }),
       );
     }
@@ -294,6 +305,235 @@ export async function handleLensRequest({
         fetcher: geminiFetcher,
       });
       return send(200, result);
+    }
+
+    if (path.startsWith('/lens/camp/')) {
+      if (!camp) return send(503, { error: 'camp-not-configured' });
+      const optionalActor = vault
+        ? await resolveActor(request, { vault, authenticate, guestNameAuthEnabled })
+        : null;
+
+      if (path.startsWith('/lens/camp/photo/') && method === 'GET') {
+        const cardId = path.slice('/lens/camp/photo/'.length);
+        const bytes = camp.readPhoto(cardId);
+        if (!bytes) return send(404, { error: 'not-found' });
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'image/jpeg',
+            'Cache-Control': 'private, max-age=300',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Frame-Options': 'DENY',
+          },
+        });
+      }
+
+      if (path === '/lens/camp/boards' && method === 'POST') {
+        if (!optionalActor) return send(401, { error: 'login-required' });
+        if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-board:${optionalActor.id}`), 12)) {
+          return send(429, { error: 'rate-limited' });
+        }
+        const parsedBody = await readBoundedJson(request, send);
+        if (parsedBody.errorResponse) return parsedBody.errorResponse;
+        const parsed = campBoardCreateSchema.safeParse(parsedBody.raw);
+        if (!parsed.success) {
+          return send(400, {
+            error: 'invalid-request',
+            message: parsed.error.issues[0]?.message || '캠프 방 정보를 다시 확인해 주세요.',
+          });
+        }
+        try {
+          const data = camp.createBoard({
+            ...parsed.data,
+            creatorOwnerId: optionalActor.id,
+          });
+          return send(201, data);
+        } catch (err) {
+          if (err instanceof Error && err.message === 'class-code-taken') {
+            return send(409, { error: 'class-code-taken', message: '이미 사용 중인 반 코드예요.' });
+          }
+          if (err instanceof Error && err.message === 'safety-claim-blocked') {
+            return send(400, { error: 'safety-blocked', message: '식용·약용·독성 문구는 쓸 수 없어요.' });
+          }
+          if (err instanceof Error && err.message === 'personal-contact-blocked') {
+            return send(400, { error: 'personal-contact-blocked', message: '전화번호·이메일 등 개인정보는 적을 수 없어요.' });
+          }
+          throw err;
+        }
+      }
+
+      if (path.startsWith('/lens/camp/boards/')) {
+        const rest = path.slice('/lens/camp/boards/'.length);
+        const parts = rest.split('/').filter(Boolean);
+        if (parts.length === 1 && method === 'GET') {
+          const data = camp.getBoardWithCards(parts[0], optionalActor?.id || '', false);
+          return data ? send(200, data) : send(404, { error: 'board-not-found', message: '등록된 반 코드를 찾지 못했어요.' });
+        }
+        if (parts.length === 2 && parts[1] === 'teacher-view' && method === 'POST') {
+          if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'camp-teacher-pin'), 20)) {
+            return send(429, { error: 'rate-limited' });
+          }
+          const parsedBody = await readBoundedJson(request, send);
+          if (parsedBody.errorResponse) return parsedBody.errorResponse;
+          const parsed = campTeacherViewRequestSchema.safeParse(parsedBody.raw);
+          if (!parsed.success) return send(400, { error: 'invalid-request' });
+          if (!camp.verifyTeacherPin(parts[0], parsed.data.teacherPin)) {
+            return send(403, { error: 'teacher-pin-denied', message: '선생님 PIN이 맞지 않아요.' });
+          }
+          const data = camp.getBoardWithCards(parts[0], optionalActor?.id || '', true);
+          return data ? send(200, data) : send(404, { error: 'board-not-found' });
+        }
+        if (parts.length === 2 && parts[1] === 'cards' && method === 'POST') {
+          if (!optionalActor) return send(401, { error: 'login-required' });
+          if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-write:${optionalActor.id}`), 30)) {
+            return send(429, { error: 'rate-limited' });
+          }
+          const parsedBody = await readBoundedJson(request, send);
+          if (parsedBody.errorResponse) return parsedBody.errorResponse;
+          const parsed = campCardCreateSchema.safeParse(parsedBody.raw);
+          if (!parsed.success) {
+            return send(400, {
+              error: 'invalid-request',
+              message: parsed.error.issues[0]?.message || '올릴 카드 내용을 다시 확인해 주세요.',
+            });
+          }
+
+          let jpegBuffer = null;
+          let presetPhotoPath = '';
+          if (parsed.data.photo.startsWith('data:image/')) {
+            try {
+              jpegBuffer = await sanitize(parsed.data.photo);
+            } catch {
+              return send(400, { error: 'invalid-image' });
+            }
+          } else {
+            presetPhotoPath = parsed.data.photo;
+          }
+
+          try {
+            const card = camp.createCard({
+              classCode: parts[0],
+              actor: optionalActor,
+              teamName: parsed.data.teamName,
+              missionId: parsed.data.missionId,
+              speciesKorean: parsed.data.speciesKorean,
+              scientificName: parsed.data.scientificName,
+              jpegBuffer,
+              presetPhotoPath,
+              note: parsed.data.note,
+              oneWord: parsed.data.oneWord,
+            });
+            return send(201, { card });
+          } catch (err) {
+            if (err instanceof Error && err.message === 'board-not-found') {
+              return send(404, { error: 'board-not-found', message: '해당 캠프 방을 찾을 수 없어요.' });
+            }
+            if (err instanceof Error && err.message === 'quota-exceeded') {
+              return send(429, { error: 'quota-exceeded', message: '이 캠프 방에 올릴 수 있는 카드 한도에 도달했어요.' });
+            }
+            if (err instanceof Error && err.message === 'safety-claim-blocked') {
+              return send(400, { error: 'safety-blocked', message: '안전을 위해 식용·약용·독성 표현은 올릴 수 없어요.' });
+            }
+            if (err instanceof Error && err.message === 'personal-contact-blocked') {
+              return send(400, { error: 'personal-contact-blocked', message: '전화번호·이메일 등 개인정보는 올릴 수 없어요.' });
+            }
+            throw err;
+          }
+        }
+      }
+
+      if (path.startsWith('/lens/camp/cards/')) {
+        const rest = path.slice('/lens/camp/cards/'.length);
+        const parts = rest.split('/').filter(Boolean);
+        if (parts.length === 2) {
+          const [cardId, action] = parts;
+          if (action === 'react' && method === 'POST') {
+            if (!optionalActor) return send(401, { error: 'login-required' });
+            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-react:${optionalActor.id}`), 60)) {
+              return send(429, { error: 'rate-limited' });
+            }
+            const parsedBody = await readBoundedJson(request, send);
+            if (parsedBody.errorResponse) return parsedBody.errorResponse;
+            const parsed = campReactRequestSchema.safeParse(parsedBody.raw);
+            if (!parsed.success) return send(400, { error: 'invalid-request' });
+            const card = camp.toggleReaction(cardId, optionalActor.id, parsed.data.reaction);
+            return card ? send(200, { card }) : send(404, { error: 'not-found' });
+          }
+
+          if (action === 'comments' && method === 'POST') {
+            if (!optionalActor) return send(401, { error: 'login-required' });
+            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-comment:${optionalActor.id}`), 40)) {
+              return send(429, { error: 'rate-limited' });
+            }
+            const parsedBody = await readBoundedJson(request, send);
+            if (parsedBody.errorResponse) return parsedBody.errorResponse;
+            const parsed = campCommentCreateSchema.safeParse(parsedBody.raw);
+            if (!parsed.success) return send(400, { error: 'invalid-request' });
+            try {
+              const card = camp.addComment(cardId, optionalActor, parsed.data.text);
+              return card ? send(201, { card }) : send(404, { error: 'not-found' });
+            } catch (err) {
+              if (err instanceof Error && err.message === 'safety-claim-blocked') {
+                return send(400, { error: 'safety-blocked', message: '안전을 위해 식용·약용·독성 표현은 쓸 수 없어요.' });
+              }
+              if (err instanceof Error && err.message === 'personal-contact-blocked') {
+                return send(400, { error: 'personal-contact-blocked', message: '전화번호·이메일 등 개인정보는 적을 수 없어요.' });
+              }
+              if (err instanceof Error && err.message === 'comment-limit-reached') {
+                return send(429, { error: 'comment-limit-reached', message: '이 카드에 남길 수 있는 댓글 한도에 도달했어요.' });
+              }
+              throw err;
+            }
+          }
+
+          if (action === 'moderate' && method === 'PATCH') {
+            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'camp-moderate'), 30)) {
+              return send(429, { error: 'rate-limited' });
+            }
+            const parsedBody = await readBoundedJson(request, send);
+            if (parsedBody.errorResponse) return parsedBody.errorResponse;
+            const parsed = campModerateRequestSchema.safeParse(parsedBody.raw);
+            if (!parsed.success) return send(400, { error: 'invalid-request' });
+            try {
+              const card = camp.moderateCard(cardId, parsed.data, optionalActor?.id || '');
+              return card ? send(200, { card }) : send(404, { error: 'not-found' });
+            } catch (err) {
+              if (err instanceof Error && err.message === 'teacher-pin-denied') {
+                return send(403, { error: 'teacher-pin-denied', message: '선생님 PIN이 맞지 않아요.' });
+              }
+              throw err;
+            }
+          }
+
+          if (action === 'delete' && method === 'POST') {
+            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'camp-delete'), 30)) {
+              return send(429, { error: 'rate-limited' });
+            }
+            const parsedBody = await readBoundedJson(request, send);
+            if (parsedBody.errorResponse) return parsedBody.errorResponse;
+            const parsed = campDeleteRequestSchema.safeParse(parsedBody.raw);
+            if (!parsed.success) return send(400, { error: 'invalid-request' });
+            if (!optionalActor && !parsed.data.teacherPin) {
+              return send(401, { error: 'login-required' });
+            }
+            try {
+              const deleted = camp.deleteCard(cardId, {
+                actorId: optionalActor?.id || '',
+                teacherPin: parsed.data.teacherPin || '',
+              });
+              return deleted ? send(200, { deleted: true, id: cardId }) : send(404, { error: 'not-found' });
+            } catch (err) {
+              if (err instanceof Error && err.message === 'forbidden') {
+                return send(403, { error: 'forbidden', message: '본인이 올린 카드거나 선생님 PIN이 필요해요.' });
+              }
+              throw err;
+            }
+          }
+        }
+      }
+
+      return send(404, { error: 'not-found' });
     }
 
     if (!vault) return send(503, { error: 'vault-not-configured' });

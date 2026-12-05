@@ -5,9 +5,9 @@ import {sanitizePhoto} from './photo.mjs';
 import {identifyWithProvider} from './providers.mjs';
 /**
  * @param {any} config
- * @param {{authenticate:any,ledger:any,discovery?:any,vault?:any,geminiFetcher?:typeof fetch,sanitize?:any,provider?:any}} deps
+ * @param {{authenticate:any,ledger:any,discovery?:any,vault?:any,camp?:any,geminiFetcher?:typeof fetch,sanitize?:any,provider?:any}} deps
  */
-export function createGateway(config,{authenticate,ledger,discovery=undefined,vault=undefined,geminiFetcher=fetch,sanitize=sanitizePhoto,provider=identifyWithProvider}) {
+export function createGateway(config,{authenticate,ledger,discovery=undefined,vault=undefined,camp=undefined,geminiFetcher=fetch,sanitize=sanitizePhoto,provider=identifyWithProvider}) {
  return async (request, meta = {})=>{
   const origin=request.headers.get('origin');
   const headers={'Content-Type':'application/json','Cache-Control':'no-store',Vary:'Origin','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
@@ -18,7 +18,7 @@ export function createGateway(config,{authenticate,ledger,discovery=undefined,va
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   const path=new URL(request.url).pathname;
   if(path.startsWith('/lens/')){
-   return handleLensRequest({path,method:request.method,request,peerIp:meta?.peerIp||'',corsHeaders:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, PATCH, DELETE, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type',Vary:'Origin'},config,authenticate,ledger,sanitize,provider,vault,geminiFetcher});
+   return handleLensRequest({path,method:request.method,request,peerIp:meta?.peerIp||'',corsHeaders:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, PATCH, DELETE, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type',Vary:'Origin'},config,authenticate,ledger,sanitize,provider,vault,camp,geminiFetcher});
   }
   const policyOK=typeof config.policyUrl==='string'&&config.policyUrl.startsWith('https://');
   const available=Boolean(config.enabled&&policyOK);

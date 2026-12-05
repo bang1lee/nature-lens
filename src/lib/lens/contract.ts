@@ -224,6 +224,7 @@ export const lensCapabilitiesSchema = z
     plantnet: z.boolean(),
     demoIdentify: z.boolean(),
     campPreview: z.boolean(),
+    campBoard: z.boolean().optional(),
   })
   .strict();
 export type LensCapabilities = z.infer<typeof lensCapabilitiesSchema>;
