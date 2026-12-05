@@ -123,6 +123,23 @@ try {
     available: true, maxBytes: 1048576, ttlSeconds: 86400,
   }, sync: false, identify: false });
   await expectError(await request('/api/nope'), 404, 'not-found');
+  await expectError(await request('/api/lens/capabilities'), 404, 'not-found');
+  assert.equal((await request('/api/lens/capabilities')).headers.get('access-control-allow-origin'), null);
+  assert.equal((await request('/lens/')).status, 404);
+  for (const foreignPath of ['/api/health', '/api/capabilities']) {
+    const foreignRes = await request(foreignPath, { headers: { Origin: 'https://foreign.example' } });
+    assert.equal(foreignRes.status, 200);
+    assert.equal(foreignRes.headers.get('access-control-allow-origin'), null);
+    if (foreignPath === '/api/health') {
+      assert.equal((await foreignRes.json()).build, 'development');
+    }
+  }
+  const foreignPreflight = await request('/api/transfers', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://foreign.example' },
+  });
+  assert.equal(foreignPreflight.headers.get('access-control-allow-origin'), null);
+  await expectError(foreignPreflight, 405, 'method-not-allowed');
   for (const [url, method, allow] of [
     ['/api/health', 'PUT', 'GET'], ['/api/capabilities', 'POST', 'GET'],
     ['/api/transfers', 'OPTIONS', 'POST'], ['/api/transfers/bad', 'POST', 'GET, DELETE'],
@@ -301,6 +318,11 @@ try {
   await expectError(await request('/api/transfers/invalid'), 404, 'not-found');
   assert.equal((await sql('SELECT COUNT(*) AS count FROM read_failures'))[0].count, 1);
   console.log('PASS global failure ledger bounds across distinct IPs and preserves valid access');
+
+  await start({ IP_HASH_SECRET: '   ' });
+  const whitespaceSecretCaps = await (await request('/api/capabilities')).json();
+  assert.equal(whitespaceSecretCaps.transfer.available, false);
+  await expectError(await post(), 503, 'transfer-disabled');
 
   await start({});
   const disabled = await (await request('/api/capabilities')).json();

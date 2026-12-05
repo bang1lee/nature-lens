@@ -54,4 +54,60 @@ Pages는 정적 파일 호스팅이므로 Node 인식 서버는 별도 HTTPS 서
 
 공동 편집·공개 링크·자동 동기화는 아직 구현되지 않았다. 후속 작업에는 보드 소유자/초대 권한, 비공개 기본값, 사진 저장·삭제, 충돌 처리, 계정 탈퇴, 공개 링크 회수 및 신고 처리가 포함된다. 첫 베타에서는 개인 보드와 백업을 검증한다.
 
+## Nature Lens V2 (/lens/) & 패들렛 캠프 보드 (/lens/camp/*) 실서비스 운영 체크리스트
+
+### 1. 서버(비밀) & 웹 빌드(공개) 환경변수 체크표
+
+비밀 값(API 키·서비스 롤 키·HMAC 시크릿·교사 PIN 해시 솔트)은 절대 `NEXT_PUBLIC_` 접두사로 노출하지 않고 Node 게이트웨이 또는 비밀 저장소 환경에만 설정한다.
+
+| 구분 | 변수명 | 권장값 / 형식 | 주의사항 |
+|---|---|---|---|
+| **서버 필수** | `IDENTIFY_ENABLED` | `true` | 장애 시 `false`로 즉시 차단 |
+| **서버 필수** | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | `https://...supabase.co` | HTTPS 필수 |
+| **서버 필수** | `PLANTNET_API_KEY` | 공급자 API 키 | 유료 키 실호출 전 승인 필요 |
+| **서버 필수** | `IDENTIFY_ALLOWED_ORIGINS` | `https://bang1lee.github.io` | 쉼표 구분 `https://` 오리진만 허용 (끝 `/`·와일드카드 `*`·`http://` 금지) |
+| **서버 필수** | `IDENTIFY_POLICY_URL` | `https://.../identification-policy.html` | HTTPS 정책 안내 페이지 |
+| **서버 필수** | `IDENTIFY_LEDGER_BACKEND` / `IDENTIFY_LEDGER_PATH` / `SUPABASE_SERVICE_ROLE_KEY` | `supabase` + 서비스 키 또는 `/` 절대경로 | 영속 스토리지 필수 |
+| **V2·캠프 필수** | `LENS_VAULT_DIR` | `/var/lib/nature-lens/vault` | `/`로 시작하는 영속 디스크 경로 |
+| **V2·캠프 필수** | `LENS_DEMO_IDENTIFY` | `false` | 실서비스에서 `true` 설정 금지 (로컬 체험 휴리스틱 비활성) |
+| **V2 게스트 인증** | `LENS_GUEST_AUTH_ENABLED`, `LENS_GUEST_AUTH_SECRET` / `LENS_GUEST_SECRET_PATH` | `true`, 32자 이상 랜덤 시크릿 또는 `LENS_VAULT_DIR` **외부** 절대경로 | 시크릿을 설정할 경우 enabled 여부와 무관하게 32자 미만이면 기동 실패 |
+| **V2 운영 가드** | `LENS_MAX_VAULT_BYTES`, `LENS_MAX_CAMP_BYTES`, `LENS_MAX_CAMP_BOARDS`, `TRUST_PROXY` | 기본 512MB / 500방, `TRUST_PROXY=true\|false` | 상한 초과 시 사진 HTTP `507`, 방 생성 HTTP `429` 반환 |
+| **V2 AI 도감(선택)** | `GEMINI_API_KEY` (또는 `GOOGLE_API_KEY`) | 서버 비밀 키 | AI 기본법 제31조 `AI 안내 참고` 고지와 함께 동작 |
+| **웹 빌드(공개)** | `NEXT_PUBLIC_IDENTIFY_URL`, `NEXT_PUBLIC_LENS_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `https://...` | 비밀 키 접두사(`NEXT_PUBLIC_*_API_KEY`, `SERVICE_ROLE` 등) 절대 금지 |
+| **웹 빌드(Pages)** | `NEXT_PUBLIC_BASE_PATH`, `NEWLEAF_EMBED_ORIGIN` | `/nature-lens`, `https://newleaf.or.kr` | `BASE_PATH` 끝 `/` 금지, `EMBED_ORIGIN` 와일드카드 `*` 금지 |
+| **Worker(전달)** | `IP_HASH_SECRET`, `TRANSFER_*_LIMIT` | 32자 이상 랜덤 시크릿, 양의 정수 | `IP_HASH_SECRET` 누락·공백 시 `/api/transfers` 503 fail-closed |
+
+### 2. 스코프별 프리플라이트 드라이런 (`identify:preflight`)
+
+```bash
+# 전체 기본(core + lens + pages) 진단 (비밀 값 비출력, 외부 API 무호출)
+npm run identify:preflight
+
+# 스코프별 개별 점검 (all | core | lens | pages | worker)
+node scripts/identify-preflight.mjs --scope=lens
+node scripts/identify-preflight.mjs --scope=pages
+node scripts/identify-preflight.mjs --scope=worker
+```
+
+### 3. Supabase RLS 마이그레이션 & PGlite 검증
+
+실서비스 Supabase 반영 전 아래 두 마이그레이션 적용 순서와 로컬 PGlite 권한 격리 테스트를 확인한다:
+1. `supabase/migrations/20261204000000_private_vault_and_camp_schema.sql` (개인 보관함 + 1차 캠프 테이블/RLS)
+2. `supabase/migrations/20261206000000_camp_padlet_rls.sql` (패들렛 방 템플릿/모둠/미션, 카드 교사 모더레이션 `pinned`/`hidden`, `camp_reactions`, `camp_comments`, 학생 사칭 방지 트리거)
+3. 로컬 실증 확인: `node tests/lens-vault-rls.mjs` (교사/학생/비멤버 격리 PASS 확인)
+
+### 4. Cloudflare Worker & Static Pages 설정 정합성
+
+- `wrangler.jsonc`: `assets.directory = "./out"`, `run_worker_first = ["/api/*"]`, `html_handling = "force-trailing-slash"`, `DB` D1 바인딩 확인.
+- `wrangler.qa.jsonc`: 정적 QA 전용(`run_worker_first`·`d1_databases` 미포함 비용 가드레일 유지).
+- `deploy/pages/wrangler.jsonc`: `pages_build_output_dir = "../../out"`.
+- `npm run build` 시 `scripts/build-embed-headers.mjs`가 `public/_headers` 기반으로 `/embed/`용 `Content-Security-Policy: frame-ancestors ...` 헤더를 자동 생성한다.
+- 점검 명령: `npm run typecheck:worker && npm run test:worker`
+
+### 5. 캠프 현장 장애 대응 및 G5 롤백 안전장치
+
+- **즉시 차단**: 식별 공급자 장애나 비정상 과금 징후 시 서버 환경에서 `IDENTIFY_ENABLED=false`로 즉시 전환한다.
+- **야외 음영지역/백엔드 단절**: 캠프 보드는 오프라인 대기열(`pendingSync` IndexedDB)로 관찰 카드를 보존하고, 복구 시 자동·수동 동기화한다.
+- **G5 롤백 안전장치**: 현장 캠프 운영 중 이전/동작 차질 발생 시 캠프 도감 모달의 JSON 백업(`nature-lens-camp-*.json`) 및 출판 작업실 JSON(`nature-lens-studio-camp-*.json`)으로 모든 사진(EXIF 제거 완료)·기록을 즉시 보전하고, 안정화 전까지 기존 운영 채널(패들릿)과 병행할 수 있다.
+
 근거: [GitHub Pages HTTPS](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https), [Android 로컬 서버 포트 전달](https://developer.chrome.com/docs/devtools/remote-debugging/local-server).

@@ -53,3 +53,13 @@
     - `tests/camp-board.test.ts` & `tests/lens-v2.spec.ts`: M6 단위/통합 테스트 3종 + E2E(360px 44px+ 터치 타겟 측정, 스킵 링크, Escape 포커스 복귀, 출판 작업실 JSON/직접 전송/`/` 검수 후 `.book-page` 수록) 추가.
   - 검증 통과: `vitest` 39개 파일 227개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (24.9s, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, 44px+ 터치 타겟, 출판 작업실 수록) PASS, `npm run test:e2e` (46 passed, 27.5s) PASS, `npm run test:app` (31 passed, 53.1s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 83 assets `f7bd2e10491c`) + `npm run test:production` PASS.
   - 다음 목표: **M7** (실서비스 백엔드 연결 프리플라이트 & 운영 진단 고도화).
+- **2026-12-06T01:39+09:00 [M7 완료]**:
+  - 옵시디언 뉴리프 위키(`AI 생물 판별 연결 설계 — 이전 설계 기록__b44a0d818a20.md`, `결정사항__281209664f84.md`) 및 `scripts/identify-preflight.mjs`, `server/start.mjs`, `server/gateway.mjs`, `server/lens-routes.mjs`, `worker/*`, `wrangler*.jsonc`, `docs/WEB-LAUNCH.md` 점검 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 6 기록 완료.
+  - 구현 내역:
+    - `scripts/identify-preflight.mjs`: `evaluatePreflight(env, options)` 및 `--scope=all|core|lens|pages|worker` 도입(비밀 비노출·유료 호출 0건 유지). 기존 10개 `core` 항목 외 `/lens/`·`/lens/camp/*` 8개(`lens-web-endpoint`, `lens-vault-dir`, `lens-demo-disabled`, `lens-guest-auth-config`, `lens-storage-quotas`, `lens-trust-proxy`, `lens-supabase-rls-migrations`, `lens-ai-guide-key`), Static Pages 3개(`pages-base-path`, `pages-embed-origin`, `pages-no-secret-in-public`), Worker 3개(`worker-ip-hash-secret`, `worker-transfer-limits`, `worker-wrangler-config`) 스코프 검증.
+    - `server/start.mjs`: `IDENTIFY_ALLOWED_ORIGINS` 파싱에 `.filter(Boolean)` 추가해 끝 쉼표/공백 빈 오리진 등록 방지.
+    - `tests/preflight-ops.test.ts` (신규 7개 테스트): 프리플라이트 모든 실패·성공 분기, 비밀 비노출 단언, CLI `--scope` 종료코드, Node 게이트웨이 `/lens/camp/*` CORS·미허용 오리진 `403`·비활성 `503` fail-closed, `resolveLensEndpoint()` URL 차단, Wrangler/`public/_headers`/`build-embed-headers.mjs` 드라이런 검증.
+    - `tests/worker-smoke.mjs`: `/api/lens/capabilities` 404, `/lens/` 404, 외래 `Origin` `access-control-allow-origin: null`, 공백 전용 `IP_HASH_SECRET` `503 transfer-disabled` 실런타임(Wrangler + D1) 검증 보강.
+    - `docs/WEB-LAUNCH.md`: `/lens/` & `/lens/camp/*` 서버/빌드 환경변수 체크표, 스코프별 `identify:preflight` 드라이런, Supabase RLS 적용·PGlite 검증, Worker/Static Pages 정합성, 현장 장애 대응 및 G5 롤백 안전장치 추가.
+  - 검증 통과: `vitest` 40개 파일 234개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `npm run test:worker` PASS, `node tests/lens-vault-rls.mjs` PASS, `npm run identify:preflight` (exit 1 드라이런) & `--scope=pages` (exit 0) PASS, `tests/lens-v2.spec.ts` (25.9s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 83 assets `582c11ae18e2`) + `npm run test:production` PASS.
+  - 다음 목표: **M8** (최종 Harness² 전체 수렴 + 3종 독립 감사 `APPROVE` + 하트비트 자동 종료).

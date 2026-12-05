@@ -30,7 +30,7 @@ const authURL=env.SUPABASE_URL||'';
 if(authURL&&!authURL.startsWith('https://'))throw new Error('SUPABASE_URL must use HTTPS');
 const gateway=createGateway({
  enabled:env.IDENTIFY_ENABLED==='true'&&Boolean(authURL&&env.SUPABASE_PUBLISHABLE_KEY),
- origins:(env.IDENTIFY_ALLOWED_ORIGINS||'http://127.0.0.1:3107,http://localhost:3107').split(',').map(x=>x.trim()),
+ origins:(env.IDENTIFY_ALLOWED_ORIGINS||'http://127.0.0.1:3107,http://localhost:3107').split(',').map(x=>x.trim()).filter(Boolean),
  keys:{plant:env.PLANTNET_API_KEY||'',insect:env.KINDWISE_INSECT_API_KEY||''},policyUrl:env.IDENTIFY_POLICY_URL||'',
  geminiKey:env.GEMINI_API_KEY||env.GOOGLE_API_KEY||'',
  demoIdentify:env.LENS_DEMO_IDENTIFY==='true',

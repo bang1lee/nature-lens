@@ -85,3 +85,20 @@
   2. **캠프 도감 모달 ↔ 출판 작업실 1탭 연계 (`src/components/lens/CampAlbumModal.tsx`, `src/components/lens/LensApp.tsx`)**: 모달에 `출판 작업실로 보내기`(동일 브라우저 `restoreLibrary` 연동), `출판 작업실 JSON 저장`(`nature-lens-studio-camp-{CODE}-{DATE}.json`), `출판 작업실 열기` 링크를 제공하고, 데스크톱 가이드에 `/`, `/board/`, `/mobile/` 역할별 바로가기를 배치한다.
   3. **전 뷰포트(360/390/1280px) 터치 타겟 44px+ & 타이포 위계 폴리싱 (`src/components/lens/lens-v2.css`)**: `.nl2-mini-btn`, `.nl2-layout-switch button`, `.nl2-reaction-btn`, `.nl2-mod-btn`, `.nl2-comment-toggle`, `.nl2-comment-send`, `.nl2-comment-form input`을 최소 `44px` 터치 영역으로 상향하고 360px 좁은 화면의 줄바꿈·여백·다크 그린 타이포 위계를 정밀 조정한다.
   4. **키보드 내비게이션 & 포커스 복귀 완성 (`LensApp.tsx`, `useModalAccessibility.ts`, `CampBoardView.tsx`, `lens-v2.css`)**: 최상단 `본문으로 바로가기` 스킵 링크(`.nl2-skip-link`), `select:focus-visible` 포커스 링, 모달 종료 시 `isConnected` 검증 기반 안전 포커스 복귀(`#main` 폴백), 카드 작성 폼 열림 시 자동 포커스 이동을 적용한다.
+
+## Round 6 (2026-12-06 01:30 KST) — M7 리서치 (실서비스 백엔드 연결 프리플라이트 & 운영 진단 고도화)
+- **참조 근거 (읽기 전용)**:
+  - 옵시디언 뉴리프 위키:
+    - `/Users/light_one/Documents/#Wiki/뉴리프/자료/네이처렌즈/AI 생물 판별 연결 설계 — 이전 설계 기록__b44a0d818a20.md` (비밀키 `NEXT_PUBLIC_*` 금지 및 정적 GitHub Pages/서버 분리, CORS 운영 origin 허용 목록 및 비인증 차단, URL/쿼리/본문 로그 비밀 제거)
+    - `/Users/light_one/Documents/#Wiki/뉴리프/자료/네이처렌즈/결정사항__281209664f84.md` (AI 기본법 제31조 고지, 패들릿 전환 병행 및 G5 롤백 안전장치, Supabase Storage·RLS·원격 서버 분리 원칙)
+  - 코드베이스 운영·배포 파일 점검:
+    - `scripts/identify-preflight.mjs` (기존 10개 기본 항목만 점검하며 `/lens/`, `/lens/camp/*`, Static Pages, Worker 항목 부재)
+    - `server/start.mjs`, `server/gateway.mjs`, `server/lens-routes.mjs`, `server/vault-store.mjs`, `server/camp-store.mjs` (`LENS_VAULT_DIR`, `LENS_DEMO_IDENTIFY`, `LENS_GUEST_AUTH_ENABLED`, `LENS_GUEST_AUTH_SECRET` ≥ 32자 또는 `LENS_GUEST_SECRET_PATH`, `LENS_MAX_VAULT_BYTES`, `LENS_MAX_CAMP_BYTES`, `LENS_MAX_CAMP_BOARDS`, `TRUST_PROXY`, `IDENTIFY_ALLOWED_ORIGINS` 파싱 확인)
+    - `src/lib/lens/client.ts` (`NEXT_PUBLIC_LENS_API_URL` 우선 후 `NEXT_PUBLIC_IDENTIFY_URL` 폴백)
+    - `worker/index.ts`, `worker/http.ts`, `worker/transfer.ts`, `wrangler.jsonc`, `wrangler.qa.jsonc`, `deploy/pages/wrangler.jsonc` (`IP_HASH_SECRET`, `DB` 바인딩, `ASSETS`/`run_worker_first: ["/api/*"]`, `wrangler.qa.jsonc` 비용 가드레일)
+    - `scripts/build-embed-headers.mjs`, `public/_headers`, `.github/workflows/deploy.yml`, `docs/WEB-LAUNCH.md`, `tests/worker-smoke.mjs`
+- **실제 제품/코드에 반영할 구체적 결정 4가지**:
+  1. **`scripts/identify-preflight.mjs` 스코프별 정밀 진단 모듈화 (`evaluatePreflight`)**: 기존 10개 `core` 체크 키 이름과 비밀 비노출·유료 호출 0건 원칙을 그대로 유지하면서 `lens`(8개: `lens-web-endpoint`, `lens-vault-dir`, `lens-demo-disabled`, `lens-guest-auth-config`, `lens-storage-quotas`, `lens-trust-proxy`, `lens-supabase-rls-migrations`, `lens-ai-guide-key`), `pages`(3개: `pages-base-path`, `pages-embed-origin`, `pages-no-secret-in-public`), `worker`(3개: `worker-ip-hash-secret`, `worker-transfer-limits`, `worker-wrangler-config`) 스코프와 `--scope=all|core|lens|pages|worker` CLI 옵션을 도입한다.
+  2. **운영 실수 사전 차단 규약 강화**: 실서비스 환경에서 `LENS_DEMO_IDENTIFY=true` 금지, `LENS_GUEST_AUTH_SECRET` 32자 하한 및 `LENS_GUEST_SECRET_PATH`의 `LENS_VAULT_DIR` 외부 분리 강제, `TRUST_PROXY` 엄격 불리언(`true`/`false`), 디스크·보드 상한(`LENS_MAX_VAULT_BYTES`/`LENS_MAX_CAMP_BYTES` ≥ 1MiB, `LENS_MAX_CAMP_BOARDS` ≥ 1), `NEXT_PUBLIC_*` 내 비밀 키 유출 방지, Supabase RLS 마이그레이션 파일(`20261204000000`, `20261206000000`) 존재 확인, `server/start.mjs`의 끝 쉼표 빈 오리진 제거(`.filter(Boolean)`)를 적용한다.
+  3. **Node 게이트웨이·Cloudflare Worker CORS/오리진/fail-closed 테스트 보강 (`tests/preflight-ops.test.ts`, `tests/worker-smoke.mjs`)**: Vitest에 프리플라이트 모든 실패·성공 분기(비밀 비노출 포함), Node 게이트웨이 `/lens/camp/*` CORS·미허용 오리진 `403`·비활성 `503`, `resolveLensEndpoint()` URL 검증, Wrangler·Static Pages `_headers`·`build-embed-headers.mjs` 드라이런을 추가하고, `tests/worker-smoke.mjs`에 `/api/lens/capabilities` 404, 외래 Origin 비허용(`access-control-allow-origin: null`), 공백 `IP_HASH_SECRET` fail-closed(`503 transfer-disabled`) 검증을 추가한다.
+  4. **운영 런북 현행화 (`docs/WEB-LAUNCH.md`)**: 기존 문서를 보존하고 `/lens/` 및 패들렛 캠프 보드(`/lens/camp/*`) 실서비스 환경변수 표, `identify:preflight` 스코프별 점검, Supabase RLS 적용 및 PGlite(`tests/lens-vault-rls.mjs`) 검증, Static Pages/Worker 정합성 및 현장 장애 대응(G5 롤백 안전장치) 체크리스트를 추가한다.
