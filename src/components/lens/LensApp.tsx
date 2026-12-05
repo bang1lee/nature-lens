@@ -82,6 +82,7 @@ export default function LensApp() {
   const sessionGenRef = useRef(0);
   const draftIdRef = useRef<string | null>(null);
   const saveLockRef = useRef(false);
+  const captureGenRef = useRef(0);
   const deleteModalRef = useRef<HTMLElement>(null);
 
   draftIdRef.current = draft?.draftId ?? null;
@@ -214,6 +215,7 @@ export default function LensApp() {
     if (targetDraft.readOnlyGuide) throw new Error('도감 예시는 촬영 후 저장할 수 있어요.');
     if (saveLockRef.current) return;
     saveLockRef.current = true;
+    const expectedSessionGen = sessionGenRef.current;
     try {
       const chosen = targetDraft.candidates[targetDraft.selectedIndex] ?? targetDraft.candidates[0];
       const useGuideNames =
@@ -240,6 +242,7 @@ export default function LensApp() {
         ? await saveVaultObservation(endpoint, active.token, payload)
         : await saveLocalDemoVault(active.ownerId, payload);
 
+      if (expectedSessionGen !== sessionGenRef.current) return;
       setVault((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
       if (draftIdRef.current === targetDraft.draftId) {
         setDraft(null);
@@ -252,12 +255,14 @@ export default function LensApp() {
   }
 
   async function handleIdentified(payload: { photoDataUrl: string; result: LensIdentifyResponse }) {
+    const expectedCaptureGen = captureGenRef.current;
     const draftId = createClientId();
     const chosen = payload.result.candidates[0];
     let guide = payload.result.guide;
     if (!guide && chosen) {
       guide = await fetchSpeciesGuide(endpoint, chosen.scientificName, chosen.commonName);
     }
+    if (expectedCaptureGen !== captureGenRef.current) return;
 
     const nextDraft: DraftResult = {
       draftId,
@@ -517,7 +522,10 @@ export default function LensApp() {
                 markLensIntroSeen();
                 setIntroSeen(true);
               }}
-              onClose={() => setCapturing(false)}
+              onClose={() => {
+                captureGenRef.current += 1;
+                setCapturing(false);
+              }}
               onIdentified={(payload) => void handleIdentified(payload)}
             />
           ) : showingResult ? (

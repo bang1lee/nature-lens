@@ -180,16 +180,16 @@ export const CAMP_MISSIONS: readonly CampMission[] = [
 ] as const;
 
 const PERSONAL_CONTACT_PATTERNS = [
-  /(?<!\d)01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)/,
-  /(?<!\d)(?:02|031|032|033|041|042|043|044|051|052|053|054|055|061|062|063|064|070)[-.\s]\d{3,4}[-.\s]\d{4}(?!\d)/,
+  /(?<!\d)(?:\+82[-.\s_]*0?1[016789]|01[016789])[)\s._-]*\d{3,4}[\s._-]*\d{4}(?!\d)/,
+  /(?<!\d)(?:\+82[-.\s_]*)?(?:02|031|032|033|041|042|043|044|051|052|053|054|055|061|062|063|064|070)[)\s._-]*\d{3,4}[\s._-]*\d{4}(?!\d)/,
   /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
-  /(?<!\d)\d{6}\s*-\s*[1-4]\d{6}(?!\d)/,
+  /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-.\s]?[1-8]\d{6}(?!\d)/,
 ];
 
 /** Blocks phone numbers, emails, and national ID patterns to protect minor participants. */
 export function containsPersonalContact(text: string): boolean {
-  const nfkc = String(text || '').normalize('NFKC');
-  return PERSONAL_CONTACT_PATTERNS.some((re) => re.test(nfkc));
+  const clean = String(text || '').normalize('NFKC').replace(/\p{Cf}/gu, '');
+  return PERSONAL_CONTACT_PATTERNS.some((re) => re.test(clean));
 }
 
 export const campTemplateSchema = z.enum(['children-play', 'field-expedition']);

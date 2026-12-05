@@ -87,6 +87,9 @@ export default function CampPresentationModal({
     }
   }, [secondsLeft, running]);
 
+  const secondsLeftRef = useRef(secondsLeft);
+  secondsLeftRef.current = secondsLeft;
+
   useEffect(() => {
     if (!open) return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -114,13 +117,13 @@ export default function CampPresentationModal({
           return;
         }
         event.preventDefault();
-        if (secondsLeft === 0) setSecondsLeft(PRESENTATION_SECONDS);
+        if (secondsLeftRef.current === 0) setSecondsLeft(PRESENTATION_SECONDS);
         setRunning((prev) => !prev);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, safeCards.length, currentIndex, secondsLeft]);
+  }, [open, safeCards.length, currentIndex]);
 
   if (!open) return null;
 
@@ -222,6 +225,9 @@ export default function CampPresentationModal({
               <img
                 src={resolveCampPhotoUrl(activeCard.photoUrl, endpoint)}
                 alt={`${activeCard.speciesKorean} (${activeCard.teamName})`}
+                crossOrigin={
+                  activeCard.photoUrl.startsWith('/lens/camp/photo/') && Boolean(endpoint) ? 'anonymous' : undefined
+                }
               />
               {activeCard.pinned && (
                 <span className="nl2-padlet-pin-badge">
@@ -275,7 +281,7 @@ export default function CampPresentationModal({
         <footer className="nl2-present-nav">
           <button
             type="button"
-            className="nl2-btn-secondary"
+            className="nl2-btn-secondary nl2-btn-compact"
             disabled={currentIndex <= 0}
             onClick={() => {
               setCurrentIndex((prev) => Math.max(0, prev - 1));
@@ -293,7 +299,7 @@ export default function CampPresentationModal({
 
           <button
             type="button"
-            className="nl2-btn-key"
+            className="nl2-btn-key nl2-btn-compact"
             disabled={safeCards.length === 0 || currentIndex >= safeCards.length - 1}
             onClick={() => {
               setCurrentIndex((prev) => Math.min(safeCards.length - 1, prev + 1));

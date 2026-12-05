@@ -262,6 +262,15 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
     .locator('.nl2-padlet-card')
     .filter({ hasText: '오흥리 숲길에서 솔방울과 두 가닥 솔잎을 찾았어요.' });
   await expect(myCard).toBeVisible({ timeout: 10_000 });
+  await expect
+    .poll(
+      () =>
+        myCard
+          .locator('.nl2-padlet-card-media img')
+          .evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 100),
+      { timeout: 10_000 },
+    )
+    .toBe(true);
 
   // React & comment on the newly posted camp card
   const sproutBtn = myCard.getByRole('button', { name: /멋져요/ });

@@ -1,13 +1,17 @@
-import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { promisify } from 'node:util';
 import {
   STANDARD_SAFETY_NOTICE,
   containsForbiddenClaim,
+  guestNameRequestSchema,
   speciesGuideSchema,
   vaultRecordSchema,
 } from '../src/lib/lens/contract.ts';
+
+const scryptAsync = promisify(scrypt);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GUEST_OWNER_RE = /^guest:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,13 +66,20 @@ function hashClaimCode(code, salt) {
   return scryptSync(String(code || '').trim().toUpperCase(), salt, 32).toString('hex');
 }
 
+async function hashClaimCodeAsync(code, salt) {
+  const derived = await scryptAsync(String(code || '').trim().toUpperCase(), salt, 32);
+  return Buffer.from(derived).toString('hex');
+}
+
 function scrubStoredGuide(guide) {
   if (!guide) return null;
   const parsed = speciesGuideSchema.parse(guide);
   const sanitizeStr = (s, fallback) => (containsForbiddenClaim(s) ? fallback : s);
+  const safeSci = sanitizeStr(parsed.scientificName, 'Plantae');
   return speciesGuideSchema.parse({
     ...parsed,
-    koreanName: sanitizeStr(parsed.koreanName, parsed.scientificName),
+    scientificName: safeSci,
+    koreanName: sanitizeStr(parsed.koreanName, '야외 관찰 식물'),
     familyKorean: sanitizeStr(parsed.familyKorean, '야외 관찰 식물'),
     tagline: sanitizeStr(parsed.tagline, '잎과 꽃 특징으로 구별하는 식물입니다.'),
     keyFeatures: parsed.keyFeatures.map((f) => sanitizeStr(f, '잎과 줄기 구조를 관찰해 보세요.')),
@@ -171,9 +182,32 @@ export class LensVaultStore {
     return Number(res.changes) > 0;
   }
 
-  issueGuestNameSession(rawDisplayName, { claimOwnerId = '', claimCode = '' } = {}) {
-    const clean = String(rawDisplayName || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  #finalizeGuestSession(ownerId, displayName, tokenVersion, returnedClaimCode) {
     const nowSec = Math.floor(Date.now() / 1000);
+    const nowIso = new Date(nowSec * 1000).toISOString();
+    const payload = Buffer.from(
+      JSON.stringify({
+        typ: 'lens-guest-v1',
+        sub: ownerId,
+        name: displayName,
+        ver: tokenVersion,
+        iat: nowSec,
+        exp: nowSec + GUEST_TOKEN_TTL_SEC,
+      }),
+    ).toString('base64url');
+    const sig = createHmac('sha256', this.secret).update(payload).digest('base64url');
+    return {
+      mode: 'guest-name',
+      ownerId: String(ownerId),
+      displayName: String(displayName),
+      token: `lens-guest.${payload}.${sig}`,
+      ...(returnedClaimCode ? { claimCode: returnedClaimCode } : {}),
+      issuedAt: nowIso,
+    };
+  }
+
+  issueGuestNameSession(rawDisplayName, { claimOwnerId = '', claimCode = '' } = {}) {
+    const clean = guestNameRequestSchema.shape.displayName.parse(String(rawDisplayName || ''));
     const nowIso = new Date().toISOString();
 
     let ownerId;
@@ -209,25 +243,47 @@ export class LensVaultStore {
         .run(ownerId, clean, salt, hash, 1, nowIso);
     }
 
-    const payload = Buffer.from(
-      JSON.stringify({
-        typ: 'lens-guest-v1',
-        sub: ownerId,
-        name: displayName,
-        ver: tokenVersion,
-        iat: nowSec,
-        exp: nowSec + GUEST_TOKEN_TTL_SEC,
-      }),
-    ).toString('base64url');
-    const sig = createHmac('sha256', this.secret).update(payload).digest('base64url');
-    return {
-      mode: 'guest-name',
-      ownerId: String(ownerId),
-      displayName: String(displayName),
-      token: `lens-guest.${payload}.${sig}`,
-      ...(returnedClaimCode ? { claimCode: returnedClaimCode } : {}),
-      issuedAt: nowIso,
-    };
+    return this.#finalizeGuestSession(ownerId, displayName, tokenVersion, returnedClaimCode);
+  }
+
+  async issueGuestNameSessionAsync(rawDisplayName, { claimOwnerId = '', claimCode = '' } = {}) {
+    const clean = guestNameRequestSchema.shape.displayName.parse(String(rawDisplayName || ''));
+    const nowIso = new Date().toISOString();
+
+    let ownerId;
+    let displayName = clean;
+    let tokenVersion = 1;
+    let returnedClaimCode;
+
+    if (claimOwnerId || claimCode) {
+      if (!GUEST_OWNER_RE.test(claimOwnerId) || !claimCode) {
+        throw new Error('guest-claim-denied');
+      }
+      const row = this.db
+        .prepare('SELECT owner_id, display_name, claim_salt, claim_hash, token_version FROM guest_identities WHERE owner_id = ?')
+        .get(claimOwnerId);
+      if (!row) throw new Error('guest-claim-denied');
+      const expected = Buffer.from(row.claim_hash, 'hex');
+      const actual = Buffer.from(await hashClaimCodeAsync(claimCode, row.claim_salt), 'hex');
+      if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+        throw new Error('guest-claim-denied');
+      }
+      ownerId = String(row.owner_id);
+      displayName = String(row.display_name);
+      tokenVersion = Number(row.token_version) || 1;
+    } else {
+      ownerId = `guest:${randomUUID()}`;
+      returnedClaimCode = generateClaimCode();
+      const salt = randomBytes(16).toString('hex');
+      const hash = await hashClaimCodeAsync(returnedClaimCode, salt);
+      this.db
+        .prepare(
+          'INSERT INTO guest_identities (owner_id, display_name, claim_salt, claim_hash, token_version, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .run(ownerId, clean, salt, hash, 1, nowIso);
+    }
+
+    return this.#finalizeGuestSession(ownerId, displayName, tokenVersion, returnedClaimCode);
   }
 
   verifyGuestNameToken(token) {

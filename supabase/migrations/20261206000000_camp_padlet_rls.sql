@@ -318,3 +318,31 @@ create policy camp_comments_delete_own_or_teacher
       where o.id = observation_id and public.is_camp_teacher(o.channel_id)
     )
   );
+
+-- camp_members 소속 채널·멤버 ID·역할 변조 차단 (display_name 수정만 허용)
+create or replace function public.enforce_camp_member_immutable()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.channel_id <> old.channel_id or new.member_id <> old.member_id or new.role <> old.role then
+    raise exception 'camp_member_immutable_fields' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_camp_member_immutable() from public, anon, authenticated;
+
+drop trigger if exists trg_enforce_camp_member_immutable on public.camp_members;
+create trigger trg_enforce_camp_member_immutable
+  before update on public.camp_members
+  for each row execute function public.enforce_camp_member_immutable();
+
+drop policy if exists camp_members_update_self on public.camp_members;
+create policy camp_members_update_self
+  on public.camp_members for update to authenticated
+  using (member_id = auth.uid())
+  with check (member_id = auth.uid() and public.is_camp_member(channel_id));

@@ -1,7 +1,8 @@
-import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { promisify } from 'node:util';
 import { containsForbiddenClaim } from '../src/lib/lens/contract.ts';
 import {
   CAMP_CODE_RE,
@@ -23,8 +24,15 @@ const MAX_COMMENTS_PER_CARD = 100;
 const DEFAULT_MAX_TOTAL_PHOTO_BYTES = 512 * 1024 * 1024;
 const DEFAULT_MAX_BOARDS = 500;
 
+const scryptAsync = promisify(scrypt);
+
 function hashPin(pin, salt) {
   return scryptSync(String(pin || '').trim(), salt, 32).toString('hex');
+}
+
+async function hashPinAsync(pin, salt) {
+  const derived = await scryptAsync(String(pin || '').trim(), salt, 32);
+  return Buffer.from(derived).toString('hex');
 }
 
 function assertSafeCampText(fields) {
@@ -228,38 +236,7 @@ export class LensCampStore {
     });
   }
 
-  #buildCard(row, actorId = '') {
-    const counts = { sprout: 0, eye: 0, sparkle: 0, heart: 0 };
-    const countRows = this.db
-      .prepare('SELECT reaction, count(*) AS n FROM camp_reactions WHERE card_id = ? GROUP BY reaction')
-      .all(row.id);
-    for (const r of countRows) {
-      if (r.reaction in counts) counts[r.reaction] = Number(r.n);
-    }
-
-    const myReactions = [];
-    if (actorId) {
-      const myRows = this.db
-        .prepare('SELECT reaction FROM camp_reactions WHERE card_id = ? AND actor_id = ?')
-        .all(row.id, actorId);
-      for (const r of myRows) {
-        if (CAMP_REACTION_KEYS.includes(r.reaction)) myReactions.push(r.reaction);
-      }
-    }
-
-    const commentRows = this.db
-      .prepare('SELECT * FROM camp_comments WHERE card_id = ? ORDER BY created_at ASC LIMIT 120')
-      .all(row.id);
-    const comments = commentRows.map((c) =>
-      campCommentSchema.parse({
-        id: c.id,
-        authorOwnerId: c.author_owner_id,
-        authorName: c.author_name,
-        text: c.text,
-        createdAt: c.created_at,
-      }),
-    );
-
+  #buildCardFromMeta(row, counts, myReactions, comments) {
     const photoUrl = row.photo_mode === 'file' ? `/lens/camp/photo/${row.id}` : String(row.preset_photo_path || '');
     return campCardSchema.parse({
       id: row.id,
@@ -284,6 +261,77 @@ export class LensCampStore {
     });
   }
 
+  #buildCardsBatch(cardRows, actorId = '') {
+    if (cardRows.length === 0) return [];
+    const cardIds = cardRows.map((r) => r.id);
+    const placeholders = cardIds.map(() => '?').join(',');
+
+    const countsMap = new Map();
+    const myReactionsMap = new Map();
+    const commentsMap = new Map();
+
+    const countRows = this.db
+      .prepare(`SELECT card_id, reaction, count(*) AS n FROM camp_reactions WHERE card_id IN (${placeholders}) GROUP BY card_id, reaction`)
+      .all(...cardIds);
+    for (const r of countRows) {
+      let counts = countsMap.get(r.card_id);
+      if (!counts) {
+        counts = { sprout: 0, eye: 0, sparkle: 0, heart: 0 };
+        countsMap.set(r.card_id, counts);
+      }
+      if (r.reaction in counts) counts[r.reaction] = Number(r.n);
+    }
+
+    if (actorId) {
+      const myRows = this.db
+        .prepare(`SELECT card_id, reaction FROM camp_reactions WHERE card_id IN (${placeholders}) AND actor_id = ?`)
+        .all(...cardIds, actorId);
+      for (const r of myRows) {
+        if (!CAMP_REACTION_KEYS.includes(r.reaction)) continue;
+        let list = myReactionsMap.get(r.card_id);
+        if (!list) {
+          list = [];
+          myReactionsMap.set(r.card_id, list);
+        }
+        list.push(r.reaction);
+      }
+    }
+
+    const commentRows = this.db
+      .prepare(`SELECT * FROM camp_comments WHERE card_id IN (${placeholders}) ORDER BY created_at ASC`)
+      .all(...cardIds);
+    for (const c of commentRows) {
+      let list = commentsMap.get(c.card_id);
+      if (!list) {
+        list = [];
+        commentsMap.set(c.card_id, list);
+      }
+      if (list.length >= 120) continue;
+      list.push(
+        campCommentSchema.parse({
+          id: c.id,
+          authorOwnerId: c.author_owner_id,
+          authorName: c.author_name,
+          text: c.text,
+          createdAt: c.created_at,
+        }),
+      );
+    }
+
+    return cardRows.map((row) =>
+      this.#buildCardFromMeta(
+        row,
+        countsMap.get(row.id) || { sprout: 0, eye: 0, sparkle: 0, heart: 0 },
+        myReactionsMap.get(row.id) || [],
+        commentsMap.get(row.id) || [],
+      ),
+    );
+  }
+
+  #buildCard(row, actorId = '') {
+    return this.#buildCardsBatch([row], actorId)[0];
+  }
+
   getBoardWithCards(rawCode, actorId = '', includeHidden = false) {
     const classCode = normalizeCampCode(rawCode);
     if (!CAMP_CODE_RE.test(classCode)) return null;
@@ -302,8 +350,20 @@ export class LensCampStore {
 
     return campBoardResponseSchema.parse({
       board: this.#rowToBoardSummary(boardRow),
-      cards: cardRows.map((row) => this.#buildCard(row, actorId)),
+      cards: this.#buildCardsBatch(cardRows, actorId),
     });
+  }
+
+  boardExists(rawCode) {
+    const classCode = normalizeCampCode(rawCode);
+    if (!CAMP_CODE_RE.test(classCode)) return false;
+    return Boolean(this.db.prepare('SELECT 1 FROM camp_boards WHERE class_code = ?').get(classCode));
+  }
+
+  getCardClassCode(cardId) {
+    if (!UUID_RE.test(cardId)) return null;
+    const row = this.db.prepare('SELECT class_code FROM camp_cards WHERE id = ?').get(cardId.toLowerCase());
+    return row ? String(row.class_code) : null;
   }
 
   verifyTeacherPin(rawCode, pin) {
@@ -315,6 +375,18 @@ export class LensCampStore {
     if (!row) return false;
     const expected = Buffer.from(row.teacher_pin_hash, 'hex');
     const actual = Buffer.from(hashPin(pin, row.teacher_pin_salt), 'hex');
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
+  }
+
+  async verifyTeacherPinAsync(rawCode, pin) {
+    const classCode = normalizeCampCode(rawCode);
+    if (!CAMP_CODE_RE.test(classCode) || !pin) return false;
+    const row = this.db
+      .prepare('SELECT teacher_pin_salt, teacher_pin_hash FROM camp_boards WHERE class_code = ?')
+      .get(classCode);
+    if (!row) return false;
+    const expected = Buffer.from(row.teacher_pin_hash, 'hex');
+    const actual = Buffer.from(await hashPinAsync(pin, row.teacher_pin_salt), 'hex');
     return expected.length === actual.length && timingSafeEqual(expected, actual);
   }
 
@@ -379,7 +451,7 @@ export class LensCampStore {
     const boardRow = this.db.prepare('SELECT class_code FROM camp_boards WHERE class_code = ?').get(code);
     if (!boardRow) throw new Error('board-not-found');
 
-    assertSafeCampText([speciesKorean, scientificName, note, oneWord, teamName]);
+    assertSafeCampText([speciesKorean, scientificName, note, oneWord, teamName, missionId, actor?.displayName || '']);
 
     const countRow = this.db
       .prepare('SELECT count(*) AS n FROM camp_cards WHERE class_code = ?')
@@ -458,7 +530,7 @@ export class LensCampStore {
     if (!UUID_RE.test(cardId)) return null;
     const cleanId = cardId.toLowerCase();
     const row = this.db
-      .prepare("SELECT id FROM camp_cards WHERE id = ? AND photo_mode = 'file'")
+      .prepare("SELECT id FROM camp_cards WHERE id = ? AND photo_mode = 'file' AND hidden = 0")
       .get(cleanId);
     if (!row) return null;
     const filePath = this.#photoFilePath(cleanId);
@@ -498,7 +570,7 @@ export class LensCampStore {
     const card = this.db.prepare('SELECT * FROM camp_cards WHERE id = ? AND hidden = 0').get(cleanId);
     if (!card) return null;
 
-    assertSafeCampText([text]);
+    assertSafeCampText([text, actor?.displayName || '']);
 
     const countRow = this.db
       .prepare('SELECT count(*) AS n FROM camp_comments WHERE card_id = ?')
@@ -520,12 +592,12 @@ export class LensCampStore {
     return this.#buildCard(updated, actor.id);
   }
 
-  moderateCard(cardId, { teacherPin, pinned, hidden }, actorId = '') {
+  moderateCard(cardId, { teacherPin, pinned, hidden }, actorId = '', { pinVerified = false } = {}) {
     if (!UUID_RE.test(cardId)) return null;
     const cleanId = cardId.toLowerCase();
     const row = this.db.prepare('SELECT * FROM camp_cards WHERE id = ?').get(cleanId);
     if (!row) return null;
-    if (!this.verifyTeacherPin(row.class_code, teacherPin)) {
+    if (!pinVerified && !this.verifyTeacherPin(row.class_code, teacherPin)) {
       throw new Error('teacher-pin-denied');
     }
 
@@ -540,14 +612,14 @@ export class LensCampStore {
     return this.#buildCard(updated, actorId);
   }
 
-  deleteCard(cardId, { actorId = '', teacherPin = '' } = {}) {
+  deleteCard(cardId, { actorId = '', teacherPin = '', pinVerified = false } = {}) {
     if (!UUID_RE.test(cardId)) return false;
     const cleanId = cardId.toLowerCase();
     const row = this.db.prepare('SELECT * FROM camp_cards WHERE id = ?').get(cleanId);
     if (!row) return false;
 
     const isOwner = Boolean(actorId && row.author_owner_id === actorId);
-    const isTeacher = Boolean(teacherPin && this.verifyTeacherPin(row.class_code, teacherPin));
+    const isTeacher = Boolean(pinVerified || (teacherPin && this.verifyTeacherPin(row.class_code, teacherPin)));
     if (!isOwner && !isTeacher) {
       throw new Error('forbidden');
     }

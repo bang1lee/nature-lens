@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import {
   guestNameRequestSchema,
   lensCapabilitiesSchema,
@@ -9,6 +10,7 @@ import {
   vaultPatchSchema,
 } from '../src/lib/lens/contract.ts';
 import {
+  CAMP_CODE_RE,
   campBoardCreateSchema,
   campCardCreateSchema,
   campCommentCreateSchema,
@@ -16,6 +18,7 @@ import {
   campModerateRequestSchema,
   campReactRequestSchema,
   campTeacherViewRequestSchema,
+  normalizeCampCode,
 } from '../src/lib/lens/camp-contract.ts';
 import {
   answerSpeciesQuestion,
@@ -58,18 +61,72 @@ function consumeDailyGeminiBudget() {
   return true;
 }
 
-function resolveClientIp(request, peerIp, trustProxy) {
-  if (trustProxy) {
-    const cf = request.headers.get('cf-connecting-ip')?.trim();
-    if (cf) return cf;
-    const xff = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-    if (xff) return xff;
+const PIN_LOCK_WINDOW_MS = 15 * 60_000;
+const MAX_PIN_FAILURES_PER_BOARD = 8;
+const campPinFailures = new Map();
+
+function checkBoardPinLock(rawCode) {
+  const code = normalizeCampCode(rawCode);
+  if (!code) return false;
+  const now = Date.now();
+  const timestamps = (campPinFailures.get(code) || []).filter((ts) => now - ts < PIN_LOCK_WINDOW_MS);
+  if (timestamps.length === 0) {
+    campPinFailures.delete(code);
+    return false;
+  }
+  campPinFailures.set(code, timestamps);
+  return timestamps.length >= MAX_PIN_FAILURES_PER_BOARD;
+}
+
+function recordBoardPinFailure(rawCode) {
+  const code = normalizeCampCode(rawCode);
+  if (!code) return;
+  const now = Date.now();
+  const timestamps = (campPinFailures.get(code) || []).filter((ts) => now - ts < PIN_LOCK_WINDOW_MS);
+  timestamps.push(now);
+  campPinFailures.set(code, timestamps);
+  if (campPinFailures.size > MAX_RATE_BUCKETS) {
+    for (const [k, v] of campPinFailures) {
+      if (v.every((ts) => now - ts >= PIN_LOCK_WINDOW_MS)) campPinFailures.delete(k);
+    }
+    while (campPinFailures.size > MAX_RATE_BUCKETS) {
+      const oldestKey = campPinFailures.keys().next().value;
+      if (oldestKey === undefined) break;
+      campPinFailures.delete(oldestKey);
+    }
+  }
+}
+
+function clearBoardPinFailures(rawCode) {
+  const code = normalizeCampCode(rawCode);
+  if (!code) return;
+  campPinFailures.delete(code);
+}
+
+function resolveClientIp(request, peerIp, config) {
+  if (config?.trustProxy === true) {
+    const mode = config.trustProxyMode === 'cloudflare' ? 'cloudflare' : 'standard';
+    if (mode === 'cloudflare') {
+      const cf = request.headers.get('cf-connecting-ip')?.trim();
+      if (cf && isIP(cf) !== 0) return cf;
+    }
+    const rawXff = request.headers.get('x-forwarded-for');
+    if (rawXff) {
+      const ips = rawXff
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => isIP(part) !== 0);
+      if (ips.length > 0) {
+        const hops = Number.isInteger(config.trustProxyHops) && config.trustProxyHops > 0 ? config.trustProxyHops : 1;
+        return ips[Math.max(0, ips.length - hops)];
+      }
+    }
   }
   return peerIp || '127.0.0.1';
 }
 
-function clientRateKey(request, peerIp, trustProxy, prefix) {
-  return `${prefix}:${resolveClientIp(request, peerIp, trustProxy)}`;
+function clientRateKey(request, peerIp, config, prefix) {
+  return `${prefix}:${resolveClientIp(request, peerIp, config)}`;
 }
 
 async function readBoundedJson(request, send) {
@@ -147,7 +204,6 @@ export async function handleLensRequest({
   };
   const send = (status, body) => new Response(JSON.stringify(body), { status, headers });
   const guestNameAuthEnabled = config.guestNameAuthEnabled === true;
-  const trustProxy = config.trustProxy === true;
 
   try {
     if (path === '/lens/capabilities' && method === 'GET') {
@@ -167,7 +223,7 @@ export async function handleLensRequest({
 
     if (path === '/lens/session/guest' && method === 'POST') {
       if (!vault || !guestNameAuthEnabled) return send(403, { error: 'guest-auth-disabled' });
-      if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'guest-session'), 20)) {
+      if (!checkWindowRate(clientRateKey(request, peerIp, config, 'guest-session'), 20)) {
         return send(429, { error: 'rate-limited' });
       }
       const parsedBody = await readBoundedJson(request, send);
@@ -180,13 +236,17 @@ export async function handleLensRequest({
         });
       }
       try {
-        return send(
-          200,
-          vault.issueGuestNameSession(parsed.data.displayName, {
-            claimOwnerId: parsed.data.claimOwnerId,
-            claimCode: parsed.data.claimCode,
-          }),
-        );
+        const issued =
+          typeof vault.issueGuestNameSessionAsync === 'function'
+            ? await vault.issueGuestNameSessionAsync(parsed.data.displayName, {
+                claimOwnerId: parsed.data.claimOwnerId,
+                claimCode: parsed.data.claimCode,
+              })
+            : vault.issueGuestNameSession(parsed.data.displayName, {
+                claimOwnerId: parsed.data.claimOwnerId,
+                claimCode: parsed.data.claimCode,
+              });
+        return send(200, issued);
       } catch (err) {
         if (err instanceof Error && err.message === 'guest-claim-denied') {
           return send(403, { error: 'guest-claim-denied', message: '이어가기 코드나 이름이 일치하지 않아요.' });
@@ -204,7 +264,7 @@ export async function handleLensRequest({
     }
 
     if (path === '/lens/identify' && method === 'POST') {
-      if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'identify'), 30)) {
+      if (!checkWindowRate(clientRateKey(request, peerIp, config, 'identify'), 30)) {
         return send(429, { error: 'rate-limited' });
       }
       const parsedBody = await readBoundedJson(request, send);
@@ -216,7 +276,7 @@ export async function handleLensRequest({
       const usePlantNet = Boolean(config.enabled && config.keys?.plant && !config.demoIdentify);
 
       if (usePlantNet) {
-        const rateKey = actor ? actor.id : clientRateKey(request, peerIp, trustProxy, 'anon-identify');
+        const rateKey = actor ? actor.id : clientRateKey(request, peerIp, config, 'anon-identify');
         try {
           const reserved = await ledger.reserve(rateKey, crypto.randomUUID());
           if (reserved !== 'ok') return send(reserved === 'duplicate' ? 409 : 429, { error: reserved });
@@ -252,15 +312,15 @@ export async function handleLensRequest({
       }
 
       const top = identifyResult.candidates[0];
-      const geminiKey = config.geminiKey && consumeDailyGeminiBudget() ? config.geminiKey : '';
       const guide = top
         ? await generateSpeciesGuide({
             scientificName: top.scientificName,
             commonName: top.commonName,
-            geminiKey,
+            geminiKey: config.geminiKey || '',
             cacheStore: vault,
             fetcher: geminiFetcher,
             allowCommonNameForPrompt: true,
+            consumeGeminiBudget: consumeDailyGeminiBudget,
           })
         : null;
 
@@ -268,41 +328,41 @@ export async function handleLensRequest({
     }
 
     if (path === '/lens/species-guide' && method === 'POST') {
-      if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'species-guide'), 40)) {
+      if (!checkWindowRate(clientRateKey(request, peerIp, config, 'species-guide'), 40)) {
         return send(429, { error: 'rate-limited' });
       }
       const parsedBody = await readBoundedJson(request, send);
       if (parsedBody.errorResponse) return parsedBody.errorResponse;
       const parsed = speciesGuideRequestSchema.safeParse(parsedBody.raw);
       if (!parsed.success) return send(400, { error: 'invalid-request' });
-      const geminiKey = config.geminiKey && consumeDailyGeminiBudget() ? config.geminiKey : '';
       const guide = await generateSpeciesGuide({
         scientificName: parsed.data.scientificName,
         commonName: parsed.data.commonName || '',
-        geminiKey,
+        geminiKey: config.geminiKey || '',
         cacheStore: vault,
         fetcher: geminiFetcher,
         allowCommonNameForPrompt: false,
+        consumeGeminiBudget: consumeDailyGeminiBudget,
       });
       return send(200, { guide });
     }
 
     if (path === '/lens/species-ask' && method === 'POST') {
-      if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'species-ask'), 30)) {
+      if (!checkWindowRate(clientRateKey(request, peerIp, config, 'species-ask'), 30)) {
         return send(429, { error: 'rate-limited' });
       }
       const parsedBody = await readBoundedJson(request, send);
       if (parsedBody.errorResponse) return parsedBody.errorResponse;
       const parsed = speciesAskRequestSchema.safeParse(parsedBody.raw);
       if (!parsed.success) return send(400, { error: 'invalid-request' });
-      const geminiKey = config.geminiKey && consumeDailyGeminiBudget() ? config.geminiKey : '';
       const result = await answerSpeciesQuestion({
         scientificName: parsed.data.scientificName,
         commonName: parsed.data.commonName || '',
         question: parsed.data.question,
-        geminiKey,
+        geminiKey: config.geminiKey || '',
         cacheStore: vault,
         fetcher: geminiFetcher,
+        consumeGeminiBudget: consumeDailyGeminiBudget,
       });
       return send(200, result);
     }
@@ -322,7 +382,8 @@ export async function handleLensRequest({
           headers: {
             ...corsHeaders,
             'Content-Type': 'image/jpeg',
-            'Cache-Control': 'private, max-age=300',
+            'Cache-Control': 'private, no-store',
+            'Cross-Origin-Resource-Policy': 'cross-origin',
             'X-Content-Type-Options': 'nosniff',
             'X-Frame-Options': 'DENY',
           },
@@ -331,7 +392,7 @@ export async function handleLensRequest({
 
       if (path === '/lens/camp/boards' && method === 'POST') {
         if (!optionalActor) return send(401, { error: 'login-required' });
-        if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-board:${optionalActor.id}`), 12)) {
+        if (!checkWindowRate(clientRateKey(request, peerIp, config, `camp-board:${optionalActor.id}`), 12)) {
           return send(429, { error: 'rate-limited' });
         }
         const parsedBody = await readBoundedJson(request, send);
@@ -374,22 +435,50 @@ export async function handleLensRequest({
           return data ? send(200, data) : send(404, { error: 'board-not-found', message: '등록된 반 코드를 찾지 못했어요.' });
         }
         if (parts.length === 2 && parts[1] === 'teacher-view' && method === 'POST') {
-          if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'camp-teacher-pin'), 20)) {
+          if (!checkWindowRate(clientRateKey(request, peerIp, config, 'camp-teacher-pin'), 15)) {
             return send(429, { error: 'rate-limited' });
+          }
+          let decodedCode = '';
+          try {
+            decodedCode = decodeURIComponent(parts[0]).trim().toUpperCase();
+          } catch {
+            return send(400, { error: 'invalid-request' });
+          }
+          if (!CAMP_CODE_RE.test(decodedCode)) {
+            return send(400, { error: 'invalid-request' });
+          }
+          const boardCode = normalizeCampCode(decodedCode);
+          if (!CAMP_CODE_RE.test(boardCode)) {
+            return send(400, { error: 'invalid-request' });
+          }
+          if (checkBoardPinLock(boardCode)) {
+            return send(429, {
+              error: 'teacher-pin-locked',
+              message: '선생님 PIN 시도가 여러 번 실패해 잠시 잠겼어요. 15분 뒤 다시 시도해 주세요.',
+            });
           }
           const parsedBody = await readBoundedJson(request, send);
           if (parsedBody.errorResponse) return parsedBody.errorResponse;
           const parsed = campTeacherViewRequestSchema.safeParse(parsedBody.raw);
           if (!parsed.success) return send(400, { error: 'invalid-request' });
-          if (!camp.verifyTeacherPin(parts[0], parsed.data.teacherPin)) {
+          if (!camp.boardExists(boardCode)) {
             return send(403, { error: 'teacher-pin-denied', message: '선생님 PIN이 맞지 않아요.' });
           }
-          const data = camp.getBoardWithCards(parts[0], optionalActor?.id || '', true);
+          const pinOk =
+            typeof camp.verifyTeacherPinAsync === 'function'
+              ? await camp.verifyTeacherPinAsync(boardCode, parsed.data.teacherPin)
+              : camp.verifyTeacherPin(boardCode, parsed.data.teacherPin);
+          if (!pinOk) {
+            recordBoardPinFailure(boardCode);
+            return send(403, { error: 'teacher-pin-denied', message: '선생님 PIN이 맞지 않아요.' });
+          }
+          clearBoardPinFailures(boardCode);
+          const data = camp.getBoardWithCards(boardCode, optionalActor?.id || '', true);
           return data ? send(200, data) : send(404, { error: 'board-not-found' });
         }
         if (parts.length === 2 && parts[1] === 'cards' && method === 'POST') {
           if (!optionalActor) return send(401, { error: 'login-required' });
-          if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-write:${optionalActor.id}`), 30)) {
+          if (!checkWindowRate(clientRateKey(request, peerIp, config, `camp-write:${optionalActor.id}`), 30)) {
             return send(429, { error: 'rate-limited' });
           }
           const parsedBody = await readBoundedJson(request, send);
@@ -459,7 +548,7 @@ export async function handleLensRequest({
           const [cardId, action] = parts;
           if (action === 'react' && method === 'POST') {
             if (!optionalActor) return send(401, { error: 'login-required' });
-            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-react:${optionalActor.id}`), 60)) {
+            if (!checkWindowRate(clientRateKey(request, peerIp, config, `camp-react:${optionalActor.id}`), 60)) {
               return send(429, { error: 'rate-limited' });
             }
             const parsedBody = await readBoundedJson(request, send);
@@ -472,7 +561,7 @@ export async function handleLensRequest({
 
           if (action === 'comments' && method === 'POST') {
             if (!optionalActor) return send(401, { error: 'login-required' });
-            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `camp-comment:${optionalActor.id}`), 40)) {
+            if (!checkWindowRate(clientRateKey(request, peerIp, config, `camp-comment:${optionalActor.id}`), 40)) {
               return send(429, { error: 'rate-limited' });
             }
             const parsedBody = await readBoundedJson(request, send);
@@ -497,26 +586,36 @@ export async function handleLensRequest({
           }
 
           if (action === 'moderate' && method === 'PATCH') {
-            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'camp-moderate'), 30)) {
+            if (!checkWindowRate(clientRateKey(request, peerIp, config, 'camp-teacher-pin'), 15)) {
               return send(429, { error: 'rate-limited' });
             }
             const parsedBody = await readBoundedJson(request, send);
             if (parsedBody.errorResponse) return parsedBody.errorResponse;
             const parsed = campModerateRequestSchema.safeParse(parsedBody.raw);
             if (!parsed.success) return send(400, { error: 'invalid-request' });
-            try {
-              const card = camp.moderateCard(cardId, parsed.data, optionalActor?.id || '');
-              return card ? send(200, { card }) : send(404, { error: 'not-found' });
-            } catch (err) {
-              if (err instanceof Error && err.message === 'teacher-pin-denied') {
-                return send(403, { error: 'teacher-pin-denied', message: '선생님 PIN이 맞지 않아요.' });
-              }
-              throw err;
+            const targetClassCode = camp.getCardClassCode?.(cardId) || '';
+            if (!targetClassCode) return send(404, { error: 'not-found' });
+            if (checkBoardPinLock(targetClassCode)) {
+              return send(429, {
+                error: 'teacher-pin-locked',
+                message: '선생님 PIN 시도가 여러 번 실패해 잠시 잠겼어요. 15분 뒤 다시 시도해 주세요.',
+              });
             }
+            const pinOk =
+              typeof camp.verifyTeacherPinAsync === 'function'
+                ? await camp.verifyTeacherPinAsync(targetClassCode, parsed.data.teacherPin)
+                : camp.verifyTeacherPin(targetClassCode, parsed.data.teacherPin);
+            if (!pinOk) {
+              recordBoardPinFailure(targetClassCode);
+              return send(403, { error: 'teacher-pin-denied', message: '선생님 PIN이 맞지 않아요.' });
+            }
+            clearBoardPinFailures(targetClassCode);
+            const card = camp.moderateCard(cardId, parsed.data, optionalActor?.id || '', { pinVerified: true });
+            return card ? send(200, { card }) : send(404, { error: 'not-found' });
           }
 
           if (action === 'delete' && method === 'POST') {
-            if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, 'camp-delete'), 30)) {
+            if (!checkWindowRate(clientRateKey(request, peerIp, config, 'camp-delete'), 30)) {
               return send(429, { error: 'rate-limited' });
             }
             const parsedBody = await readBoundedJson(request, send);
@@ -526,10 +625,34 @@ export async function handleLensRequest({
             if (!optionalActor && !parsed.data.teacherPin) {
               return send(401, { error: 'login-required' });
             }
+            let pinVerified = false;
+            if (parsed.data.teacherPin) {
+              if (!checkWindowRate(clientRateKey(request, peerIp, config, 'camp-teacher-pin'), 15)) {
+                return send(429, { error: 'rate-limited' });
+              }
+              const targetClassCode = camp.getCardClassCode?.(cardId) || '';
+              if (!targetClassCode) return send(404, { error: 'not-found' });
+              if (checkBoardPinLock(targetClassCode)) {
+                return send(429, {
+                  error: 'teacher-pin-locked',
+                  message: '선생님 PIN 시도가 여러 번 실패해 잠시 잠겼어요. 15분 뒤 다시 시도해 주세요.',
+                });
+              }
+              pinVerified =
+                typeof camp.verifyTeacherPinAsync === 'function'
+                  ? await camp.verifyTeacherPinAsync(targetClassCode, parsed.data.teacherPin)
+                  : camp.verifyTeacherPin(targetClassCode, parsed.data.teacherPin);
+              if (!pinVerified) {
+                recordBoardPinFailure(targetClassCode);
+              } else {
+                clearBoardPinFailures(targetClassCode);
+              }
+            }
             try {
               const deleted = camp.deleteCard(cardId, {
                 actorId: optionalActor?.id || '',
                 teacherPin: parsed.data.teacherPin || '',
+                pinVerified,
               });
               return deleted ? send(200, { deleted: true, id: cardId }) : send(404, { error: 'not-found' });
             } catch (err) {
@@ -555,7 +678,7 @@ export async function handleLensRequest({
     }
 
     if (path === '/lens/vault' && method === 'POST') {
-      if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `vault-write:${actor.id}`), 30)) {
+      if (!checkWindowRate(clientRateKey(request, peerIp, config, `vault-write:${actor.id}`), 30)) {
         return send(429, { error: 'rate-limited' });
       }
       const parsedBody = await readBoundedJson(request, send);
@@ -615,7 +738,7 @@ export async function handleLensRequest({
         return record ? send(200, { record }) : send(404, { error: 'not-found' });
       }
       if (method === 'PATCH') {
-        if (!checkWindowRate(clientRateKey(request, peerIp, trustProxy, `vault-write:${actor.id}`), 40)) {
+        if (!checkWindowRate(clientRateKey(request, peerIp, config, `vault-write:${actor.id}`), 40)) {
           return send(429, { error: 'rate-limited' });
         }
         const parsedBody = await readBoundedJson(request, send);

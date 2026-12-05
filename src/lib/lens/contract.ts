@@ -9,14 +9,47 @@ export const SAFETY_BLOCKED_ANSWER =
   '안전을 위해 식물의 식용·약용·독성 여부는 AI가 안내하지 않습니다. 만지거나 이용하기 전 반드시 국립수목원·국립생물자원관 등 공인 자료나 전문가에게 확인해 주세요.';
 
 const KO_SAFETY_COMPACT_RE =
-  /식용|약용|약효|약재|약초|먹을|먹어|먹나|먹기|먹는|먹으|먹고|먹지|섭취|복용|음용|마시|마실|마셔|효능|효과|치료|무독|독성|독이|독은|독을|독초|맹독|독없|독있|독소|유독하|유독한|유독할|유독해|유독성|유독식물|유독물질|중독|치사|유해|해롭|해가되|끓여|달여|우려|데쳐|삶아|무쳐|볶아|튀겨|삼키|씹어|담금주|민간요법|식재료|食用|藥用|藥效|毒|ㅅㅇ|ㅁㅇ|ㄷㅊ|ㄷㅅ/;
+  /식용|약용|약효|약재|약초|먹을|먹어|먹나|먹기|먹는|먹으|먹고|먹지|먹다|먹자|먹었|먹니|먹여|섭취|복용|음용|마시|마실|마셔|효능|효과|치료|무독|독성|독이|독은|독을|독초|맹독|독없|독있|독소|독한|독해|약으로|산나물|독나물|유독하|유독한|유독할|유독해|유독성|유독식물|유독물질|중독|치사|유해|해롭|해가되|끓여|달여|우려|데쳐|삶아|무쳐|볶아|튀겨|삼키|씹어|담금주|민간요법|식재료|食用|藥用|藥效|毒|ㅅㅇ|ㅁㅇ|ㄷㅊ|ㄷㅅ/;
 
-const KO_SAFETY_WORD_RE = /(?<![가-힣])(?:나물|반찬|요리|효소)(?![가-힣])|산나물|독나물/;
+const KO_SAFETY_WORD_RE = /(?<![가-힣])(?:나물|반찬|요리|효소)(?![가-힣])/;
 
 const EN_SAFETY_WORD_RE =
-  /\b(?:edib(?:le|ility)|inedib(?:le|ility)|eat(?:ing|en)?|consum(?:e|ed|able|ption)|ingest(?:ed|ion)?|swallow(?:ed|ing)?|brew(?:ed|ing)?|tea|cook(?:ed|ing)?|recipe|toxic(?:ity|ology)?|non\s*toxic|poison(?:ed|ing|ous)?|venom(?:ous)?|lethal|fatal|harm(?:ful|less)?|unsafe|dangerous|deadly|remedy|medicinal|medicines?|herb(?:al|s)?|heal(?:ing)?|therap(?:y|eutic)|cure[ds]?|safe\s+to\s+(?:eat|consume|drink|touch|use))\b/i;
+  /\b(?:edib(?:le|ility)|inedib(?:le|ility)|eat(?:s|ing|en)?|drink(?:s|ing|able)?|consum(?:e|ed|able|ption)|ingest(?:ed|ion)?|swallow(?:ed|ing)?|brew(?:ed|ing)?|tea|cook(?:ed|ing)?|recipe|toxic(?:ity|ology)?|toxins?|non\s*toxic|poison(?:ed|ing|ous)?|venom(?:ous)?|lethal|fatal|harm(?:ful|less)?|unsafe|dangerous|deadly|remedy|medicinal|medicines?|herb(?:al|s)?|heal(?:ing)?|therap(?:y|eutic)|cure[ds]?|safe\s+to\s+(?:eat|consume|drink|touch|use))\b/i;
 
 const EN_OBFUSCATED_RE = /\b(?:eat|edible|toxic|poison|poisonous|ingest|swallow|herbal|medicinal|lethal)\b/i;
+
+const COMPAT_CHO = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+const COMPAT_JUNG = ['ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ', 'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ', 'ㅡ', 'ㅢ', 'ㅣ'];
+const COMPAT_JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+
+function combineCompatJamo(text: string): string {
+  const chars = Array.from(text);
+  let out = '';
+  for (let i = 0; i < chars.length; ) {
+    const cho = COMPAT_CHO.indexOf(chars[i]);
+    const jung = cho >= 0 && i + 1 < chars.length ? COMPAT_JUNG.indexOf(chars[i + 1]) : -1;
+    if (cho >= 0 && jung >= 0) {
+      let jong = 0;
+      if (i + 2 < chars.length) {
+        const candJong = COMPAT_JONG.indexOf(chars[i + 2]);
+        const nextIsJung = i + 3 < chars.length && COMPAT_JUNG.includes(chars[i + 3]);
+        if (candJong > 0 && !nextIsJung) {
+          jong = candJong;
+          i += 3;
+        } else {
+          i += 2;
+        }
+      } else {
+        i += 2;
+      }
+      out += String.fromCharCode(0xac00 + (cho * 21 + jung) * 28 + jong);
+    } else {
+      out += chars[i];
+      i += 1;
+    }
+  }
+  return out;
+}
 
 function collapseSpacedLetters(text: string): string {
   // Collapses obfuscations like "e.a.t" or "t+o+x+i+c" or "p o i s o n" without corrupting multi-letter words like "secure"
@@ -26,18 +59,40 @@ function collapseSpacedLetters(text: string): string {
 }
 
 function hasUnsafeSafetyTerms(text: string): boolean {
-  const nfkc = text.normalize('NFKC');
-  const compact = nfkc.replace(/[\s\p{Cf}\p{P}\p{S}]/gu, '');
-  if (KO_SAFETY_COMPACT_RE.test(compact)) return true;
+  const noCf = text.replace(/\p{Cf}/gu, '');
+  const clean = combineCompatJamo(noCf).normalize('NFKC').replace(/\p{Cf}/gu, '');
+  const compact = clean.replace(/[\s\p{P}\p{S}]/gu, '');
+  const combinedCompact = combineCompatJamo(compact);
+  if (KO_SAFETY_COMPACT_RE.test(compact) || KO_SAFETY_COMPACT_RE.test(combinedCompact)) return true;
 
-  const collapsed = collapseSpacedLetters(nfkc);
+  const collapsed = collapseSpacedLetters(clean);
   if (EN_OBFUSCATED_RE.test(collapsed) || EN_SAFETY_WORD_RE.test(collapsed)) return true;
+
+  const depunct = clean.replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ');
+  const depunctCollapsed = collapseSpacedLetters(depunct);
+  if (EN_OBFUSCATED_RE.test(depunctCollapsed) || EN_SAFETY_WORD_RE.test(depunctCollapsed)) return true;
 
   const collapsedSpaced = collapsed.replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ');
   if (EN_SAFETY_WORD_RE.test(collapsedSpaced)) return true;
 
-  const spacedWords = nfkc.replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ');
-  return KO_SAFETY_WORD_RE.test(spacedWords) || EN_SAFETY_WORD_RE.test(spacedWords);
+  const combinedSpaced = combineCompatJamo(depunct);
+  return (
+    KO_SAFETY_WORD_RE.test(depunct) ||
+    KO_SAFETY_WORD_RE.test(combinedSpaced) ||
+    EN_SAFETY_WORD_RE.test(depunct)
+  );
+}
+
+const CONTACT_PATTERNS = [
+  /(?<!\d)(?:\+82[-.\s_]*0?1[016789]|01[016789])[)\s._-]*\d{3,4}[\s._-]*\d{4}(?!\d)/,
+  /(?<!\d)(?:\+82[-.\s_]*)?(?:02|031|032|033|041|042|043|044|051|052|053|054|055|061|062|063|064|070)[)\s._-]*\d{3,4}[\s._-]*\d{4}(?!\d)/,
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+  /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-.\s]?[1-8]\d{6}(?!\d)/,
+];
+
+function containsContractPersonalContact(text: string): boolean {
+  const clean = String(text || '').normalize('NFKC').replace(/\p{Cf}/gu, '');
+  return CONTACT_PATTERNS.some((re) => re.test(clean));
 }
 
 export function containsForbiddenClaim(text: string): boolean {
@@ -90,7 +145,11 @@ export const speciesGuideSchema = z
     suggestedQuestions: z.array(cleanText(140)).min(2).max(4),
     source: z.enum(['curated-catalog', 'gemini-cached', 'gemini-live', 'fallback-catalog']),
     safetyNotice: z.string().trim().min(1).max(240),
-    imagePath: z.string().regex(/^\/[a-z0-9/._-]+$/i).optional(),
+    imagePath: z
+      .string()
+      .regex(/^\/lens-plants\/[a-z0-9._-]+\.(?:jpg|jpeg|png|webp)$/i)
+      .refine((v) => !v.includes('..'))
+      .optional(),
     fieldTags: z.array(speciesFieldTagSchema).min(1).max(3).optional(),
   })
   .strict();
@@ -102,7 +161,9 @@ export const guestNameRequestSchema = z
       .string()
       .transform((s) => s.normalize('NFC').trim().replace(/\s+/g, ' '))
       .refine((s) => s.length >= 2 && s.length <= 24, '이름은 2~24자로 입력해 주세요.')
-      .refine((s) => !/[<>`"'\\]/.test(s), '사용할 수 없는 문자가 포함되어 있어요.'),
+      .refine((s) => !/[<>`"'\\]/.test(s), '사용할 수 없는 문자가 포함되어 있어요.')
+      .refine((s) => !hasUnsafeSafetyTerms(s), '식용·약용·독성 표현은 이름에 쓸 수 없어요.')
+      .refine((s) => !containsContractPersonalContact(s), '전화번호·이메일 등 개인정보는 이름에 쓸 수 없어요.'),
     claimOwnerId: z
       .string()
       .regex(/^guest:[0-9a-f-]{36}$/i)
@@ -149,14 +210,20 @@ export type LensIdentifyResponse = z.infer<typeof lensIdentifyResponseSchema>;
 
 export const speciesGuideRequestSchema = z
   .object({
-    scientificName: cleanText(140),
+    scientificName: cleanText(140).refine(
+      (s) => !/[<>`"'\\]/.test(s) && !hasUnsafeSafetyTerms(s),
+      '올바른 식물 학명을 입력해 주세요.',
+    ),
     commonName: z.string().trim().max(100).optional(),
   })
   .strict();
 
 export const speciesAskRequestSchema = z
   .object({
-    scientificName: cleanText(140),
+    scientificName: cleanText(140).refine(
+      (s) => !/[<>`"'\\]/.test(s) && !hasUnsafeSafetyTerms(s),
+      '올바른 식물 학명을 입력해 주세요.',
+    ),
     commonName: z.string().trim().max(100).optional(),
     question: cleanText(300),
   })

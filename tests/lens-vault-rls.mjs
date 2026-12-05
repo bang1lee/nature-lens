@@ -203,8 +203,42 @@ try {
         padletId,
         userA,
       ]),
-    /row-level security/,
+    /row-level security|camp_member_immutable_fields/,
   );
+
+  // Non-member User B cannot infiltrate User T's channel via UPDATE camp_members SET channel_id
+  await setIdentity(userB, false);
+  const attackerCh = await db.query(
+    `insert into public.camp_channels (class_code, title, season, created_by)
+     values ('HACK-01', '공격자 방', '가을', $1::uuid)
+     returning id`,
+    [userB],
+  );
+  const attackerChId = attackerCh.rows[0].id;
+  await assert.rejects(
+    () =>
+      db.query('update public.camp_members set channel_id = $1::uuid where channel_id = $2::uuid and member_id = $3::uuid', [
+        padletId,
+        attackerChId,
+        userB,
+      ]),
+    /camp_member_immutable_fields|row-level security/,
+  );
+
+  // Teacher can still update own display_name safely without altering channel_id/role
+  await setIdentity(userT, false);
+  const renamedTeacher = await db.query(
+    "update public.camp_members set display_name = '숲길선생님' where channel_id = $1::uuid and member_id = $2::uuid returning display_name, role",
+    [padletId, userT],
+  );
+  assert.equal(renamedTeacher.rows[0]?.display_name, '숲길선생님');
+  assert.equal(renamedTeacher.rows[0]?.role, 'teacher');
+  await db.query(
+    "update public.camp_members set display_name = '담당 선생님' where channel_id = $1::uuid and member_id = $2::uuid",
+    [padletId, userT],
+  );
+
+  await setIdentity(userA, false);
 
   // Student spoofed pinned/hidden flags are forced false by trigger; student update cannot pin
   const stuCard = await db.query(

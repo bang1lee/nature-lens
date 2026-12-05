@@ -189,6 +189,23 @@ export default function CampBoardView({
   const composeFormRef = useRef<HTMLFormElement>(null);
   const teacherModalRef = useRef<HTMLElement>(null);
   const qrModalRef = useRef<HTMLElement>(null);
+  const boardCardsRef = useRef<CampCard[]>([]);
+  const activeCodeRef = useRef(activeCode);
+  const boardReqGenRef = useRef(0);
+  const photoReqGenRef = useRef(0);
+  const autoSyncKeyRef = useRef('');
+  const moderateBusyRef = useRef(false);
+  const deleteBusyRef = useRef(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  boardCardsRef.current = boardData?.cards || [];
+  activeCodeRef.current = activeCode;
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
 
   useModalAccessibility(teacherModalOpen, teacherModalRef, () => !teacherBusy && setTeacherModalOpen(false));
   useModalAccessibility(qrOpen, qrModalRef, () => setQrOpen(false));
@@ -232,9 +249,11 @@ export default function CampBoardView({
       const clean = normalizeCampCode(codeToLoad);
       if (!CAMP_CODE_RE.test(clean)) {
         setBoardError('반 코드는 영문·숫자·하이픈 4~16자로 입력해 주세요.');
+        setBoardData(null);
         setLoading(false);
         return;
       }
+      const reqGen = ++boardReqGenRef.current;
       if (!silent) setLoading(true);
       setBoardError('');
       try {
@@ -245,16 +264,19 @@ export default function CampBoardView({
           actorId: session?.ownerId,
           teacherPin: pinToUse || undefined,
         });
+        if (reqGen !== boardReqGenRef.current) return;
         setBoardData(data);
         if (data.board.teams.length) {
           setComposeTeam((prev) => (data.board.teams.includes(prev) ? prev : data.board.teams[0]));
         }
       } catch (e) {
+        if (reqGen !== boardReqGenRef.current) return;
         if (!silent) {
+          setBoardData(null);
           setBoardError(e instanceof Error ? e.message : '캠프 보드를 불러오지 못했어요.');
         }
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent && reqGen === boardReqGenRef.current) setLoading(false);
       }
     },
     [endpoint, session?.token, session?.ownerId, verifiedTeacherPin],
@@ -325,7 +347,7 @@ export default function CampBoardView({
   }, []);
 
   const syncPendingQueue = useCallback(
-    async (silentIfEmpty = false) => {
+    async (silentIfEmpty = false, includePermanent = false) => {
       if (!session) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         if (!silentIfEmpty) {
@@ -333,18 +355,22 @@ export default function CampBoardView({
         }
         return;
       }
+      const targetCode = activeCode;
       setSyncingPending(true);
       try {
         const result = await flushPendingCampCards({
           endpoint,
-          classCode: activeCode,
+          classCode: targetCode,
           session,
-          existingCards: boardData?.cards || [],
+          existingCards: boardCardsRef.current,
+          includePermanent,
         });
-        await refreshPendingQueue();
+        if (activeCodeRef.current === targetCode) {
+          await refreshPendingQueue();
+        }
         if (result.uploadedCards.length > 0) {
           setBoardData((prev) => {
-            if (!prev) return prev;
+            if (!prev || prev.board.classCode !== targetCode) return prev;
             const merged = [...result.uploadedCards, ...prev.cards];
             const dedup = Array.from(new Map(merged.map((c) => [c.id, c])).values()).sort((a, b) => {
               if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -352,7 +378,9 @@ export default function CampBoardView({
             });
             return { ...prev, cards: dedup };
           });
-          void loadBoard(activeCode, undefined, true);
+          if (activeCodeRef.current === targetCode) {
+            void loadBoard(targetCode, undefined, true);
+          }
           onToast(`오프라인 대기열에서 ${result.uploadedCards.length}장을 보드에 올렸어요!`);
         } else if (result.skippedDuplicates > 0) {
           onToast('이미 보드에 올라간 중복 대기 카드를 정리했어요.');
@@ -367,13 +395,29 @@ export default function CampBoardView({
         setSyncingPending(false);
       }
     },
-    [session, endpoint, activeCode, boardData?.cards, refreshPendingQueue, loadBoard, onToast],
+    [session, endpoint, activeCode, refreshPendingQueue, loadBoard, onToast],
   );
 
   useEffect(() => {
-    if (!isOnline || !session || pendingCards.length === 0) return;
-    void syncPendingQueue(true);
-  }, [isOnline, onlinePulse, session, pendingCards.length, syncPendingQueue]);
+    if (!isOnline || !session) return;
+    const triggerKey = `${activeCode}:${session.ownerId}:${onlinePulse}`;
+    if (autoSyncKeyRef.current === triggerKey) return;
+    autoSyncKeyRef.current = triggerKey;
+
+    let cancelled = false;
+    void listPendingCampCards(activeCode, session.ownerId)
+      .then((items) => {
+        if (cancelled) return;
+        if (items.some((item) => !item.permanentError)) {
+          void syncPendingQueue(true, false);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnline, onlinePulse, activeCode, session, syncPendingQueue]);
 
   function switchBoard(code: string) {
     const clean = normalizeCampCode(code);
@@ -391,10 +435,12 @@ export default function CampBoardView({
 
   async function handleChoosePhoto(file?: File) {
     if (!file) return;
+    const reqGen = ++photoReqGenRef.current;
     setComposeError('');
     setIdentifyingPhoto(true);
     try {
       const cleanedDataUrl = await preparePhoto(file);
+      if (reqGen !== photoReqGenRef.current) return;
       setComposePhoto(cleanedDataUrl);
       const canCallOnlineIdentify = Boolean(endpoint) && (typeof navigator === 'undefined' || navigator.onLine !== false);
       try {
@@ -405,12 +451,14 @@ export default function CampBoardView({
               token: session?.token,
             })
           : identifyPlantPhotoLocalDemo(cleanedDataUrl, file.name);
+        if (reqGen !== photoReqGenRef.current) return;
         const top = result.candidates[0];
         if (top) {
           setComposeSpecies(top.commonName || top.scientificName);
           setComposeScientific(top.scientificName);
         }
       } catch {
+        if (reqGen !== photoReqGenRef.current) return;
         try {
           const fallback = identifyPlantPhotoLocalDemo(cleanedDataUrl, file.name);
           const top = fallback.candidates[0];
@@ -423,18 +471,21 @@ export default function CampBoardView({
         }
       }
     } catch (e) {
+      if (reqGen !== photoReqGenRef.current) return;
       setComposeError(e instanceof Error ? e.message : '사진을 읽지 못했어요. 다른 사진을 골라 주세요.');
     } finally {
-      setIdentifyingPhoto(false);
+      if (reqGen === photoReqGenRef.current) setIdentifyingPhoto(false);
       if (photoInputRef.current) photoInputRef.current.value = '';
     }
   }
 
   async function handlePickFromVault(record: VaultRecord) {
+    const reqGen = ++photoReqGenRef.current;
     setComposeError('');
     setIdentifyingPhoto(true);
     try {
       const dataUrl = await vaultRecordToCampPhoto(record, endpoint, session?.token);
+      if (reqGen !== photoReqGenRef.current) return;
       setComposePhoto(dataUrl);
       setComposeSpecies(record.speciesKorean);
       setComposeScientific(record.scientificName);
@@ -443,14 +494,16 @@ export default function CampBoardView({
       }
       onToast(`${record.speciesKorean} 사진과 이름을 가져왔어요.`);
     } catch (e) {
+      if (reqGen !== photoReqGenRef.current) return;
       setComposeError(e instanceof Error ? e.message : '보관함에서 사진을 가져오지 못했어요.');
     } finally {
-      setIdentifyingPhoto(false);
+      if (reqGen === photoReqGenRef.current) setIdentifyingPhoto(false);
     }
   }
 
   async function handleSubmitCard(event: React.FormEvent) {
     event.preventDefault();
+    if (composeBusy) return;
     if (!session) {
       onOpenAccount();
       return;
@@ -467,6 +520,7 @@ export default function CampBoardView({
       setComposeError('왜 찍었는지, 무엇을 느꼈는지 한 줄 소감을 적어 주세요.');
       return;
     }
+    const targetCode = activeCode;
     setComposeBusy(true);
     setComposeError('');
     const draftPayload = {
@@ -489,6 +543,7 @@ export default function CampBoardView({
 
     try {
       assertSafeCampDraftFields([
+        session.displayName,
         draftPayload.teamName,
         draftPayload.missionId,
         draftPayload.speciesKorean,
@@ -499,25 +554,25 @@ export default function CampBoardView({
 
       const offlineNow = !isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false);
       if (offlineNow) {
-        await enqueuePendingCampCard(activeCode, draftPayload, session);
+        await enqueuePendingCampCard(targetCode, draftPayload, session);
         await refreshPendingQueue();
         clearAndCloseCompose();
         onToast('오프라인 상태라 기기에 안전하게 임시 보관했어요. 전파가 잡히면 자동으로 올라가요.');
         return;
       }
 
-      const created = await createCampCard(endpoint, activeCode, draftPayload, session);
+      const created = await createCampCard(endpoint, targetCode, draftPayload, session);
       setBoardData((prev) =>
-        prev
+        prev && prev.board.classCode === targetCode
           ? { ...prev, cards: [created, ...prev.cards.filter((c) => c.id !== created.id)] }
           : prev,
       );
       clearAndCloseCompose();
-      onToast(`${composeTeam} · ${session.displayName} 님의 발견을 보드에 올렸어요!`);
+      onToast(`${draftPayload.teamName} · ${session.displayName} 님의 발견을 보드에 올렸어요!`);
     } catch (e) {
       if (!(e instanceof CampApiError && e.status >= 400 && e.status < 500 && e.status !== 408) && isRetryableCampNetworkError(e)) {
         try {
-          await enqueuePendingCampCard(activeCode, draftPayload, session);
+          await enqueuePendingCampCard(targetCode, draftPayload, session);
           await refreshPendingQueue();
           clearAndCloseCompose();
           onToast('전파가 불안정해 기기에 임시 보관했어요. 연결되면 자동으로 올라가요.');
@@ -554,6 +609,7 @@ export default function CampBoardView({
   }
 
   async function handleAddComment(card: CampCard) {
+    if (commentBusyId) return;
     if (!session) {
       onToast('이름을 정하면 댓글을 남길 수 있어요.');
       onOpenAccount();
@@ -580,6 +636,8 @@ export default function CampBoardView({
       setTeacherModalOpen(true);
       return;
     }
+    if (moderateBusyRef.current) return;
+    moderateBusyRef.current = true;
     try {
       const updated = await moderateCampCard(
         endpoint,
@@ -608,6 +666,8 @@ export default function CampBoardView({
       );
     } catch (e) {
       onToast(e instanceof Error ? e.message : '선생님 관리를 적용하지 못했어요.');
+    } finally {
+      moderateBusyRef.current = false;
     }
   }
 
@@ -617,6 +677,8 @@ export default function CampBoardView({
       onToast('내가 올린 카드거나 선생님 모드에서만 삭제할 수 있어요.');
       return;
     }
+    if (deleteBusyRef.current) return;
+    deleteBusyRef.current = true;
     try {
       await deleteCampCard(endpoint, card.id, { teacherPin: verifiedTeacherPin || undefined }, session);
       setBoardData((prev) =>
@@ -625,11 +687,14 @@ export default function CampBoardView({
       onToast('캠프 보드 카드를 삭제했어요.');
     } catch (e) {
       onToast(e instanceof Error ? e.message : '카드를 삭제하지 못했어요.');
+    } finally {
+      deleteBusyRef.current = false;
     }
   }
 
   async function handleTeacherLogin(event: React.FormEvent) {
     event.preventDefault();
+    if (teacherBusy) return;
     const cleanPin = teacherPinInput.trim();
     if (!cleanPin) {
       setTeacherError('선생님 PIN을 입력해 주세요.');
@@ -747,6 +812,7 @@ export default function CampBoardView({
     const canDelete = isOwner || Boolean(verifiedTeacherPin);
     const commentOpen = Boolean(openComments[card.id] || card.comments.length > 0);
     const photoSrc = resolveCampPhotoUrl(card.photoUrl, endpoint);
+    const isServerPhoto = card.photoUrl.startsWith('/lens/camp/photo/') && Boolean(endpoint);
 
     return (
       <article
@@ -754,7 +820,20 @@ export default function CampBoardView({
         className={`nl2-padlet-card ${card.pinned ? 'is-pinned' : ''} ${card.hidden ? 'is-hidden' : ''}`}
       >
         <div className="nl2-padlet-card-media">
-          <img src={photoSrc} alt={`${card.speciesKorean} (${card.teamName})`} loading="lazy" decoding="async" />
+          {card.hidden ? (
+            <div className="nl2-padlet-hidden-placeholder" role="note">
+              <EyeOff size={22} aria-hidden="true" />
+              <span>숨김 처리된 사진 · 학생에게 비공개</span>
+            </div>
+          ) : (
+            <img
+              src={photoSrc}
+              alt={`${card.speciesKorean} (${card.teamName})`}
+              loading="lazy"
+              decoding="async"
+              crossOrigin={isServerPhoto ? 'anonymous' : undefined}
+            />
+          )}
           {card.pinned && (
             <span className="nl2-padlet-pin-badge">
               <Pin size={12} aria-hidden="true" /> 선생님 추천
@@ -1085,7 +1164,13 @@ export default function CampBoardView({
                   onOpenAccount();
                   return;
                 }
-                setComposeOpen((prev) => !prev);
+                setComposeOpen((prev) => {
+                  if (prev) {
+                    photoReqGenRef.current += 1;
+                    setIdentifyingPhoto(false);
+                  }
+                  return !prev;
+                });
               }}
             >
               <Plus size={17} aria-hidden="true" />
@@ -1131,7 +1216,11 @@ export default function CampBoardView({
                   type="button"
                   className="nl2-icon-btn"
                   aria-label="작성 창 닫기"
-                  onClick={() => setComposeOpen(false)}
+                  onClick={() => {
+                    photoReqGenRef.current += 1;
+                    setIdentifyingPhoto(false);
+                    setComposeOpen(false);
+                  }}
                 >
                   <X size={18} />
                 </button>
@@ -1152,6 +1241,7 @@ export default function CampBoardView({
                     <button
                       type="button"
                       className="nl2-mini-btn"
+                      disabled={identifyingPhoto}
                       onClick={() => photoInputRef.current?.click()}
                     >
                       <Camera size={14} aria-hidden="true" />
@@ -1188,6 +1278,7 @@ export default function CampBoardView({
                           key={item.id}
                           type="button"
                           className="nl2-filter-chip"
+                          disabled={identifyingPhoto}
                           onClick={() => void handlePickFromVault(item)}
                         >
                           {item.speciesKorean}
@@ -1309,7 +1400,7 @@ export default function CampBoardView({
                   type="button"
                   className="nl2-mini-btn nl2-quick-mission-btn"
                   disabled={!isOnline || syncingPending}
-                  onClick={() => void syncPendingQueue(false)}
+                  onClick={() => void syncPendingQueue(false, true)}
                 >
                   <RefreshCw size={13} className={syncingPending ? 'nl2-spin' : ''} aria-hidden="true" />
                   <span>{syncingPending ? '동기화 중…' : '지금 동기화'}</span>
@@ -1571,10 +1662,20 @@ export default function CampBoardView({
                 type="button"
                 className="nl2-btn-secondary"
                 onClick={() => {
-                  void navigator.clipboard?.writeText(shareUrl).then(() => {
-                    setCopiedLink(true);
-                    setTimeout(() => setCopiedLink(false), 2000);
-                  });
+                  if (!navigator.clipboard?.writeText) {
+                    onToast('이 브라우저에서는 자동 복사가 어려워 주소창을 복사해 주세요.');
+                    return;
+                  }
+                  void navigator.clipboard
+                    .writeText(shareUrl)
+                    .then(() => {
+                      setCopiedLink(true);
+                      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+                      copiedTimerRef.current = setTimeout(() => setCopiedLink(false), 2000);
+                    })
+                    .catch(() => {
+                      onToast('클립보드 복사를 허용하지 않았어요. 반 코드를 직접 알려주세요.');
+                    });
                 }}
               >
                 {copiedLink ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}

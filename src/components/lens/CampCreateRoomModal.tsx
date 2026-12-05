@@ -97,6 +97,7 @@ export default function CampCreateRoomModal({
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (creating) return;
     if (!session) {
       onClose();
       onRequireAccount();

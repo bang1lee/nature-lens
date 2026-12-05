@@ -36,6 +36,7 @@ export type PendingCampCard = CampCardDraftInput & {
   queuedAt: string;
   attempts: number;
   lastError?: string;
+  permanentError?: boolean;
 };
 
 interface OfflineQueueDbSchema extends DBSchema {
@@ -151,6 +152,7 @@ export async function enqueuePendingCampCard(
 
   const parsed = campCardCreateSchema.parse(input);
   assertSafeCampDraftFields([
+    session.displayName,
     parsed.teamName,
     parsed.missionId,
     parsed.speciesKorean,
@@ -253,11 +255,13 @@ async function runFlushPendingCampCards(options: {
   session: ActiveLensSession;
   existingCards?: readonly CampCard[];
   createCardImpl?: typeof createCampCard;
+  includePermanent?: boolean;
 }): Promise<FlushPendingCampResult> {
   const classCode = normalizeCampCode(options.classCode);
   const queue = await listPendingCampCards(classCode, options.session.ownerId);
-  if (queue.length === 0) {
-    return { uploaded: 0, skippedDuplicates: 0, remaining: 0, failed: 0, uploadedCards: [] };
+  const runnable = options.includePermanent ? queue : queue.filter((item) => !item.permanentError);
+  if (runnable.length === 0) {
+    return { uploaded: 0, skippedDuplicates: 0, remaining: queue.length, failed: 0, uploadedCards: [] };
   }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -271,7 +275,7 @@ async function runFlushPendingCampCards(options: {
   let skippedDuplicates = 0;
   let failed = 0;
 
-  for (const item of queue) {
+  for (const item of runnable) {
     const matchKey = makeExistingCardMatchKey(item);
     if (existingKeys.has(matchKey)) {
       await removePendingCampCard(item.id, options.session.ownerId);
@@ -299,6 +303,7 @@ async function runFlushPendingCampCards(options: {
       uploadedCards.push(created);
       uploaded += 1;
     } catch (err) {
+      const retryable = isRetryableCampNetworkError(err);
       const errorMessage = err instanceof Error ? err.message : '업로드 중 문제가 생겼어요.';
       const db = await openOfflineQueueDb();
       try {
@@ -308,6 +313,7 @@ async function runFlushPendingCampCards(options: {
             ...latest,
             attempts: latest.attempts + 1,
             lastError: errorMessage,
+            ...(retryable ? {} : { permanentError: true }),
           });
         }
       } finally {
@@ -315,7 +321,7 @@ async function runFlushPendingCampCards(options: {
       }
       notifyPendingQueueSync(classCode);
 
-      if (isRetryableCampNetworkError(err)) {
+      if (retryable) {
         break;
       }
       failed += 1;
@@ -333,6 +339,7 @@ export function flushPendingCampCards(options: {
   session: ActiveLensSession;
   existingCards?: readonly CampCard[];
   createCardImpl?: typeof createCampCard;
+  includePermanent?: boolean;
 }): Promise<FlushPendingCampResult> {
   const lockKey = `${normalizeCampCode(options.classCode)}:${options.session.ownerId}`;
   const existing = inFlightFlushes.get(lockKey);

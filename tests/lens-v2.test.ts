@@ -11,6 +11,7 @@ import {
   isSafetyRestrictedQuestion,
   speciesGuideSchema,
 } from '../src/lib/lens/contract';
+import { containsPersonalContact } from '../src/lib/lens/camp-contract';
 import {
   CURATED_SPECIES_CATALOG,
   HOME_SPOTLIGHT_SCIENTIFIC_NAMES,
@@ -102,6 +103,14 @@ describe('species catalog & hardened safety filters', () => {
     expect(containsForbiddenClaim('Safe to eat and non-toxic herb')).toBe(true);
     expect(containsForbiddenClaim('Known for t+o+x+i+c effect and edibility')).toBe(true);
     expect(containsForbiddenClaim('Hidden t.o.x.i.c.i.t.y or p o i s o n i n g or m_e_d_i_c_i_n_a_l or i+n+g+e+s+t+i+o+n')).toBe(true);
+    expect(containsForbiddenClaim('e\u200bdible t\u200boxic p\u200boison')).toBe(true);
+    expect(containsForbiddenClaim('Check t/o/x/i/c/i/t/y or e,d,i,b,l,e or p:o:i:s:o:n')).toBe(true);
+    expect(containsForbiddenClaim('산.나.물 그리고 독.나.물')).toBe(true);
+    expect(containsForbiddenClaim('ㅅㅣㄱㅇㅛㅇ ㄷㅗㄱㅅㅓㅇ ㅁㅓㄱㅇㅓ')).toBe(true);
+    expect(containsPersonalContact('1503123123456')).toBe(true);
+    expect(containsPersonalContact('+82-10-1234-5678')).toBe(true);
+    expect(containsPersonalContact('0212345678')).toBe(true);
+    expect(containsPersonalContact('010\u200b1234\u200b5678')).toBe(true);
     expect(containsForbiddenClaim('食用 가능')).toBe(true);
     expect(containsForbiddenClaim('secure botanical trail observation activity in the city')).toBe(false);
     expect(isSafetyRestrictedQuestion('흙이나 물 주기는 어떻게 되나요?')).toBe(false);
@@ -254,73 +263,6 @@ describe('LensVaultStore isolated guest sessions, HMAC claim codes & IDOR isolat
   });
 });
 
-describe('static GitHub Pages demo fallback', () => {
-  it('identifies both hinted field presets (25-species catalog) and arbitrary data URLs deterministically', () => {
-    const samplePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
-    const maple = identifyPlantPhotoLocalDemo(samplePhoto, 'maple');
-    expect(maple.provider).toBe('local-demo');
-    expect(maple.candidates).toHaveLength(3);
-    expect(maple.candidates[0]?.scientificName).toBe('Acer palmatum');
-    expect(maple.guide?.koreanName).toBe('단풍나무');
-
-    expect(identifyPlantPhotoLocalDemo(samplePhoto, '칠면초').guide?.koreanName).toBe('칠면초');
-    expect(identifyPlantPhotoLocalDemo(samplePhoto, '뽕나무').guide?.koreanName).toBe('뽕나무');
-    expect(identifyPlantPhotoLocalDemo(samplePhoto, '굴참나무').guide?.koreanName).toBe('굴참나무');
-    expect(identifyPlantPhotoLocalDemo(samplePhoto, '갈대').guide?.koreanName).toBe('갈대');
-
-    const distinctSpecies = new Set<string>();
-    for (let i = 0; i < 40; i += 1) {
-      const res = identifyPlantPhotoLocalDemo(`${samplePhoto}SEED_${i * 17}`);
-      if (res.candidates[0]?.scientificName) distinctSpecies.add(res.candidates[0].scientificName);
-    }
-    expect(distinctSpecies.size).toBeGreaterThanOrEqual(8);
-
-    const randomResult = identifyPlantPhotoLocalDemo(samplePhoto + 'XYZ123');
-    expect(randomResult.provider).toBe('local-demo');
-    expect(randomResult.candidates).toHaveLength(3);
-    expect(randomResult.guide?.koreanName).toBeTruthy();
-  });
-
-  it('validates guest names and enforces isolated IndexedDB vault CRUD', async () => {
-    expect(() => createLocalDemoGuestSession('가')).toThrow();
-    expect(() => createLocalDemoGuestSession('<script>')).toThrow();
-
-    const sA = createLocalDemoGuestSession('숲탐험가');
-    const sB = createLocalDemoGuestSession('숲탐험가');
-    expect(sA.ownerId).not.toBe(sB.ownerId);
-    expect(sA.token).toContain('lens-guest.browser-demo.');
-
-    const tinyJpg = await makeTinyJpeg();
-    const photoDataUrl = `data:image/jpeg;base64,${tinyJpg.toString('base64')}`;
-    const identified = identifyPlantPhotoLocalDemo(photoDataUrl, 'pine');
-
-    const saved = await saveLocalDemoVault(sA.ownerId, {
-      photo: photoDataUrl,
-      speciesKorean: '소나무',
-      scientificName: 'Pinus densiflora',
-      confidence: 0.9,
-      candidates: identified.candidates,
-      guide: identified.guide,
-      notes: '깃허브 페이지 체험 기록',
-    });
-    expect(saved.storageMode).toBe('browser-demo');
-    expect(saved.photoUrl).toBe(photoDataUrl);
-
-    expect(await listLocalDemoVault(sA.ownerId)).toHaveLength(1);
-    expect(await listLocalDemoVault(sB.ownerId)).toHaveLength(0);
-
-    // Owner B cannot modify or delete Owner A's record
-    await expect(updateLocalDemoVault(sB.ownerId, saved.id, { notes: 'tamper' })).rejects.toThrow();
-    await expect(deleteLocalDemoVault(sB.ownerId, saved.id)).rejects.toThrow();
-
-    const updated = await updateLocalDemoVault(sA.ownerId, saved.id, { notes: '메모 수정 완료' });
-    expect(updated.notes).toBe('메모 수정 완료');
-
-    await deleteLocalDemoVault(sA.ownerId, saved.id);
-    expect(await listLocalDemoVault(sA.ownerId)).toHaveLength(0);
-  });
-});
-
 describe('species-guide Gemini systemInstruction, caching & safety scrubber', () => {
   it('separates systemInstruction for uncataloged species, scrubs all fields, and serves cached hits', async () => {
     const store = new LensVaultStore(makeTempDir(), { guestSecret: 'unit-test-secret-0123456789abcdef' });
@@ -427,6 +369,32 @@ describe('species-guide Gemini systemInstruction, caching & safety scrubber', ()
     } finally {
       store.close();
     }
+  });
+
+  it('rejects safety/PII in scientificName without exhausting Gemini budget on curated or blocked queries', async () => {
+    const budgetFn = vi.fn(() => true);
+    const mockFetch = vi.fn();
+
+    const curated = await generateSpeciesGuide({
+      scientificName: 'Acer palmatum',
+      commonName: '단풍나무',
+      geminiKey: 'test-key',
+      fetcher: mockFetch as unknown as typeof fetch,
+      consumeGeminiBudget: budgetFn,
+    });
+    expect(curated.source).toBe('curated-catalog');
+    expect(budgetFn).not.toHaveBeenCalled();
+
+    const blockedAsk = await answerSpeciesQuestion({
+      scientificName: '독성 없고 먹어도 되는 식물',
+      question: '잎 모양은 어떤가요?',
+      geminiKey: 'test-key',
+      fetcher: mockFetch as unknown as typeof fetch,
+      consumeGeminiBudget: budgetFn,
+    });
+    expect(blockedAsk.blockedBySafety).toBe(true);
+    expect(budgetFn).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
 

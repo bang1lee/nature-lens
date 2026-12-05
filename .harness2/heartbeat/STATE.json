@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "in_progress",
+  "status": "completed",
   "branch": "feat/orchestration-mvp-20261201",
   "heartbeatId": "ab759f26",
   "completedMilestones": [
@@ -10,11 +10,12 @@
     "M4",
     "M5",
     "M6",
-    "M7"
+    "M7",
+    "M8"
   ],
-  "nextMilestone": "M8",
+  "nextMilestone": null,
   "consecutiveFailures": 0,
-  "lastCommit": "M7-committed",
-  "lastUpdatedAt": "2026-12-06T01:39:12+09:00",
-  "lastVerificationSummary": "vitest 40 files (234 tests) PASS, boundary 108 files PASS, typecheck + typecheck:worker PASS, worker-smoke PASS, PGlite RLS PASS, identify:preflight dry-run & --scope=pages PASS, lens-v2 Playwright + axe (25.9s) PASS, GitHub Pages production build (83 assets, 582c11ae18e2) + test:production PASS"
+  "lastCommit": "M8-committed",
+  "lastUpdatedAt": "2026-12-06T02:42:00+09:00",
+  "lastVerificationSummary": "vitest 40 files (234 tests) PASS, boundary 108 files PASS, typecheck + typecheck:worker PASS, PGlite RLS PASS, test:worker PASS (37s), Playwright lens-v2 PASS (25.4s), Harness2 Round 7 probe 10/10 (overallPassed: true, axeViolations: 0, maxOverflowPx: 0), NEXT_PUBLIC_BASE_PATH=/nature-lens build (10/10 pages, 83 assets bb6333ec7460) + test:production PASS, 3-auditor Round 7 unanimous APPROVE (P0=0, P1=0)"
 }

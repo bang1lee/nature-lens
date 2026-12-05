@@ -36,6 +36,8 @@ const gateway=createGateway({
  demoIdentify:env.LENS_DEMO_IDENTIFY==='true',
  guestNameAuthEnabled:env.LENS_GUEST_AUTH_ENABLED==='true',
  trustProxy:env.TRUST_PROXY==='true',
+ trustProxyMode:env.TRUST_PROXY_MODE||(env.TRUST_PROXY==='true'?'standard':'none'),
+ trustProxyHops:Number(env.TRUST_PROXY_HOPS)||1,
 },{ledger,vault,camp,discovery:env.DISCOVERY_ENABLED==='true'?new DiscoveryStore(authURL,env.SUPABASE_SERVICE_ROLE_KEY):undefined,
  authenticate:createSupabaseAuthenticator(authURL,env.SUPABASE_PUBLISHABLE_KEY)});
 const HOST_HEADER_RE=/^[a-z0-9._:\[\]-]{1,255}$/i;

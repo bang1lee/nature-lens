@@ -21,10 +21,24 @@ export function useModalAccessibility(
 ) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const restoreRafRef = useRef<number | null>(null);
   onCloseRef.current = onClose;
 
   useEffect(() => {
+    return () => {
+      if (restoreRafRef.current !== null) {
+        cancelAnimationFrame(restoreRafRef.current);
+        restoreRafRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
+    if (restoreRafRef.current !== null) {
+      cancelAnimationFrame(restoreRafRef.current);
+      restoreRafRef.current = null;
+    }
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const focusTimer = setTimeout(() => {
@@ -47,6 +61,11 @@ export function useModalAccessibility(
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
+      if (!containerRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -60,7 +79,9 @@ export function useModalAccessibility(
     return () => {
       clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
-      requestAnimationFrame(() => {
+      restoreRafRef.current = requestAnimationFrame(() => {
+        restoreRafRef.current = null;
+        if (document.querySelector('[role="dialog"]')) return;
         const prev = previousFocusRef.current;
         if (prev && prev.isConnected) {
           prev.focus();

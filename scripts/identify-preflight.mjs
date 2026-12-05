@@ -112,11 +112,36 @@ function isValidEmbedOrigin(value) {
   }
 }
 
+function jwtRole(key) {
+  const parts = key.split('.');
+  const part = parts[1];
+  if (parts.length !== 3 || !part) return null;
+  try {
+    const json = Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+    const role = JSON.parse(json)?.role;
+    return typeof role === 'string' ? role : null;
+  } catch {
+    return null;
+  }
+}
+
+function isValidPublicSupabaseKey(value) {
+  if (typeof value !== 'string') return false;
+  const key = value.trim();
+  if (!key || key.length < 20 || /\s/.test(key)) return false;
+  const role = jwtRole(key);
+  if (key.startsWith('sb_secret_') || role === 'service_role') return false;
+  return key.startsWith('sb_publishable_') || role === 'anon';
+}
+
 function hasLeakedPublicSecret(env) {
   for (const [key, value] of Object.entries(env)) {
     if (!key.startsWith('NEXT_PUBLIC_')) continue;
-    if (key === 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') continue;
     if (typeof value !== 'string' || !value.trim()) continue;
+    if (key === 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') {
+      if (!isValidPublicSupabaseKey(value)) return true;
+      continue;
+    }
     if (PUBLIC_SECRET_PATTERN.test(key)) return true;
   }
   return false;
@@ -189,9 +214,7 @@ export function evaluatePreflight(env = process.env, options = {}) {
     makeCheck(
       'core',
       'supabase-key',
-      typeof env.SUPABASE_PUBLISHABLE_KEY === 'string' && env.SUPABASE_PUBLISHABLE_KEY.trim()
-        ? 'configured'
-        : 'missing-or-invalid',
+      isValidPublicSupabaseKey(env.SUPABASE_PUBLISHABLE_KEY) ? 'configured' : 'missing-or-invalid',
     ),
     makeCheck(
       'core',
@@ -223,7 +246,7 @@ export function evaluatePreflight(env = process.env, options = {}) {
     makeCheck(
       'core',
       'web-auth-key',
-      Boolean(env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()) &&
+      isValidPublicSupabaseKey(env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) &&
         env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY === env.SUPABASE_PUBLISHABLE_KEY
         ? 'configured'
         : 'missing-or-invalid',
@@ -309,6 +332,11 @@ export function evaluatePreflight(env = process.env, options = {}) {
 
   const lensChecks = [
     makeCheck('lens', 'lens-web-endpoint', lensEndpointValid ? 'configured' : 'missing-or-invalid'),
+    makeCheck(
+      'lens',
+      'lens-plant-provider-key',
+      env.IDENTIFY_ENABLED === 'true' && Boolean(env.PLANTNET_API_KEY?.trim()) ? 'configured' : 'missing-or-invalid',
+    ),
     makeCheck('lens', 'lens-vault-dir', isAbsoluteCleanPath(vaultDirRaw) ? 'configured' : 'missing-or-invalid'),
     makeCheck(
       'lens',

@@ -65,11 +65,13 @@ function sanitizeGuidePayload(raw, scientificName, commonName, source) {
   const hb = raw.growingBasics || {};
   const habitatType = ['outdoor', 'indoor_pot', 'both'].includes(hb.habitatType) ? hb.habitatType : 'outdoor';
 
-  const safeSci = scrubSafetyText(String(raw.scientificName || scientificName).trim(), scientificName).slice(0, 140);
-  const safeKor = scrubSafetyText(
-    String(raw.koreanName || commonName || scientificName).trim(),
-    scientificName,
-  ).slice(0, 100);
+  const safeSciInput = scrubSafetyText(String(scientificName || '').trim(), 'Plantae') || 'Plantae';
+  const safeKorInput =
+    scrubSafetyText(String(commonName || '').trim(), '') ||
+    (containsForbiddenClaim(safeSciInput) ? '야외 관찰 식물' : safeSciInput);
+
+  const safeSci = scrubSafetyText(String(raw.scientificName || safeSciInput).trim(), safeSciInput).slice(0, 140);
+  const safeKor = scrubSafetyText(String(raw.koreanName || safeKorInput).trim(), safeKorInput).slice(0, 100);
   const safeFam = scrubSafetyText(String(raw.familyKorean || '식물 분류 확인 중').trim(), '식물 분류 확인 중').slice(
     0,
     80,
@@ -170,7 +172,7 @@ async function fetchGeminiJson({ geminiKey, systemInstruction, userPayload, fetc
 }
 
 /**
- * @param {{scientificName:string,commonName?:string,geminiKey?:string,cacheStore?:any,fetcher?:typeof fetch,allowCommonNameForPrompt?:boolean}} input
+ * @param {{scientificName:string,commonName?:string,geminiKey?:string,cacheStore?:any,fetcher?:typeof fetch,allowCommonNameForPrompt?:boolean,consumeGeminiBudget?:() => boolean}} input
  */
 export async function generateSpeciesGuide({
   scientificName,
@@ -179,6 +181,7 @@ export async function generateSpeciesGuide({
   cacheStore = null,
   fetcher = fetch,
   allowCommonNameForPrompt = false,
+  consumeGeminiBudget = () => true,
 }) {
   const curated = findCuratedGuide(scientificName, commonName);
   if (curated) {
@@ -189,12 +192,14 @@ export async function generateSpeciesGuide({
   const cached = cacheStore?.getCachedGuide?.(scientificName);
   if (cached) return cached;
 
-  if (geminiKey) {
+  if (geminiKey && consumeGeminiBudget()) {
     try {
+      const safeScientificInput = scrubSafetyText(String(scientificName || '').trim(), 'Plantae') || 'Plantae';
+      const safeReferenceName = commonName ? scrubSafetyText(String(commonName).trim(), '') : '';
       const userPayload = {
         task: 'generate_botanical_guide_json',
-        scientificName,
-        ...(allowCommonNameForPrompt && commonName ? { referenceName: commonName } : {}),
+        scientificName: safeScientificInput,
+        ...(allowCommonNameForPrompt && safeReferenceName ? { referenceName: safeReferenceName } : {}),
         schemaKeys: [
           'scientificName',
           'koreanName',
@@ -226,7 +231,7 @@ export async function generateSpeciesGuide({
 }
 
 /**
- * @param {{scientificName:string,commonName?:string,question:string,guide?:any,geminiKey?:string,cacheStore?:any,fetcher?:typeof fetch}} input
+ * @param {{scientificName:string,commonName?:string,question:string,guide?:any,geminiKey?:string,cacheStore?:any,fetcher?:typeof fetch,consumeGeminiBudget?:() => boolean}} input
  */
 export async function answerSpeciesQuestion({
   scientificName,
@@ -236,8 +241,13 @@ export async function answerSpeciesQuestion({
   geminiKey = '',
   cacheStore = null,
   fetcher = fetch,
+  consumeGeminiBudget = () => true,
 }) {
-  if (isSafetyRestrictedQuestion(question)) {
+  if (
+    isSafetyRestrictedQuestion(question) ||
+    containsForbiddenClaim(scientificName) ||
+    (commonName && containsForbiddenClaim(commonName))
+  ) {
     return speciesAskResponseSchema.parse({
       answer: SAFETY_BLOCKED_ANSWER,
       source: 'safety-policy',
@@ -250,9 +260,17 @@ export async function answerSpeciesQuestion({
   }
 
   const resolvedGuide =
-    guide || (await generateSpeciesGuide({ scientificName, commonName, geminiKey, cacheStore, fetcher }));
+    guide ||
+    (await generateSpeciesGuide({
+      scientificName,
+      commonName,
+      geminiKey,
+      cacheStore,
+      fetcher,
+      consumeGeminiBudget,
+    }));
 
-  if (geminiKey) {
+  if (geminiKey && consumeGeminiBudget()) {
     try {
       const answerText = await fetchGeminiJson({
         geminiKey,
@@ -300,6 +318,15 @@ export async function answerSpeciesQuestion({
     matchedAnswer = `${resolvedGuide.koreanName}의 계절 이야기예요.\n${resolvedGuide.seasonStory}`;
   } else {
     matchedAnswer = `${resolvedGuide.koreanName}(${resolvedGuide.scientificName})의 핵심 관찰 단서예요.\n• ${resolvedGuide.keyFeatures.join('\n• ')}`;
+  }
+
+  if (containsForbiddenClaim(matchedAnswer) || isSafetyRestrictedQuestion(matchedAnswer)) {
+    return speciesAskResponseSchema.parse({
+      answer: SAFETY_BLOCKED_ANSWER,
+      source: 'safety-policy',
+      blockedBySafety: true,
+      followUpSuggestions: resolvedGuide.suggestedQuestions.slice(0, 2),
+    });
   }
 
   return speciesAskResponseSchema.parse({

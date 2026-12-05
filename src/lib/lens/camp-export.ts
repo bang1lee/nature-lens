@@ -5,6 +5,7 @@ import {
   type Backup,
   type Observation,
 } from '../domain';
+import { preparePhoto } from '../image';
 import { createCampCard, resolveCampPhotoUrl } from './camp-client';
 import {
   CAMP_CODE_RE,
@@ -126,6 +127,24 @@ export function buildCampBackupPayload(
 ): CampBoardBackup {
   const exportedAt = (options?.now ?? new Date()).toISOString();
   const visible = resolveSlideDeck(cards);
+  assertSafeBackupText([
+    board.title,
+    board.location,
+    ...board.teams,
+    ...board.missions.flatMap((m) => [m.id, m.title, m.prompt]),
+  ]);
+  for (const card of visible) {
+    assertSafeBackupText([
+      card.speciesKorean,
+      card.scientificName,
+      card.note,
+      card.oneWord,
+      card.teamName,
+      card.missionId,
+      card.authorName,
+      ...card.comments.flatMap((c) => [c.authorName, c.text]),
+    ]);
+  }
 
   return campBoardBackupSchema.parse({
     version: 1,
@@ -199,7 +218,12 @@ export function parseCampBackupJson(rawText: string): CampBoardBackup {
   }
 
   const backup = parsed.data;
-  assertSafeBackupText([backup.board.title, backup.board.location, ...backup.board.teams]);
+  assertSafeBackupText([
+    backup.board.title,
+    backup.board.location,
+    ...backup.board.teams,
+    ...backup.board.missions.flatMap((m) => [m.id, m.title, m.prompt]),
+  ]);
   for (const card of backup.cards) {
     assertSafeBackupText([
       card.speciesKorean,
@@ -207,6 +231,7 @@ export function parseCampBackupJson(rawText: string): CampBoardBackup {
       card.note,
       card.oneWord,
       card.teamName,
+      card.missionId,
       card.authorName,
       ...(card.comments?.flatMap((c) => [c.authorName, c.text]) || []),
     ]);
@@ -295,12 +320,28 @@ function makeCardDedupKey(card: {
   oneWord?: string;
 }): string {
   return [
-    card.teamName.trim(),
-    card.missionId.trim(),
-    card.speciesKorean.trim(),
-    card.note.trim(),
-    (card.oneWord || '').trim(),
+    card.teamName.normalize('NFC').trim(),
+    card.missionId.normalize('NFC').trim(),
+    card.speciesKorean.normalize('NFC').trim(),
+    card.note.normalize('NFC').trim(),
+    (card.oneWord || '').normalize('NFC').trim(),
   ].join('|');
+}
+
+async function scrubBackupCardPhotoForImport(photoUrl: string): Promise<string> {
+  if (!photoUrl.startsWith('data:image/')) return photoUrl;
+  if (
+    typeof Image === 'undefined' ||
+    typeof document === 'undefined' ||
+    typeof File === 'undefined' ||
+    typeof createImageBitmap === 'undefined'
+  ) {
+    return photoUrl;
+  }
+  const blob = dataUrlToBlob(photoUrl);
+  const mime = normalizeImageMime(blob.type);
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  return preparePhoto(new File([blob], `camp-import.${ext}`, { type: mime }));
 }
 
 export async function importCampBackupCards(options: {
@@ -320,11 +361,12 @@ export async function importCampBackupCards(options: {
       skipped += 1;
       continue;
     }
+    const cleanPhoto = await scrubBackupCardPhotoForImport(card.photoUrl);
     await createCampCard(
       options.endpoint,
       options.targetClassCode,
       {
-        photo: card.photoUrl,
+        photo: cleanPhoto,
         teamName: card.teamName,
         missionId: card.missionId,
         speciesKorean: card.speciesKorean,

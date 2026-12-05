@@ -159,6 +159,7 @@ export default function CampAlbumModal({
           : `이미 모두 들어 있는 카드예요 (${result.skipped}장 건너뜀).`,
       );
     } catch (e) {
+      await Promise.resolve(onImported()).catch(() => {});
       setErrorMessage(e instanceof Error ? e.message : 'JSON 백업 파일을 불러오지 못했어요.');
     } finally {
       setBusy(null);
@@ -368,7 +369,13 @@ export default function CampAlbumModal({
                 return (
                   <article key={card.id} className="nl2-album-entry">
                     <div className="nl2-album-entry-media">
-                      <img src={resolveCampPhotoUrl(card.photoUrl, endpoint)} alt={card.speciesKorean} />
+                      <img
+                        src={resolveCampPhotoUrl(card.photoUrl, endpoint)}
+                        alt={card.speciesKorean}
+                        crossOrigin={
+                          card.photoUrl.startsWith('/lens/camp/photo/') && Boolean(endpoint) ? 'anonymous' : undefined
+                        }
+                      />
                       <span className="nl2-album-index">{String(index + 1).padStart(2, '0')}</span>
                     </div>
                     <div className="nl2-album-entry-body">

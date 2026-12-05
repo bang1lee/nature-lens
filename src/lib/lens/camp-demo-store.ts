@@ -8,6 +8,7 @@ import {
   PRESET_CAMP_BOARDS,
   campBoardResponseSchema,
   campBoardSummarySchema,
+  campCardCreateSchema,
   campCardSchema,
   containsPersonalContact,
   normalizeCampCode,
@@ -292,37 +293,51 @@ export async function createDemoCampCard(
   actor: { id: string; displayName: string },
 ): Promise<CampCard> {
   const classCode = normalizeCampCode(rawCode);
-  assertSafeCampFields([input.speciesKorean, input.scientificName || '', input.note, input.oneWord || '', input.teamName]);
+  const parsed = campCardCreateSchema.parse({
+    ...input,
+    scientificName: input.scientificName || 'Plantae',
+    oneWord: input.oneWord || '',
+  });
+  assertSafeCampFields([
+    actor.displayName,
+    parsed.speciesKorean,
+    parsed.scientificName,
+    parsed.note,
+    parsed.oneWord,
+    parsed.teamName,
+    parsed.missionId,
+  ]);
+
+  const now = new Date().toISOString();
+  const card: StoredDemoCard = {
+    id: crypto.randomUUID(),
+    classCode,
+    authorOwnerId: actor.id,
+    authorName: actor.displayName.normalize('NFC').trim(),
+    teamName: parsed.teamName.normalize('NFC'),
+    missionId: parsed.missionId.normalize('NFC'),
+    speciesKorean: parsed.speciesKorean.normalize('NFC'),
+    scientificName: (parsed.scientificName || 'Plantae').normalize('NFC'),
+    photoUrl: parsed.photo,
+    note: parsed.note.normalize('NFC'),
+    oneWord: parsed.oneWord.normalize('NFC'),
+    pinned: false,
+    hidden: false,
+    comments: [],
+    storageMode: 'browser-demo',
+    reactionActors: { sprout: [], eye: [], sparkle: [], heart: [] },
+    createdAt: now,
+    updatedAt: now,
+  };
+  const publicCard = toPublicCard(card, actor.id);
 
   const db = await openCampDemoDb();
   try {
     const board = await db.get(BOARD_STORE, classCode);
     if (!board) throw new Error('등록된 반 코드를 찾지 못했어요.');
-
-    const now = new Date().toISOString();
-    const card: StoredDemoCard = {
-      id: crypto.randomUUID(),
-      classCode,
-      authorOwnerId: actor.id,
-      authorName: actor.displayName,
-      teamName: input.teamName.trim(),
-      missionId: input.missionId.trim(),
-      speciesKorean: input.speciesKorean.trim(),
-      scientificName: (input.scientificName || 'Plantae').trim(),
-      photoUrl: input.photo,
-      note: input.note.trim(),
-      oneWord: (input.oneWord || '').trim(),
-      pinned: false,
-      hidden: false,
-      comments: [],
-      storageMode: 'browser-demo',
-      reactionActors: { sprout: [], eye: [], sparkle: [], heart: [] },
-      createdAt: now,
-      updatedAt: now,
-    };
     await db.put(CARD_STORE, card);
     notifyCampSync(classCode);
-    return toPublicCard(card, actor.id);
+    return publicCard;
   } finally {
     db.close();
   }
@@ -356,7 +371,7 @@ export async function addDemoCampComment(
 ): Promise<CampCard> {
   const trimmed = text.trim();
   if (!trimmed) throw new Error('댓글 내용을 입력해 주세요.');
-  assertSafeCampFields([trimmed]);
+  assertSafeCampFields([trimmed, actor.displayName]);
 
   const db = await openCampDemoDb();
   try {
@@ -368,7 +383,7 @@ export async function addDemoCampComment(
       {
         id: crypto.randomUUID(),
         authorOwnerId: actor.id,
-        authorName: actor.displayName,
+        authorName: actor.displayName.normalize('NFC').trim(),
         text: trimmed,
         createdAt: now,
       },

@@ -277,7 +277,7 @@ describe('Lens V2 gateway routes (/lens/*)', () => {
       );
       expect(blockedDirect.status).toBe(429);
 
-      // When trustProxy is explicitly enabled, forwarded client IP is honored instead of exhausted peerIp
+      // When trustProxy is explicitly enabled ('standard' mode), CF-Connecting-IP is ignored and rightmost XFF IP is used
       const gwTrusted = createGateway(
         { ...baseCfg, trustProxy: true },
         { authenticate: async () => null, ledger, vault },
@@ -288,7 +288,8 @@ describe('Lens V2 gateway routes (/lens/*)', () => {
           headers: {
             Origin: origin,
             'Content-Type': 'application/json',
-            'X-Forwarded-For': '203.0.113.88',
+            'CF-Connecting-IP': '203.0.113.1',
+            'X-Forwarded-For': '203.0.113.2, 198.51.100.88',
           },
           body: JSON.stringify({ displayName: '프록시손님' }),
         }),

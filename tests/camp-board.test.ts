@@ -1162,4 +1162,270 @@ describe('M6 camp-to-studio safe export and library bridge', () => {
     expect(campObs).toHaveLength(2);
     expect(campObs.every((o) => o.status === 'draft' && o.consent === false && o.noPeople === false)).toBe(true);
   });
+
+  it('M8 security & queue hardening: hides hidden photo, blocks PII displayName, locks brute-force PIN, skips permanent queue errors, normalizes NFC import dedup', async () => {
+    const dir = makeDir();
+    const ledger = new QuotaLedger(':memory:');
+    const vault = new LensVaultStore(dir, { guestSecret: 'm8-camp-sec-secret-0123456789abcdef' });
+    const camp = new LensCampStore(dir);
+    const origin = 'http://127.0.0.1:3155';
+    const dataPhoto = await makeExifLadenJpegDataUrl();
+
+    try {
+      const gw = createGateway(
+        {
+          enabled: true,
+          origins: [origin],
+          keys: { plant: 'dummy' },
+          policyUrl: 'https://example.org/policy',
+          demoIdentify: true,
+          guestNameAuthEnabled: true,
+        },
+        { authenticate: async () => null, ledger, vault, camp, sanitize: sanitizePhoto },
+      );
+
+      // 1) Guest displayName with PII or safety claim rejected at issuance (400)
+      for (const badName of ['민준010-1234-5678', 'kid@school.kr', '먹어도되는풀']) {
+        const res = await gw(
+          new Request('http://gw.test/lens/session/guest', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: badName }),
+          }),
+        );
+        expect(res.status).toBe(400);
+      }
+
+      const validUser = await (
+        await gw(
+          new Request('http://gw.test/lens/session/guest', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: '오흥리탐험가' }),
+          }),
+        )
+      ).json();
+
+      // 2) Hidden card photo blocked (404) & visible photo serves CORP + no-store
+      const postedRes = await gw(
+        new Request('http://gw.test/lens/camp/boards/NL-KIDS-01/cards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${validUser.token}`,
+          },
+          body: JSON.stringify({
+            photo: dataPhoto,
+            teamName: '1조 소나무',
+            missionId: 'leaf-shape',
+            speciesKorean: '소나무',
+            scientificName: 'Pinus densiflora',
+            note: '공개 사진 테스트 카드',
+            oneWord: '#솔잎',
+          }),
+        }),
+      );
+      expect(postedRes.status).toBe(201);
+      const { card } = await postedRes.json();
+
+      const visiblePhoto = await gw(new Request(`http://gw.test${card.photoUrl}`, { headers: { Origin: origin } }));
+      expect(visiblePhoto.status).toBe(200);
+      expect(visiblePhoto.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+      expect(visiblePhoto.headers.get('cache-control')).toBe('private, no-store');
+
+      const hideRes = await gw(
+        new Request(`http://gw.test/lens/camp/cards/${card.id}/moderate`, {
+          method: 'PATCH',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teacherPin: '2026', hidden: true }),
+        }),
+      );
+      expect(hideRes.status).toBe(200);
+
+      const hiddenPhoto = await gw(new Request(`http://gw.test${card.photoUrl}`, { headers: { Origin: origin } }));
+      expect(hiddenPhoto.status).toBe(404);
+
+      // 3) Store-level displayName PII guard on card & comment
+      expect(() =>
+        camp.createCard({
+          classCode: 'NL-KIDS-01',
+          actor: { id: 'guest:bad', displayName: '연락01099998888' },
+          teamName: '1조 소나무',
+          missionId: 'leaf-shape',
+          speciesKorean: '소나무',
+          scientificName: 'Pinus densiflora',
+          presetPhotoPath: '/lens-plants/pine.jpg',
+          note: '이름 사각지대 차단 테스트',
+        }),
+      ).toThrow('personal-contact-blocked');
+
+      // 4) Board-scoped brute-force lock after 8 wrong teacher PINs
+      for (let i = 0; i < 8; i += 1) {
+        const wrongPin = await gw(
+          new Request('http://gw.test/lens/camp/boards/GREEN-07/teacher-view', {
+            method: 'POST',
+            headers: {
+              Origin: origin,
+              'Content-Type': 'application/json',
+              'X-Forwarded-For': `198.51.100.${i + 1}`,
+            },
+            body: JSON.stringify({ teacherPin: '9999' }),
+          }),
+          { peerIp: `198.51.100.${i + 1}` },
+        );
+        expect(wrongPin.status).toBe(403);
+      }
+      const lockedRes = await gw(
+        new Request('http://gw.test/lens/camp/boards/GREEN-07/teacher-view', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ teacherPin: '2026' }),
+        }),
+        { peerIp: '198.51.100.250' },
+      );
+      expect(lockedRes.status).toBe(429);
+      expect((await lockedRes.json()).error).toBe('teacher-pin-locked');
+
+      for (const malformedCode of ['GREEN-07_', 'GREEN-07!', 'GREEN-07.']) {
+        const invalidRes = await gw(
+          new Request(`http://gw.test/lens/camp/boards/${encodeURIComponent(malformedCode)}/teacher-view`, {
+            method: 'POST',
+            headers: {
+              Origin: origin,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ teacherPin: '2026' }),
+          }),
+          { peerIp: '198.51.100.251' },
+        );
+        expect(invalidRes.status).toBe(400);
+        expect((await invalidRes.json()).error).toBe('invalid-request');
+      }
+
+      for (const normalizedVariant of ['green-07', 'GREEN-07%20']) {
+        const stillLockedRes = await gw(
+          new Request(`http://gw.test/lens/camp/boards/${normalizedVariant}/teacher-view`, {
+            method: 'POST',
+            headers: {
+              Origin: origin,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ teacherPin: '2026' }),
+          }),
+          { peerIp: '198.51.100.252' },
+        );
+        expect(stillLockedRes.status).toBe(429);
+        expect((await stillLockedRes.json()).error).toBe('teacher-pin-locked');
+      }
+
+      for (let i = 0; i < 9; i += 1) {
+        const missingBoardRes = await gw(
+          new Request('http://gw.test/lens/camp/boards/NO-SUCH-99/teacher-view', {
+            method: 'POST',
+            headers: {
+              Origin: origin,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ teacherPin: '9999' }),
+          }),
+          { peerIp: `198.51.100.${180 + i}` },
+        );
+        expect(missingBoardRes.status).toBe(403);
+        expect((await missingBoardRes.json()).error).toBe('teacher-pin-denied');
+      }
+
+      // 5) Offline queue marks 4xx as permanentError and skips auto-retry until includePermanent: true
+      const permItem = await enqueuePendingCampCard(
+        'NL-FIELD-01',
+        {
+          photo: '/lens-plants/maple.jpg',
+          teamName: '2조 참나무',
+          missionId: 'leaf-shape',
+          speciesKorean: '단풍나무',
+          scientificName: 'Acer palmatum',
+          note: '영구 오류 분리 테스트',
+          oneWord: '#단풍',
+        },
+        validUser,
+      );
+      const mockFail400 = async () => {
+        throw new CampApiError('입력 검증 오류', 400);
+      };
+      const firstFlush = await flushPendingCampCards({
+        endpoint: null,
+        classCode: 'NL-FIELD-01',
+        session: validUser,
+        createCardImpl: mockFail400,
+      });
+      expect(firstFlush.failed).toBe(1);
+      const queuedAfter = await listPendingCampCards('NL-FIELD-01', validUser.ownerId);
+      expect(queuedAfter.find((q) => q.id === permItem.id)?.permanentError).toBe(true);
+
+      let calledInAuto = 0;
+      await flushPendingCampCards({
+        endpoint: null,
+        classCode: 'NL-FIELD-01',
+        session: validUser,
+        createCardImpl: async () => {
+          calledInAuto += 1;
+          return (await mockFail400()) as never;
+        },
+      });
+      expect(calledInAuto).toBe(0);
+
+      let calledInManual = 0;
+      await flushPendingCampCards({
+        endpoint: null,
+        classCode: 'NL-FIELD-01',
+        session: validUser,
+        includePermanent: true,
+        createCardImpl: async () => {
+          calledInManual += 1;
+          throw new CampApiError('여전히 오류', 400);
+        },
+      });
+      expect(calledInManual).toBe(1);
+
+      // 6) NFD vs NFC normalization idempotency in backup import
+      const board = await loadDemoCampBoard('NL-KIDS-01', validUser.ownerId);
+      const nfdNote = '사과나무\u1100\u1161'.normalize('NFD');
+      const existingNfc = makeMockCard({
+        id: 'nfc-1',
+        teamName: '1조 소나무'.normalize('NFC'),
+        missionId: 'leaf-shape',
+        speciesKorean: '소나무'.normalize('NFC'),
+        note: nfdNote.normalize('NFC'),
+        oneWord: '#한글정규화'.normalize('NFC'),
+      });
+      const backupNfd = parseCampBackupJson(
+        JSON.stringify(
+          buildCampBackupPayload(board.board, [
+            {
+              ...existingNfc,
+              teamName: existingNfc.teamName.normalize('NFD'),
+              speciesKorean: existingNfc.speciesKorean.normalize('NFD'),
+              note: nfdNote,
+              oneWord: existingNfc.oneWord.normalize('NFD'),
+            },
+          ]),
+        ),
+      );
+      const deduped = await importCampBackupCards({
+        endpoint: null,
+        targetClassCode: 'NL-KIDS-01',
+        existingCards: [existingNfc],
+        backup: backupNfd,
+        session: validUser,
+      });
+      expect(deduped).toEqual({ imported: 0, skipped: 1 });
+    } finally {
+      ledger.close();
+      vault.close();
+      camp.close();
+    }
+  });
 });

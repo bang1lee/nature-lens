@@ -213,13 +213,32 @@ describe('M7 실서비스 프리플라이트 및 운영 정합성 검증', () =>
       expect(findCheck(res, 'allowed-origins')?.status).toBe('missing-or-invalid');
     }
 
-    // 7) NEXT_PUBLIC_* 비밀 유출 차단 (SUPABASE_PUBLISHABLE_KEY는 예외)
+    // 7) NEXT_PUBLIC_* 비밀 유출 차단 (SUPABASE_PUBLISHABLE_KEY에 secret/service_role 오설정도 차단)
     const leakedSecret = evaluatePreflight(
       makeValidProdEnv({ NEXT_PUBLIC_PLANTNET_API_KEY: 'oops-leaked' }),
       { rootDir: ROOT },
     );
     expect(leakedSecret.pagesReady).toBe(false);
     expect(findCheck(leakedSecret, 'pages-no-secret-in-public')?.status).toBe('missing-or-invalid');
+
+    const leakedServiceKey = evaluatePreflight(
+      makeValidProdEnv({
+        SUPABASE_PUBLISHABLE_KEY: 'sb_secret_leaked_key_0123456789',
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_leaked_key_0123456789',
+      }),
+      { rootDir: ROOT },
+    );
+    expect(leakedServiceKey.pagesReady).toBe(false);
+    expect(findCheck(leakedServiceKey, 'pages-no-secret-in-public')?.status).toBe('missing-or-invalid');
+    expect(findCheck(leakedServiceKey, 'web-auth-key')?.status).toBe('missing-or-invalid');
+
+    // --scope=lens 단독 실행 시 lens-plant-provider-key 누락 차단
+    const lensMissingPlantKey = evaluatePreflight(
+      makeValidProdEnv({ PLANTNET_API_KEY: undefined }),
+      { rootDir: ROOT, scope: 'lens' },
+    );
+    expect(lensMissingPlantKey.lensReady).toBe(false);
+    expect(findCheck(lensMissingPlantKey, 'lens-plant-provider-key')?.status).toBe('missing-or-invalid');
 
     // 8) NEXT_PUBLIC_BASE_PATH 검증
     for (const badBase of ['nature-lens', '/nature-lens/']) {

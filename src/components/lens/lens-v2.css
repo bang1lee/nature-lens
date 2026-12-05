@@ -44,6 +44,10 @@
   outline-offset: 2px;
 }
 
+body:has(.nl2-root) > .skip-link {
+  display: none;
+}
+
 .nl2-skip-link {
   position: absolute;
   width: 1px;
@@ -400,8 +404,12 @@
   color: var(--nl2-soft-green);
   font-size: 13px;
   font-weight: 600;
+  min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   white-space: nowrap;
 }
 
@@ -1078,6 +1086,12 @@
   font: inherit;
   font-size: 16px;
   padding: 12px 14px;
+}
+
+.nl2-root input::placeholder,
+.nl2-root textarea::placeholder {
+  color: #8fa899;
+  opacity: 1;
 }
 
 .nl2-note-actions {
@@ -2635,6 +2649,35 @@
   font-size: 13px;
 }
 
+.nl2-camp.is-kids-mode .nl2-comment-list li {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.nl2-camp.is-kids-mode .nl2-comment-toggle {
+  font-size: 14px;
+}
+
+.nl2-camp.is-kids-mode .nl2-padlet-head small {
+  font-size: 12.5px;
+}
+
+.nl2-padlet-hidden-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  background: var(--nl2-surface);
+  color: var(--nl2-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* 2-Step Create Room Wizard */
 .nl2-wizard-steps {
   display: grid;
@@ -2942,6 +2985,8 @@
 
 .nl2-present-nav button {
   min-width: 104px;
+  width: auto;
+  flex-shrink: 0;
 }
 
 .nl2-present-counter {
@@ -2949,6 +2994,8 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--nl2-glow);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .nl2-album-toolbar {
@@ -3229,6 +3276,11 @@
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
   body:has(.nl2-album-sheet) .nl2-desktop-guide,
   body:has(.nl2-album-sheet) .nl2-header,
   body:has(.nl2-album-sheet) .nl2-dock,
@@ -3242,6 +3294,7 @@
   body:has(.nl2-album-sheet) .nl2-root,
   body:has(.nl2-album-sheet) .nl2-shell,
   body:has(.nl2-album-sheet) .nl2-main,
+  body:has(.nl2-album-sheet) .nl2-camp,
   body:has(.nl2-album-sheet) .nl2-album-backdrop,
   body:has(.nl2-album-sheet) .nl2-album-dialog {
     position: static !important;
@@ -3261,9 +3314,20 @@
   .nl2-album-sheet {
     background: #ffffff !important;
     color: #102419 !important;
-    padding: 12mm !important;
+    padding: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
+  }
+
+  .nl2-album-index,
+  .nl2-album-stats > div,
+  .nl2-album-entry-tags span.is-pinned-tag {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .nl2-album-index {
+    border: 1px solid #102419;
   }
 
   .nl2-album-cover {
@@ -3546,17 +3610,20 @@
 .nl2-toast {
   position: fixed;
   bottom: 92px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 16px;
+  right: 16px;
+  width: fit-content;
+  max-width: min(398px, calc(100vw - 32px));
+  margin-inline: auto;
   z-index: 60;
   background: var(--nl2-surface-2);
   border: 1px solid var(--nl2-key);
   color: var(--nl2-ink);
-  padding: 11px 18px;
-  border-radius: 999px;
+  padding: 11px 16px;
+  border-radius: 16px;
   font-size: 13px;
   font-weight: 500;
-  max-width: calc(100vw - 32px);
+  text-align: center;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
