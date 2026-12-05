@@ -30,8 +30,8 @@ type Props = {
 
 const SOURCE_BADGES: Record<SpeciesGuide['source'], string> = {
   'curated-catalog': '뉴리프 검증 도감',
-  'gemini-live': 'Gemini 실시간 해설',
-  'gemini-cached': 'AI 검증 캐시 해설',
+  'gemini-live': 'AI 생성 해설 · Gemini',
+  'gemini-cached': 'AI 생성 해설 · 캐시',
   'fallback-catalog': '기본 생태 안내',
 };
 
@@ -86,14 +86,20 @@ export default function SpeciesDeepDive({ guide, endpoint }: Props) {
   }
 
   const askedSet = new Set(qaHistory.map((item) => item.question));
+  const isAiGeneratedGuide = guide.source === 'gemini-live' || guide.source === 'gemini-cached';
 
   return (
     <div className="nl2-deep-dive">
       <div className="nl2-guide-meta">
-        <span className="nl2-source-pill">
-          <Sparkles size={13} aria-hidden="true" />
-          {SOURCE_BADGES[guide.source]}
-        </span>
+        <div className="nl2-guide-meta-badges">
+          <span className="nl2-source-pill">
+            <Sparkles size={13} aria-hidden="true" />
+            {SOURCE_BADGES[guide.source]}
+          </span>
+          <span className="nl2-ai-badge">
+            {isAiGeneratedGuide ? 'AI 생성 · 안내 참고' : 'AI 안내 참고'}
+          </span>
+        </div>
         <span className="nl2-tagline">{guide.tagline}</span>
       </div>
 
@@ -171,10 +177,13 @@ export default function SpeciesDeepDive({ guide, endpoint }: Props) {
       </section>
 
       <section className="nl2-guide-section nl2-qa-section" aria-labelledby="nl2-qa-heading">
-        <h2 id="nl2-qa-heading">
-          <MessageCircle size={18} aria-hidden="true" />
-          이 식물 더 물어보기
-        </h2>
+        <div className="nl2-section-head nl2-section-wrap">
+          <h2 id="nl2-qa-heading">
+            <MessageCircle size={18} aria-hidden="true" />
+            이 식물 더 물어보기
+          </h2>
+          <span className="nl2-ai-badge">AI 안내 참고</span>
+        </div>
         <p className="nl2-qa-sub">잎 모양, 구별 팁, 계절 특징 등 궁금한 점을 물어보세요.</p>
         <div className="nl2-chip-row">
           {guide.suggestedQuestions.map((q) => (
@@ -231,7 +240,14 @@ export default function SpeciesDeepDive({ guide, endpoint }: Props) {
                   <p>{item.question}</p>
                 </div>
                 <div className={`nl2-qa-a ${item.response.blockedBySafety ? 'is-safety' : ''}`}>
-                  <span>{item.response.blockedBySafety ? '안전 안내' : guide.koreanName}</span>
+                  <div className="nl2-qa-a-head">
+                    <span>{item.response.blockedBySafety ? '안전 안내' : guide.koreanName}</span>
+                    {!item.response.blockedBySafety && (
+                      <small className="nl2-qa-ai-tag">
+                        {item.response.source === 'gemini-live' ? 'AI 생성 답변' : 'AI 안내 참고'}
+                      </small>
+                    )}
+                  </div>
                   <p>{item.response.answer}</p>
                 </div>
               </div>
@@ -248,7 +264,13 @@ export default function SpeciesDeepDive({ guide, endpoint }: Props) {
 
       <div className="nl2-safety-footer">
         <ShieldAlert size={16} aria-hidden="true" />
-        <p>{guide.safetyNotice}</p>
+        <div className="nl2-safety-footer-copy">
+          <p>{guide.safetyNotice}</p>
+          <p className="nl2-ai-disclosure">
+            AI 안내 참고 (인공지능 기본법 제31조): 식물 이름 추천·AI 해설 및 질의응답은 인공지능이 생성한 참고 정보이며,
+            현장 관찰과 공인 도감을 함께 확인해 주세요.
+          </p>
+        </div>
       </div>
     </div>
   );

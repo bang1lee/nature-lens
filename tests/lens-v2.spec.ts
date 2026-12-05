@@ -140,6 +140,10 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   const heroNaturalWidth = await page.locator('.nl2-hero-photo').evaluate((img: HTMLImageElement) => img.naturalWidth);
   expect(heroNaturalWidth).toBeGreaterThan(100);
 
+  // M5: AI Basic Act Article 31 disclosure badges & safety notice visible
+  await expect(page.locator('.nl2-guide-meta-badges').getByText('AI 안내 참고')).toBeVisible();
+  await expect(page.getByText(/인공지능 기본법 제31조/)).toBeVisible();
+
   await auditScreen(page, 'result-deepdive');
   await snap(page, '03-result-deepdive.png');
 

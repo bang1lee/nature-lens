@@ -20,6 +20,8 @@ import {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CARDS_PER_BOARD = 200;
 const MAX_COMMENTS_PER_CARD = 100;
+const DEFAULT_MAX_TOTAL_PHOTO_BYTES = 512 * 1024 * 1024;
+const DEFAULT_MAX_BOARDS = 500;
 
 function hashPin(pin, salt) {
   return scryptSync(String(pin || '').trim(), salt, 32).toString('hex');
@@ -38,10 +40,18 @@ function assertSafeCampText(fields) {
 }
 
 export class LensCampStore {
-  constructor(vaultDir) {
+  constructor(
+    vaultDir,
+    { maxTotalPhotoBytes = DEFAULT_MAX_TOTAL_PHOTO_BYTES, maxBoards = DEFAULT_MAX_BOARDS } = {},
+  ) {
     mkdirSync(vaultDir, { recursive: true, mode: 0o700 });
     this.photosDir = join(vaultDir, 'camp-photos');
     mkdirSync(this.photosDir, { recursive: true, mode: 0o700 });
+    this.maxTotalPhotoBytes =
+      Number.isFinite(maxTotalPhotoBytes) && maxTotalPhotoBytes > 0
+        ? maxTotalPhotoBytes
+        : DEFAULT_MAX_TOTAL_PHOTO_BYTES;
+    this.maxBoards = Number.isFinite(maxBoards) && maxBoards > 0 ? maxBoards : DEFAULT_MAX_BOARDS;
     this.db = new DatabaseSync(join(vaultDir, 'camp.sqlite'));
     this.db.exec(`
       PRAGMA journal_mode = WAL;
@@ -76,6 +86,7 @@ export class LensCampStore {
         photo_mode TEXT NOT NULL,
         preset_photo_path TEXT,
         photo_sha256 TEXT,
+        photo_bytes INTEGER NOT NULL DEFAULT 0,
         note TEXT NOT NULL,
         one_word TEXT NOT NULL,
         pinned INTEGER NOT NULL DEFAULT 0,
@@ -103,6 +114,10 @@ export class LensCampStore {
       CREATE INDEX IF NOT EXISTS idx_camp_comments_card
         ON camp_comments(card_id, created_at ASC);
     `);
+    const cardCols = this.db.prepare('PRAGMA table_info(camp_cards)').all().map((c) => c.name);
+    if (!cardCols.includes('photo_bytes')) {
+      this.db.exec('ALTER TABLE camp_cards ADD COLUMN photo_bytes INTEGER NOT NULL DEFAULT 0');
+    }
     this.#seedPresetsOnce();
   }
 
@@ -310,6 +325,10 @@ export class LensCampStore {
 
     const existing = this.db.prepare('SELECT class_code FROM camp_boards WHERE class_code = ?').get(code);
     if (existing) throw new Error('class-code-taken');
+    const totalBoards = this.db.prepare('SELECT count(*) AS n FROM camp_boards').get();
+    if (Number(totalBoards?.n ?? 0) >= this.maxBoards) {
+      throw new Error('board-quota-exceeded');
+    }
 
     const now = new Date().toISOString();
     const salt = randomBytes(16).toString('hex');
@@ -381,6 +400,12 @@ export class LensCampStore {
       let storedPresetPath = presetPhotoPath || null;
 
       if (jpegBuffer) {
+        const bytesRow = this.db
+          .prepare('SELECT COALESCE(SUM(photo_bytes), 0) AS total FROM camp_cards')
+          .get();
+        if (Number(bytesRow?.total ?? 0) + jpegBuffer.byteLength > this.maxTotalPhotoBytes) {
+          throw new Error('storage-quota-exceeded');
+        }
         photoMode = 'file';
         storedPresetPath = null;
         photoSha256 = createHash('sha256').update(jpegBuffer).digest('hex');
@@ -392,8 +417,8 @@ export class LensCampStore {
       this.db
         .prepare(
           `INSERT INTO camp_cards
-           (id, class_code, author_owner_id, author_name, team_name, mission_id, species_korean, scientific_name, photo_mode, preset_photo_path, photo_sha256, note, one_word, pinned, hidden, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+           (id, class_code, author_owner_id, author_name, team_name, mission_id, species_korean, scientific_name, photo_mode, preset_photo_path, photo_sha256, photo_bytes, note, one_word, pinned, hidden, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
         )
         .run(
           id,
@@ -407,6 +432,7 @@ export class LensCampStore {
           photoMode,
           storedPresetPath,
           photoSha256,
+          jpegBuffer ? jpegBuffer.byteLength : 0,
           note,
           oneWord,
           now,
@@ -545,6 +571,19 @@ export class LensCampStore {
       rmSync(this.#photoFilePath(cleanId), { force: true });
     }
     return true;
+  }
+
+  getStorageUsage() {
+    const bytesRow = this.db
+      .prepare('SELECT COALESCE(SUM(photo_bytes), 0) AS totalBytes, count(*) AS totalCards FROM camp_cards')
+      .get();
+    const boardsRow = this.db.prepare('SELECT count(*) AS totalBoards FROM camp_boards').get();
+    return {
+      totalBytes: Number(bytesRow?.totalBytes ?? 0),
+      maxTotalBytes: this.maxTotalPhotoBytes,
+      totalBoards: Number(boardsRow?.totalBoards ?? 0),
+      totalCards: Number(bytesRow?.totalCards ?? 0),
+    };
   }
 
   close() {

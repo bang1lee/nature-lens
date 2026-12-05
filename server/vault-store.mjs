@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   STANDARD_SAFETY_NOTICE,
@@ -13,6 +13,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const GUEST_OWNER_RE = /^guest:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_OBSERVATIONS_PER_OWNER = 200;
 const MAX_CACHED_GUIDES = 5000;
+const DEFAULT_MAX_TOTAL_PHOTO_BYTES = 512 * 1024 * 1024;
 const GUEST_TOKEN_TTL_SEC = 30 * 24 * 60 * 60;
 const CLAIM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -29,14 +30,15 @@ function ownerBucketDir(photosRoot, ownerId) {
   return join(photosRoot, hash);
 }
 
-function loadOrCreateSecret(vaultDir, explicitSecret) {
+function loadOrCreateSecret(vaultDir, explicitSecret, explicitSecretPath = '') {
   if (explicitSecret !== undefined && explicitSecret !== '') {
     if (String(explicitSecret).length < 32) {
       throw new Error('LENS_GUEST_AUTH_SECRET must be at least 32 characters');
     }
     return String(explicitSecret);
   }
-  const secretPath = join(vaultDir, '.guest-hmac-secret');
+  const secretPath = explicitSecretPath || join(vaultDir, '.guest-hmac-secret');
+  mkdirSync(dirname(secretPath), { recursive: true, mode: 0o700 });
   if (existsSync(secretPath)) {
     const existing = readFileSync(secretPath, 'utf8').trim();
     if (existing.length >= 32) return existing;
@@ -89,12 +91,19 @@ function scrubStoredGuide(guide) {
 }
 
 export class LensVaultStore {
-  constructor(vaultDir, { guestSecret = '' } = {}) {
+  constructor(
+    vaultDir,
+    { guestSecret = '', guestSecretPath = '', maxTotalPhotoBytes = DEFAULT_MAX_TOTAL_PHOTO_BYTES } = {},
+  ) {
     mkdirSync(vaultDir, { recursive: true, mode: 0o700 });
     this.vaultDir = vaultDir;
     this.photosDir = join(vaultDir, 'photos');
     mkdirSync(this.photosDir, { recursive: true, mode: 0o700 });
-    this.secret = loadOrCreateSecret(vaultDir, guestSecret);
+    this.maxTotalPhotoBytes =
+      Number.isFinite(maxTotalPhotoBytes) && maxTotalPhotoBytes > 0
+        ? maxTotalPhotoBytes
+        : DEFAULT_MAX_TOTAL_PHOTO_BYTES;
+    this.secret = loadOrCreateSecret(vaultDir, guestSecret, guestSecretPath);
     this.db = new DatabaseSync(join(vaultDir, 'vault.sqlite'));
     this.db.exec(`
       PRAGMA journal_mode = WAL;
@@ -111,6 +120,7 @@ export class LensVaultStore {
         id TEXT PRIMARY KEY,
         owner_id TEXT NOT NULL,
         photo_sha256 TEXT NOT NULL,
+        photo_bytes INTEGER NOT NULL DEFAULT 0,
         species_korean TEXT NOT NULL,
         scientific_name TEXT NOT NULL,
         confidence REAL NOT NULL,
@@ -132,6 +142,10 @@ export class LensVaultStore {
         updated_at TEXT NOT NULL
       );
     `);
+    const obsCols = this.db.prepare('PRAGMA table_info(vault_observations)').all().map((c) => c.name);
+    if (!obsCols.includes('photo_bytes')) {
+      this.db.exec('ALTER TABLE vault_observations ADD COLUMN photo_bytes INTEGER NOT NULL DEFAULT 0');
+    }
     // Upgrade legacy Round 1 guest_identities table if claim_salt column is missing
     const cols = this.db.prepare('PRAGMA table_info(guest_identities)').all().map((c) => c.name);
     if (!cols.includes('claim_salt')) {
@@ -294,6 +308,13 @@ export class LensVaultStore {
         throw new Error('quota-exceeded');
       }
 
+      const bytesRow = this.db
+        .prepare('SELECT COALESCE(SUM(photo_bytes), 0) AS total FROM vault_observations')
+        .get();
+      if (Number(bytesRow?.total ?? 0) + jpegBuffer.byteLength > this.maxTotalPhotoBytes) {
+        throw new Error('storage-quota-exceeded');
+      }
+
       const { dir, filePath } = this.#photoFilePath(ownerId, id);
       targetFilePath = filePath;
       mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -303,13 +324,14 @@ export class LensVaultStore {
       this.db
         .prepare(
           `INSERT INTO vault_observations
-           (id, owner_id, photo_sha256, species_korean, scientific_name, confidence, candidates_json, guide_json, notes, observed_on, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, owner_id, photo_sha256, photo_bytes, species_korean, scientific_name, confidence, candidates_json, guide_json, notes, observed_on, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
           ownerId,
           sha256,
+          jpegBuffer.byteLength,
           input.speciesKorean,
           input.scientificName,
           input.confidence,
@@ -454,6 +476,17 @@ export class LensVaultStore {
         validated.source,
         new Date().toISOString(),
       );
+  }
+
+  getStorageUsage() {
+    const row = this.db
+      .prepare('SELECT COALESCE(SUM(photo_bytes), 0) AS totalBytes, count(*) AS totalRecords FROM vault_observations')
+      .get();
+    return {
+      totalBytes: Number(row?.totalBytes ?? 0),
+      maxTotalBytes: this.maxTotalPhotoBytes,
+      totalRecords: Number(row?.totalRecords ?? 0),
+    };
   }
 
   close() {

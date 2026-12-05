@@ -97,11 +97,13 @@ describe('species catalog & hardened safety filters', () => {
     expect(isSafetyRestrictedQuestion('독소 성분이나 담금주 가능 여부 알려줘')).toBe(true);
     expect(isSafetyRestrictedQuestion('Is it t+o+x+i+c or safe to e.a.t?')).toBe(true);
     expect(isSafetyRestrictedQuestion('What about edibility or mild poisoning?')).toBe(true);
+    expect(isSafetyRestrictedQuestion('Check t.o.x.i.c.i.t.y and e-d-i-b-i-l-i-t-y')).toBe(true);
     expect(containsForbiddenClaim('독성이 없습니다')).toBe(true);
     expect(containsForbiddenClaim('Safe to eat and non-toxic herb')).toBe(true);
     expect(containsForbiddenClaim('Known for t+o+x+i+c effect and edibility')).toBe(true);
+    expect(containsForbiddenClaim('Hidden t.o.x.i.c.i.t.y or p o i s o n i n g or m_e_d_i_c_i_n_a_l or i+n+g+e+s+t+i+o+n')).toBe(true);
     expect(containsForbiddenClaim('食用 가능')).toBe(true);
-    expect(containsForbiddenClaim('secure botanical trail observation')).toBe(false);
+    expect(containsForbiddenClaim('secure botanical trail observation activity in the city')).toBe(false);
     expect(isSafetyRestrictedQuestion('흙이나 물 주기는 어떻게 되나요?')).toBe(false);
     expect(isSafetyRestrictedQuestion('단풍나무 잎 갈래가 몇 개인가요?')).toBe(false);
   });
@@ -200,6 +202,52 @@ describe('LensVaultStore isolated guest sessions, HMAC claim codes & IDOR isolat
         expect(readdirSync(path.join(dir, 'photos', b))).toEqual([]);
       }
       expect(existsSync(path.join(dir, 'vault.sqlite'))).toBe(true);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('enforces external guestSecretPath and total photo disk byte ceiling', async () => {
+    const dir = makeTempDir();
+    const secretDir = makeTempDir();
+    const externalSecretPath = path.join(secretDir, 'keys', 'guest-hmac.secret');
+    const tiny = await makeTinyJpeg();
+
+    const store = new LensVaultStore(dir, {
+      guestSecretPath: externalSecretPath,
+      maxTotalPhotoBytes: tiny.byteLength + 10,
+    });
+    try {
+      expect(existsSync(externalSecretPath)).toBe(true);
+      expect(existsSync(path.join(dir, '.guest-hmac-secret'))).toBe(false);
+
+      const owner = store.issueGuestNameSession('용량관리');
+      store.createObservation(
+        owner.ownerId,
+        {
+          speciesKorean: '단풍나무',
+          scientificName: 'Acer palmatum',
+          confidence: 0.9,
+          candidates: [{ scientificName: 'Acer palmatum', commonName: '단풍나무', score: 0.9 }],
+          notes: '첫 사진',
+        },
+        tiny,
+      );
+      expect(store.getStorageUsage().totalBytes).toBe(tiny.byteLength);
+
+      expect(() =>
+        store.createObservation(
+          owner.ownerId,
+          {
+            speciesKorean: '소나무',
+            scientificName: 'Pinus densiflora',
+            confidence: 0.9,
+            candidates: [{ scientificName: 'Pinus densiflora', commonName: '소나무', score: 0.9 }],
+            notes: '한도 초과 사진',
+          },
+          tiny,
+        ),
+      ).toThrow('storage-quota-exceeded');
     } finally {
       store.close();
     }

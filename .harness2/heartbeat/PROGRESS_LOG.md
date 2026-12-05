@@ -35,3 +35,12 @@
     - `src/components/lens/CampBoardView.tsx` & `src/components/lens/lens-v2.css`: 오프라인 음영지역 안내 배너, 전송 대기 트레이(`전송 대기 N장`, `지금 동기화`, `취소`), 전파 복귀(`online`) 자동 동기화, 오프라인 사진 추천 로컬 도감 폴백 통합.
   - 검증 통과: `vitest` 39개 파일 222개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (25종 도감·서식 필터 + 오프라인 대기열→온라인 복구 자동 동기화, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, pageerror 0건, 23.0s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `14594f2b3a77`) + `test:production` PASS.
   - 다음 목표: **M5** (보안 감사 P2 해소 + AI 기본법 제31조 표기 + Supabase 캠프 패들렛 RLS 동기화).
+- **2026-12-06T00:36+09:00 [M5 완료]**:
+  - Round 4 `security-auditor` P2 2건 및 뉴리프 위키 AI 기본법 제31조(`결정사항__5c8d616d517b.md`, `보고서_조판_report.html_wiki__b2a043808e34.md`) 리서치 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 4 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/contract.ts`: `collapseSpacedLetters()` 출력 및 구두점 분리본에도 `EN_SAFETY_WORD_RE` 적용해 `"t.o.x.i.c.i.t.y"`, `"e-d-i-b-i-l-i-t-y"`, `"p o i s o n i n g"`, `"m_e_d_i_c_i_n_a_l"` 등 난독화+파생어 동시 우회 차단(일상 어휘 오탐 0건).
+    - `server/vault-store.mjs`, `server/camp-store.mjs`, `server/lens-routes.mjs`, `server/start.mjs`: Vault/Camp 사진 디스크 총량 상한(`photo_bytes` 추적, 기본 512MB, 초과 시 HTTP `507`), 캠프 방 총량 상한(`maxBoards`, 기본 500, 초과 시 HTTP `429`), `.guest-hmac-secret` 외부 경로 옵션(`guestSecretPath` / `LENS_GUEST_SECRET_PATH`), `Host` 헤더 정규식 검증 추가.
+    - `src/components/lens/SpeciesDeepDive.tsx`, `src/components/lens/lens-v2.css`: AI 도감 해설·Q&A 섹션·답변 카드에 `AI 안내 참고` / `AI 생성 해설` 배지 명확화 및 하단 인공지능 기본법 제31조 고지 추가.
+    - `supabase/migrations/20261206000000_camp_padlet_rls.sql`, `tests/lens-vault-rls.mjs`: 패들렛 방 템플릿/모둠/미션·카드 교사 모더레이션(`pinned`/`hidden`)·`camp_reactions`·`camp_comments` 스키마 및 비재귀 `SECURITY DEFINER` 헬퍼(`is_camp_teacher`, `can_access_camp_observation`), 학생 사칭·메타데이터 변조 방지 트리거 추가 + `PGlite` 실증 검증 통과.
+  - 검증 통과: `node tests/lens-vault-rls.mjs` PASS, `vitest` 39개 파일 224개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (AI 기본법 제31조 표시 + `axe` WCAG 위반 0건 + 360/390/1280px 넘침 0px + pageerror 0건, 27.3s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `f3f338aab41d`) + `test:production` PASS.
+  - 다음 목표: **M6** (모바일 360/390px & 데스크톱 1280px UX 폴리싱 + 출판 작업실 `/` 연계).

@@ -7,11 +7,12 @@
     "M1",
     "M2",
     "M3",
-    "M4"
+    "M4",
+    "M5"
   ],
-  "nextMilestone": "M5",
+  "nextMilestone": "M6",
   "consecutiveFailures": 0,
-  "lastCommit": "M4-committed",
-  "lastUpdatedAt": "2026-12-06T00:08:30+09:00",
-  "lastVerificationSummary": "vitest 39 files (222 tests) PASS, boundary 108 files PASS, typecheck + worker PASS, lens-v2 Playwright + axe (25-species catalog + offline queue/auto-sync, WCAG 0 violations, 0px overflow on 360/390/1280px, 0 page errors) PASS, GitHub Pages production build (81 assets, 14594f2b3a77) + smoke PASS"
+  "lastCommit": "M5-committed",
+  "lastUpdatedAt": "2026-12-06T00:36:10+09:00",
+  "lastVerificationSummary": "PGlite RLS (private vault + M5 camp padlet moderation/reactions/comments) PASS, vitest 39 files (224 tests) PASS, boundary 108 files PASS, typecheck + worker PASS, lens-v2 Playwright + axe (AI Basic Act Art.31 + offline queue, WCAG 0 violations, 0px overflow on 360/390/1280px, 0 page errors) PASS, GitHub Pages production build (81 assets, f3f338aab41d) + smoke PASS"
 }

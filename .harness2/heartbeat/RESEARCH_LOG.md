@@ -59,3 +59,15 @@
   2. **캠프 카드 오프라인 대기열 (`pendingSync` 전용 IndexedDB)**: `navigator.onLine === false` 또는 재시도 가능한 네트워크/게이트웨이 오류(`TypeError`, `AbortError`/`TimeoutError`, HTTP 408/502/503/504) 발생 시 카드를 로컬 `nature-lens-v2-camp-offline-queue` DB에 임시 보관한다. 식용/약용·개인정보·4xx 입력 검증 실패는 절대 큐잉하지 않고 즉시 차단한다.
   3. **전파 복귀 자동 동기화 + 원탭 수동 동기화 + 중복 업로드 방지**: `window` `online` 이벤트 수신 시 자동 플러시하고 수동 `지금 동기화` 버튼을 제공하며, 보드×사용자 단위 in-flight lock과 중복 키(`dedupKey`)로 중복 업로드 0건을 보장한다.
   4. **오프라인 사진 추천 폴백 & 25종 로컬 데모 다양화**: 오프라인·통신 음영지역에서 사진을 고를 때도 25종 로컬 도감 데모 판별(`identifyPlantPhotoLocalDemo`)로 폴백해 현장 식물 이름을 제안한다.
+
+## Round 4 (2026-12-06) — M5 리서치 (보안 감사 P2 해소 · AI 기본법 제31조 고지 · Supabase 캠프 패들렛 RLS)
+- **참조 근거 (읽기 전용)**:
+  - Round 4 보안 감사(`security-auditor`) P2 권고 2건 (난독화+파생어 조합 필터 우회, 서버 사진 디스크 총량 상한·시크릿 경로 외부화·`Host` 헤더 검증·Supabase RLS 정합성)
+  - 옵시디언 뉴리프 위키:
+    - `/Users/light_one/Documents/#Wiki/뉴리프/자료/연구·기타/결정사항__5c8d616d517b.md` (AI 기본법 제31조 AI 콘텐츠 표시 의무)
+    - `/Users/light_one/Documents/#Wiki/뉴리프/자료/연구·기타/보고서_조판_report.html_wiki__b2a043808e34.md` (인공지능 기본법 제31조 고지 문안)
+- **실제 제품/코드에 반영할 구체적 결정 4가지**:
+  1. **난독화+파생어 안전 필터 봉쇄 (`src/lib/lens/contract.ts`)**: `collapseSpacedLetters()` 출력과 구두점 공백 치환본에도 `EN_SAFETY_WORD_RE`를 적용해 `"t.o.x.i.c.i.t.y"`, `"e-d-i-b-i-l-i-t-y"`, `"p o i s o n i n g"`, `"m_e_d_i_c_i_n_a_l"` 등 동시 우회를 차단하고 일상 어휘 오탐 0건을 유지한다.
+  2. **서버 저장소 디스크 총량 상한 및 하드닝 (`server/vault-store.mjs`, `server/camp-store.mjs`, `server/lens-routes.mjs`, `server/start.mjs`)**: Vault/Camp 사진 저장소에 `photo_bytes` 컬럼 및 총량 상한(`maxTotalPhotoBytes`, 기본 512MB, 초과 시 HTTP `507`), 캠프 보드 총량 상한(`maxBoards`, 기본 500, 초과 시 HTTP `429`), `.guest-hmac-secret` 외부 경로(`guestSecretPath` / `LENS_GUEST_SECRET_PATH`), `Host` 헤더 검증을 추가한다.
+  3. **AI 기본법 제31조 `AI 안내 참고` 배지 명확화 (`src/components/lens/SpeciesDeepDive.tsx`, `src/components/lens/lens-v2.css`)**: AI 도감 해설·Q&A 헤더·답변 카드 및 하단 안전 고지에 `AI 안내 참고` / `AI 생성 해설` 배지와 제31조 안내 문구를 WCAG AA 대비로 명확히 노출한다.
+  4. **Supabase 캠프 패들렛 RLS 마이그레이션 & PGlite 실증 (`supabase/migrations/20261206000000_camp_padlet_rls.sql`, `tests/lens-vault-rls.mjs`)**: 패들렛 방 템플릿/모둠/미션·카드 모더레이션(`pinned`/`hidden` 교사 전용)·`camp_reactions`·`camp_comments` 테이블과 비재귀 `SECURITY DEFINER` 헬퍼(`is_camp_teacher`, `can_access_camp_observation`), 학생 사칭 방지 트리거를 추가하고 PGlite로 교사/학생/비멤버 격리를 검증한다.

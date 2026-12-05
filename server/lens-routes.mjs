@@ -353,6 +353,9 @@ export async function handleLensRequest({
           if (err instanceof Error && err.message === 'class-code-taken') {
             return send(409, { error: 'class-code-taken', message: '이미 사용 중인 반 코드예요.' });
           }
+          if (err instanceof Error && err.message === 'board-quota-exceeded') {
+            return send(429, { error: 'board-quota-exceeded', message: '생성할 수 있는 캠프 방 한도에 도달했어요.' });
+          }
           if (err instanceof Error && err.message === 'safety-claim-blocked') {
             return send(400, { error: 'safety-blocked', message: '식용·약용·독성 문구는 쓸 수 없어요.' });
           }
@@ -431,6 +434,12 @@ export async function handleLensRequest({
             }
             if (err instanceof Error && err.message === 'quota-exceeded') {
               return send(429, { error: 'quota-exceeded', message: '이 캠프 방에 올릴 수 있는 카드 한도에 도달했어요.' });
+            }
+            if (err instanceof Error && err.message === 'storage-quota-exceeded') {
+              return send(507, {
+                error: 'storage-quota-exceeded',
+                message: '서버 사진 저장 용량 한도에 도달했어요. 기존 사진을 정리해 주세요.',
+              });
             }
             if (err instanceof Error && err.message === 'safety-claim-blocked') {
               return send(400, { error: 'safety-blocked', message: '안전을 위해 식용·약용·독성 표현은 올릴 수 없어요.' });
@@ -570,6 +579,12 @@ export async function handleLensRequest({
         }
         if (error instanceof Error && error.message === 'quota-exceeded') {
           return send(429, { error: 'quota-exceeded', message: '보관함 최대 저장 건수에 도달했어요.' });
+        }
+        if (error instanceof Error && error.message === 'storage-quota-exceeded') {
+          return send(507, {
+            error: 'storage-quota-exceeded',
+            message: '서버 사진 저장 용량 한도에 도달했어요. 기존 기록을 정리해 주세요.',
+          });
         }
         return send(500, { error: 'vault-write-failed' });
       }

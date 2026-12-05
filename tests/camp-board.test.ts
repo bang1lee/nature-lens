@@ -44,6 +44,7 @@ import {
   verifyDemoTeacherPin,
 } from '../src/lib/lens/camp-demo-store';
 import { createGateway } from '../server/gateway.mjs';
+import { sanitizePhoto } from '../server/photo.mjs';
 import { LensCampStore } from '../server/camp-store.mjs';
 import { QuotaLedger } from '../server/quota.mjs';
 import { LensVaultStore } from '../server/vault-store.mjs';
@@ -805,5 +806,153 @@ describe('M4 offline pendingSync queue for forest/tidal shadow zones', () => {
     );
     expect(await removePendingCampCard(removable.id, session.ownerId)).toBe(true);
     expect(await listPendingCampCards('SHADOW-M4', session.ownerId)).toHaveLength(0);
+  });
+});
+
+describe('M5 security P2 hardening: obfuscated claims, board limits, and disk byte ceiling', () => {
+  it('blocks obfuscated derivative safety claims and enforces 507 storage / 429 board ceilings on gateway', async () => {
+    const dir = makeDir();
+    const ledger = new QuotaLedger(':memory:');
+    const vault = new LensVaultStore(dir, { guestSecret: 'm5-hardening-secret-0123456789abcdef' });
+    const exifPhoto = await makeExifLadenJpegDataUrl();
+    const sanitizedBytes = (await sanitizePhoto(exifPhoto)).byteLength;
+    // Preset seeding inserts 3 preset boards; allow only 1 additional board and 1 uploaded photo
+    const camp = new LensCampStore(dir, { maxTotalPhotoBytes: sanitizedBytes + 10, maxBoards: 4 });
+    const origin = 'http://127.0.0.1:3155';
+
+    const gw = createGateway(
+      {
+        enabled: true,
+        origins: [origin],
+        keys: { plant: 'secret' },
+        policyUrl: 'https://example.org/policy',
+        demoIdentify: true,
+        guestNameAuthEnabled: true,
+      },
+      { authenticate: async () => null, ledger, vault, camp },
+    );
+
+    try {
+      const user = await (
+        await gw(
+          new Request('http://gw.test/lens/session/guest', {
+            method: 'POST',
+            headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: '보안감사' }),
+          }),
+        )
+      ).json();
+
+      // Obfuscated derivative English word must be blocked (400)
+      const obfuscatedCard = await gw(
+        new Request('http://gw.test/lens/camp/boards/NL-KIDS-01/cards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user.token}`,
+          },
+          body: JSON.stringify({
+            photo: '/lens-plants/maple.jpg',
+            teamName: '1조 소나무',
+            missionId: 'leaf-shape',
+            speciesKorean: '단풍나무',
+            scientificName: 'Acer palmatum',
+            note: 'Watch out for t.o.x.i.c.i.t.y and e-d-i-b-i-l-i-t-y',
+            oneWord: '#안전차단',
+          }),
+        }),
+      );
+      expect(obfuscatedCard.status).toBe(400);
+
+      // First file upload succeeds within 3000 byte ceiling, second exceeds and returns 507
+      const uploadOne = await gw(
+        new Request('http://gw.test/lens/camp/boards/NL-KIDS-01/cards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user.token}`,
+          },
+          body: JSON.stringify({
+            photo: exifPhoto,
+            teamName: '1조 소나무',
+            missionId: 'leaf-shape',
+            speciesKorean: '소나무',
+            scientificName: 'Pinus densiflora',
+            note: '용량 1번 업로드',
+            oneWord: '#첫번째',
+          }),
+        }),
+      );
+      expect(uploadOne.status).toBe(201);
+      const firstBytes = camp.getStorageUsage().totalBytes;
+      expect(firstBytes).toBeGreaterThan(0);
+
+      // Re-instantiate or adjust tight cap below 2x photo size isn't needed if firstBytes * 2 > sanitizedBytes + 120
+      const uploadTwo = await gw(
+        new Request('http://gw.test/lens/camp/boards/NL-KIDS-01/cards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user.token}`,
+          },
+          body: JSON.stringify({
+            photo: exifPhoto,
+            teamName: '2조 단풍',
+            missionId: 'forest-scent',
+            speciesKorean: '단풍나무',
+            scientificName: 'Acer palmatum',
+            note: '용량 2번 초과 업로드',
+            oneWord: '#용량초과',
+          }),
+        }),
+      );
+      expect(uploadTwo.status).toBe(507);
+
+      // Creating 4th board succeeds, 5th exceeds maxBoards (4) and returns 429
+      const boardOk = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'CAP-OK-04',
+            title: '4번째 허용 방',
+            location: '안성 오흥리',
+            template: 'children-play',
+            teacherPin: '1234',
+          }),
+        }),
+      );
+      expect(boardOk.status).toBe(201);
+
+      const boardBlocked = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'CAP-NO-05',
+            title: '5번째 초과 방',
+            location: '안성 오흥리',
+            template: 'children-play',
+            teacherPin: '1234',
+          }),
+        }),
+      );
+      expect(boardBlocked.status).toBe(429);
+    } finally {
+      ledger.close();
+      vault.close();
+      camp.close();
+    }
   });
 });

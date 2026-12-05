@@ -31,7 +31,10 @@ function hasUnsafeSafetyTerms(text: string): boolean {
   if (KO_SAFETY_COMPACT_RE.test(compact)) return true;
 
   const collapsed = collapseSpacedLetters(nfkc);
-  if (EN_OBFUSCATED_RE.test(collapsed)) return true;
+  if (EN_OBFUSCATED_RE.test(collapsed) || EN_SAFETY_WORD_RE.test(collapsed)) return true;
+
+  const collapsedSpaced = collapsed.replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ');
+  if (EN_SAFETY_WORD_RE.test(collapsedSpaced)) return true;
 
   const spacedWords = nfkc.replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ');
   return KO_SAFETY_WORD_RE.test(spacedWords) || EN_SAFETY_WORD_RE.test(spacedWords);

@@ -17,8 +17,15 @@ const vaultDir=env.LENS_VAULT_DIR||join(homedir(),'.local/share/nature-lens/vaul
 const remoteLedger=env.IDENTIFY_LEDGER_BACKEND==='supabase';
 if(!remoteLedger)mkdirSync(dirname(database),{recursive:true,mode:0o700});
 const ledger=remoteLedger?new SupabaseQuotaLedger(env.SUPABASE_URL||'',env.SUPABASE_SERVICE_ROLE_KEY||''):new QuotaLedger(database);
-const vault=new LensVaultStore(vaultDir,{guestSecret:env.LENS_GUEST_AUTH_SECRET||''});
-const camp=new LensCampStore(vaultDir);
+const vault=new LensVaultStore(vaultDir,{
+ guestSecret:env.LENS_GUEST_AUTH_SECRET||'',
+ guestSecretPath:env.LENS_GUEST_SECRET_PATH||'',
+ maxTotalPhotoBytes:Number(env.LENS_MAX_VAULT_BYTES)||undefined,
+});
+const camp=new LensCampStore(vaultDir,{
+ maxTotalPhotoBytes:Number(env.LENS_MAX_CAMP_BYTES)||undefined,
+ maxBoards:Number(env.LENS_MAX_CAMP_BOARDS)||undefined,
+});
 const authURL=env.SUPABASE_URL||'';
 if(authURL&&!authURL.startsWith('https://'))throw new Error('SUPABASE_URL must use HTTPS');
 const gateway=createGateway({
@@ -31,8 +38,11 @@ const gateway=createGateway({
  trustProxy:env.TRUST_PROXY==='true',
 },{ledger,vault,camp,discovery:env.DISCOVERY_ENABLED==='true'?new DiscoveryStore(authURL,env.SUPABASE_SERVICE_ROLE_KEY):undefined,
  authenticate:createSupabaseAuthenticator(authURL,env.SUPABASE_PUBLISHABLE_KEY)});
+const HOST_HEADER_RE=/^[a-z0-9._:\[\]-]{1,255}$/i;
 const server=createServer(async(req,res)=>{
  try {
+  const hostHeader=req.headers.host;
+  if(typeof hostHeader==='string'&&!HOST_HEADER_RE.test(hostHeader)){res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end('{"error":"invalid-host"}');return;}
   if(!req.url?.startsWith('/')){res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end('{"error":"invalid-request"}');return;}
   if(req.url==='/health'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end('{"status":"ok"}');return;}
   const request=new Request(`http://localhost${req.url}`,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:Readable.toWeb(req),duplex:'half'}:{})});
