@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Camera,
   Check,
   Columns3,
@@ -17,6 +18,7 @@ import {
   Pin,
   PinOff,
   Plus,
+  Presentation,
   QrCode,
   Radio,
   RefreshCw,
@@ -58,8 +60,11 @@ import {
   vaultRecordToCampPhoto,
 } from '@/lib/lens/camp-client';
 import { subscribeDemoCampSync } from '@/lib/lens/camp-demo-store';
+import { resolveSlideDeck } from '@/lib/lens/camp-export';
+import CampAlbumModal from './CampAlbumModal';
 import CampCreateRoomModal from './CampCreateRoomModal';
 import CampMissionDashboard from './CampMissionDashboard';
+import CampPresentationModal from './CampPresentationModal';
 import { useModalAccessibility } from './useModalAccessibility';
 
 type Props = {
@@ -132,6 +137,11 @@ export default function CampBoardView({
 
   // Create new room wizard modal state
   const [createRoomOpen, setCreateRoomOpen] = useState(false);
+
+  // Presentation & album/backup modal state
+  const [presentOpen, setPresentOpen] = useState(false);
+  const [presentStartCardId, setPresentStartCardId] = useState<string | null>(null);
+  const [albumOpen, setAlbumOpen] = useState(false);
 
   // QR Invite modal state
   const [qrOpen, setQrOpen] = useState(false);
@@ -552,6 +562,12 @@ export default function CampBoardView({
     return grouped;
   }, [teams, filteredCards]);
 
+  const presentationDeck = useMemo(
+    () => resolveSlideDeck(allCards, { teamFilter: selectedTeam, missionFilter: selectedMission }),
+    [allCards, selectedTeam, selectedMission],
+  );
+  const publicCards = useMemo(() => resolveSlideDeck(allCards), [allCards]);
+
   const shareUrl = buildShareUrl(activeCode);
 
   function renderCard(card: CampCard) {
@@ -623,8 +639,22 @@ export default function CampBoardView({
             })}
           </div>
 
-          {(verifiedTeacherPin || canDelete) && (
+          {(!card.hidden || verifiedTeacherPin || canDelete) && (
             <div className="nl2-card-mod-row">
+              {!card.hidden && (
+                <button
+                  type="button"
+                  className="nl2-mod-btn"
+                  aria-label={`${card.speciesKorean} 1분 발표로 보기`}
+                  onClick={() => {
+                    setPresentStartCardId(card.id);
+                    setPresentOpen(true);
+                  }}
+                >
+                  <Presentation size={13} aria-hidden="true" />
+                  <span>발표</span>
+                </button>
+              )}
               {verifiedTeacherPin && (
                 <>
                   <button
@@ -742,6 +772,27 @@ export default function CampBoardView({
             >
               <Type size={14} aria-hidden="true" />
               <span>{kidsLargeMode ? '큰 글씨 켜짐' : '큰 글씨'}</span>
+            </button>
+            <button
+              type="button"
+              className="nl2-mini-btn"
+              disabled={!board}
+              onClick={() => {
+                setPresentStartCardId(null);
+                setPresentOpen(true);
+              }}
+            >
+              <Presentation size={14} aria-hidden="true" />
+              <span>1분 발표</span>
+            </button>
+            <button
+              type="button"
+              className="nl2-mini-btn"
+              disabled={!board}
+              onClick={() => setAlbumOpen(true)}
+            >
+              <BookOpen size={14} aria-hidden="true" />
+              <span>도감 · 백업</span>
             </button>
             <button type="button" className="nl2-mini-btn" onClick={() => setQrOpen(true)}>
               <QrCode size={14} aria-hidden="true" />
@@ -1221,6 +1272,32 @@ export default function CampBoardView({
           onToast(`${created.board.classCode} 새 캠프 방을 열었어요! QR 코드로 친구들을 초대해 보세요.`);
         }}
       />
+
+      {board && (
+        <>
+          <CampPresentationModal
+            open={presentOpen}
+            board={board}
+            cards={presentationDeck}
+            missions={missions}
+            endpoint={endpoint}
+            initialCardId={presentStartCardId}
+            onClose={() => setPresentOpen(false)}
+          />
+          <CampAlbumModal
+            open={albumOpen}
+            board={board}
+            cards={publicCards}
+            missions={missions}
+            endpoint={endpoint}
+            session={session}
+            onClose={() => setAlbumOpen(false)}
+            onRequireAccount={onOpenAccount}
+            onImported={() => loadBoard(activeCode)}
+            onToast={onToast}
+          />
+        </>
+      )}
 
       {qrOpen && (
         <div className="nl2-sheet-backdrop" onClick={() => setQrOpen(false)}>

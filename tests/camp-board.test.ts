@@ -19,6 +19,14 @@ import {
 } from '../src/lib/lens/camp-contract';
 import { computeCampMissionProgress } from '../src/lib/lens/camp-progress';
 import {
+  buildCampBackupPayload,
+  importCampBackupCards,
+  parseCampBackupJson,
+  PRESENTATION_SECONDS,
+  resolveSlideDeck,
+  serializeCampBackup,
+} from '../src/lib/lens/camp-export';
+import {
   addDemoCampComment,
   createDemoCampBoard,
   createDemoCampCard,
@@ -541,5 +549,118 @@ describe('M2 camp team builders, templates, and mission progress dashboard', () 
         teacherPin: '2468',
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe('M3 camp presentation deck, backup export/validation, and idempotent restore', () => {
+  it('builds presentation slide deck excluding hidden cards and sorting pinned-first newest-first', () => {
+    expect(PRESENTATION_SECONDS).toBe(60);
+    const cards: CampCard[] = [
+      makeMockCard({ id: 's1', pinned: false, createdAt: '2026-06-07T01:00:00.000Z', teamName: '1조 소나무', missionId: 'leaf-shape' }),
+      makeMockCard({ id: 's2', pinned: true, createdAt: '2026-06-07T00:30:00.000Z', teamName: '2조 단풍', missionId: 'forest-scent' }),
+      makeMockCard({ id: 's3', pinned: false, createdAt: '2026-06-07T03:00:00.000Z', teamName: '1조 소나무', missionId: 'forest-scent' }),
+      makeMockCard({ id: 's4', hidden: true, pinned: true, createdAt: '2026-06-07T04:00:00.000Z', teamName: '1조 소나무', missionId: 'leaf-shape' }),
+    ];
+
+    expect(resolveSlideDeck(cards).map((c) => c.id)).toEqual(['s2', 's3', 's1']);
+    expect(resolveSlideDeck(cards, { teamFilter: '1조 소나무', missionFilter: 'all' }).map((c) => c.id)).toEqual([
+      's3',
+      's1',
+    ]);
+    expect(resolveSlideDeck(cards, { teamFilter: 'all', missionFilter: 'forest-scent' }).map((c) => c.id)).toEqual([
+      's2',
+      's3',
+    ]);
+  });
+
+  it('serializes and parses camp board JSON backups while blocking unsafe claims, PII, and dangerous photo URIs', async () => {
+    const initial = await loadDemoCampBoard('NL-KIDS-01', 'guest:presenter');
+    const hiddenInjected: CampCard[] = [
+      ...initial.cards,
+      makeMockCard({ id: 'hidden-card', hidden: true, note: '숨겨진 카드는 백업에서 제외돼요' }),
+    ];
+
+    const payload = buildCampBackupPayload(initial.board, hiddenInjected, {
+      now: new Date('2026-06-07T06:00:00.000Z'),
+    });
+    expect(payload.cards.some((c) => c.id === 'hidden-card')).toBe(false);
+    expect(payload.cards.length).toBe(initial.cards.length);
+
+    const serialized = serializeCampBackup(payload);
+    expect(serialized.filename).toBe('nature-lens-camp-NL-KIDS-01-2026-06-07.json');
+    const roundtripped = parseCampBackupJson(serialized.json);
+    expect(roundtripped.board.classCode).toBe('NL-KIDS-01');
+    expect(roundtripped.cards).toHaveLength(initial.cards.length);
+
+    // Block forbidden medical/edible claim
+    const claimTampered = structuredClone(payload);
+    claimTampered.cards[0].note = '끓여 먹으면 좋아요';
+    expect(() => parseCampBackupJson(JSON.stringify(claimTampered))).toThrow(/식용·약용·독성/);
+
+    // Block personal contact info (phone / email)
+    const phoneTampered = structuredClone(payload);
+    phoneTampered.cards[0].note = '전화번호 010-1234-5678로 연락 주세요';
+    expect(() => parseCampBackupJson(JSON.stringify(phoneTampered))).toThrow(/개인정보/);
+
+    const emailTampered = structuredClone(payload);
+    emailTampered.cards[0].note = '문의는 kid@example.com 입니다';
+    expect(() => parseCampBackupJson(JSON.stringify(emailTampered))).toThrow(/개인정보/);
+
+    // Block SVG data URI, external HTTP URL, and javascript URI
+    for (const dangerousUrl of [
+      'data:image/svg+xml;base64,PHN2Zz4=',
+      'https://evil.example/a.jpg',
+      'javascript:alert(1)',
+    ]) {
+      const photoTampered = JSON.parse(serialized.json);
+      photoTampered.cards[0].photoUrl = dangerousUrl;
+      expect(() => parseCampBackupJson(JSON.stringify(photoTampered))).toThrow();
+    }
+  });
+
+  it('imports backup cards into demo board idempotently without duplicating existing entries', async () => {
+    const source = await loadDemoCampBoard('NL-KIDS-01', 'guest:teacher');
+    const payload = buildCampBackupPayload(source.board, source.cards);
+
+    await createDemoCampBoard(
+      {
+        classCode: 'RESTORE-M3',
+        title: '복원 테스트 방',
+        location: '안성 오흥리',
+        template: 'field-expedition',
+        teacherPin: '1234',
+      },
+      'guest:teacher',
+    );
+
+    const session = {
+      mode: 'guest-name' as const,
+      ownerId: 'guest:restorer',
+      displayName: '복원교사',
+      token: 'demo-token',
+    };
+
+    const first = await importCampBackupCards({
+      endpoint: null,
+      targetClassCode: 'RESTORE-M3',
+      existingCards: [],
+      backup: payload,
+      session,
+    });
+    expect(first.imported).toBe(payload.cards.length);
+    expect(first.skipped).toBe(0);
+
+    const afterFirst = await loadDemoCampBoard('RESTORE-M3', session.ownerId);
+    expect(afterFirst.cards).toHaveLength(payload.cards.length);
+
+    const second = await importCampBackupCards({
+      endpoint: null,
+      targetClassCode: 'RESTORE-M3',
+      existingCards: afterFirst.cards,
+      backup: payload,
+      session,
+    });
+    expect(second.imported).toBe(0);
+    expect(second.skipped).toBe(payload.cards.length);
   });
 });

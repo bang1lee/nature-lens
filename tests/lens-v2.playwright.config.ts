@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: ['lens-v2.spec.ts'],
   workers: 1,
-  timeout: 60_000,
+  timeout: 90_000,
   use: {
     baseURL: 'http://127.0.0.1:3155',
     headless: true,

@@ -1,0 +1,331 @@
+import { z } from 'zod';
+import { createCampCard } from './camp-client';
+import {
+  CAMP_CODE_RE,
+  campCardCreatePhotoSchema,
+  campMissionSchema,
+  campTemplateSchema,
+  containsPersonalContact,
+  type CampBoardSummary,
+  type CampCard,
+} from './camp-contract';
+import { containsForbiddenClaim } from './contract';
+import type { ActiveLensSession } from './session';
+
+export const PRESENTATION_SECONDS = 60;
+export const MAX_CAMP_BACKUP_BYTES = 20 * 1024 * 1024;
+export const MAX_IMPORT_CARDS_PER_RUN = 30;
+
+export const campBackupCommentSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64).optional(),
+    authorName: z.string().trim().min(1).max(24),
+    text: z.string().trim().min(1).max(200),
+    createdAt: z.iso.datetime().optional(),
+  })
+  .strict();
+
+export const campBackupCardSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    authorName: z.string().trim().min(1).max(24),
+    teamName: z.string().trim().min(1).max(32),
+    missionId: z.string().trim().min(1).max(40),
+    speciesKorean: z.string().trim().min(1).max(100),
+    scientificName: z.string().trim().max(140),
+    photoUrl: campCardCreatePhotoSchema,
+    note: z.string().trim().min(1).max(240),
+    oneWord: z.string().trim().max(24).default(''),
+    pinned: z.boolean().default(false),
+    reactions: z
+      .object({
+        sprout: z.number().int().min(0),
+        eye: z.number().int().min(0),
+        sparkle: z.number().int().min(0),
+        heart: z.number().int().min(0),
+      })
+      .optional(),
+    comments: z.array(campBackupCommentSchema).optional(),
+    createdAt: z.iso.datetime(),
+  })
+  .strict();
+
+export type CampBackupCard = z.infer<typeof campBackupCardSchema>;
+
+export const campBoardBackupSchema = z
+  .object({
+    version: z.literal(1),
+    exportedAt: z.iso.datetime(),
+    board: z
+      .object({
+        classCode: z.string().regex(CAMP_CODE_RE),
+        title: z.string().trim().min(1).max(80),
+        location: z.string().trim().min(1).max(80),
+        template: campTemplateSchema,
+        teams: z.array(z.string().trim().min(1).max(32)).min(1).max(8),
+        missions: z.array(campMissionSchema).min(1).max(8),
+      })
+      .strict(),
+    cards: z.array(campBackupCardSchema).max(200),
+  })
+  .strict();
+
+export type CampBoardBackup = z.infer<typeof campBoardBackupSchema>;
+
+function assertSafeBackupText(fields: Array<string | undefined>) {
+  for (const raw of fields) {
+    const text = (raw || '').trim();
+    if (!text) continue;
+    if (containsForbiddenClaim(text)) {
+      throw new Error('안전을 위해 식용·약용·독성 표현이 담긴 백업은 불러올 수 없어요.');
+    }
+    if (containsPersonalContact(text)) {
+      throw new Error('전화번호·이메일 등 개인정보가 포함된 백업은 불러올 수 없어요.');
+    }
+  }
+}
+
+/** Filters visible cards for presentation or print, putting teacher-pinned items first and newest first. */
+export function resolveSlideDeck(
+  cards: readonly CampCard[],
+  options?: { teamFilter?: string; missionFilter?: string },
+): CampCard[] {
+  const teamFilter = options?.teamFilter ?? 'all';
+  const missionFilter = options?.missionFilter ?? 'all';
+
+  return cards
+    .filter((card) => {
+      if (card.hidden) return false;
+      if (teamFilter !== 'all' && card.teamName !== teamFilter) return false;
+      if (missionFilter !== 'all' && card.missionId !== missionFilter) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+}
+
+/** Builds a validated JSON-serializable backup payload excluding hidden cards. */
+export function buildCampBackupPayload(
+  board: CampBoardSummary,
+  cards: readonly CampCard[],
+  options?: { now?: Date },
+): CampBoardBackup {
+  const exportedAt = (options?.now ?? new Date()).toISOString();
+  const visible = resolveSlideDeck(cards);
+
+  return campBoardBackupSchema.parse({
+    version: 1,
+    exportedAt,
+    board: {
+      classCode: board.classCode,
+      title: board.title,
+      location: board.location,
+      template: board.template,
+      teams: [...board.teams],
+      missions: board.missions.map((m) => ({ ...m })),
+    },
+    cards: visible.map((card) => ({
+      id: card.id,
+      authorName: card.authorName,
+      teamName: card.teamName,
+      missionId: card.missionId,
+      speciesKorean: card.speciesKorean,
+      scientificName: card.scientificName,
+      photoUrl: card.photoUrl,
+      note: card.note.trim() || `${card.speciesKorean} 관찰`,
+      oneWord: card.oneWord,
+      pinned: card.pinned,
+      reactions: { ...card.reactions },
+      comments: card.comments.map((c) => ({
+        id: c.id,
+        authorName: c.authorName,
+        text: c.text,
+        createdAt: c.createdAt,
+      })),
+      createdAt: card.createdAt,
+    })),
+  });
+}
+
+export function serializeCampBackup(payload: CampBoardBackup): {
+  blob: Blob;
+  json: string;
+  filename: string;
+  cardCount: number;
+} {
+  const json = JSON.stringify(payload, null, 2);
+  const bytes = new TextEncoder().encode(json).byteLength;
+  if (bytes > MAX_CAMP_BACKUP_BYTES) {
+    throw new Error('캠프 백업 파일 크기가 20MB 한도를 초과했어요.');
+  }
+  const blob = new Blob([json], { type: 'application/json' });
+  const datePart = payload.exportedAt.slice(0, 10);
+  return {
+    blob,
+    json,
+    filename: `nature-lens-camp-${payload.board.classCode}-${datePart}.json`,
+    cardCount: payload.cards.length,
+  };
+}
+
+export function parseCampBackupJson(rawText: string): CampBoardBackup {
+  if (new TextEncoder().encode(rawText).byteLength > MAX_CAMP_BACKUP_BYTES) {
+    throw new Error('캠프 백업 파일은 20MB 이하만 불러올 수 있어요.');
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(rawText);
+  } catch {
+    throw new Error('올바른 JSON 형식의 캠프 백업 파일이 아니에요.');
+  }
+
+  const parsed = campBoardBackupSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('캠프 보드 백업 구조와 맞지 않아요. 허용되지 않은 사진 주소나 필드를 확인해 주세요.');
+  }
+
+  const backup = parsed.data;
+  assertSafeBackupText([backup.board.title, backup.board.location, ...backup.board.teams]);
+  for (const card of backup.cards) {
+    assertSafeBackupText([
+      card.speciesKorean,
+      card.scientificName,
+      card.note,
+      card.oneWord,
+      card.teamName,
+      card.authorName,
+      ...(card.comments?.flatMap((c) => [c.authorName, c.text]) || []),
+    ]);
+  }
+  return backup;
+}
+
+async function blobToSupportedImageDataUrl(blob: Blob): Promise<string> {
+  const normalizedMime =
+    blob.type === 'image/png' || blob.type === 'image/webp' ? blob.type : 'image/jpeg';
+
+  if (typeof FileReader !== 'undefined') {
+    const rawUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('사진을 백업 파일용 데이터로 바꾸지 못했어요.'));
+      reader.readAsDataURL(blob);
+    });
+    return rawUrl.replace(/^data:[^,]+,/, `data:${normalizedMime};base64,`);
+  }
+
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return `data:${normalizedMime};base64,${btoa(binary)}`;
+}
+
+/** Converts same-origin `/lens/camp/photo/:id` assets to portable Data URLs before exporting JSON. */
+export async function prepareCampBackupPayloadWithPhotos(
+  board: CampBoardSummary,
+  cards: readonly CampCard[],
+  endpoint: string | null,
+  options?: { now?: Date },
+): Promise<CampBoardBackup> {
+  const visible = resolveSlideDeck(cards);
+  const resolvedCards: CampCard[] = [];
+
+  for (const card of visible) {
+    if (!card.photoUrl.startsWith('/lens/camp/photo/')) {
+      resolvedCards.push(card);
+      continue;
+    }
+    if (!endpoint) {
+      throw new Error('서버에 저장된 사진을 백업하려면 서버 연결이 필요해요.');
+    }
+    const endpointUrl = new URL(endpoint);
+    const targetUrl = new URL(card.photoUrl, endpointUrl);
+    if (targetUrl.origin !== endpointUrl.origin || !targetUrl.pathname.startsWith('/lens/camp/photo/')) {
+      throw new Error('허용되지 않은 사진 경로예요.');
+    }
+    const res = await fetch(targetUrl.href, {
+      method: 'GET',
+      signal: AbortSignal.timeout(12_000),
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      throw new Error(`${card.speciesKorean} 사진을 불러와 백업하지 못했어요.`);
+    }
+    const dataUrl = await blobToSupportedImageDataUrl(await res.blob());
+    resolvedCards.push({ ...card, photoUrl: dataUrl });
+  }
+
+  return buildCampBackupPayload(board, resolvedCards, options);
+}
+
+export function downloadCampBackupFile(blob: Blob, filename: string) {
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function makeCardDedupKey(card: {
+  teamName: string;
+  missionId: string;
+  speciesKorean: string;
+  note: string;
+  oneWord?: string;
+}): string {
+  return [
+    card.teamName.trim(),
+    card.missionId.trim(),
+    card.speciesKorean.trim(),
+    card.note.trim(),
+    (card.oneWord || '').trim(),
+  ].join('|');
+}
+
+export async function importCampBackupCards(options: {
+  endpoint: string | null;
+  targetClassCode: string;
+  existingCards: readonly CampCard[];
+  backup: CampBoardBackup;
+  session: ActiveLensSession;
+}): Promise<{ imported: number; skipped: number }> {
+  const existingKeys = new Set(options.existingCards.map((card) => makeCardDedupKey(card)));
+  let imported = 0;
+  let skipped = 0;
+
+  for (const card of options.backup.cards) {
+    const key = makeCardDedupKey(card);
+    if (existingKeys.has(key) || imported >= MAX_IMPORT_CARDS_PER_RUN) {
+      skipped += 1;
+      continue;
+    }
+    await createCampCard(
+      options.endpoint,
+      options.targetClassCode,
+      {
+        photo: card.photoUrl,
+        teamName: card.teamName,
+        missionId: card.missionId,
+        speciesKorean: card.speciesKorean,
+        scientificName: card.scientificName || 'Plantae',
+        note: card.note,
+        oneWord: card.oneWord || '',
+      },
+      options.session,
+    );
+    existingKeys.add(key);
+    imported += 1;
+  }
+
+  return { imported, skipped };
+}

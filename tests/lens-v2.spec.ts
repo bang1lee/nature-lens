@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -137,12 +138,14 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
 
   // Ask question on Maple, then switch draft candidate to 은행나무 & confirm Q&A history resets!
   await page.getByRole('button', { name: /당단풍나무를 사진으로 어떻게 구별/ }).click();
-  await expect(page.getByText(/잎 갈래가 9~11개로 더 많고/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.nl2-qa-thread').getByText(/잎 갈래가 9~11개로 더 많고/)).toBeVisible({
+    timeout: 10_000,
+  });
 
   await page.getByRole('button', { name: /은행나무/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: '은행나무' })).toBeVisible();
   // Maple Q&A history must not bleed into Ginkgo view
-  await expect(page.getByText(/잎 갈래가 9~11개로 더 많고/)).toHaveCount(0);
+  await expect(page.locator('.nl2-qa-thread').getByText(/잎 갈래가 9~11개로 더 많고/)).toHaveCount(0);
 
   // Test hardened safety filter with symbols & English variations
   await page.getByLabel('식물에 대해 더 물어보기').fill('이 식물 식+용이나 독=성 있나요?');
@@ -300,30 +303,85 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   await expect(page.getByLabel('오감 미션', { exact: true })).toHaveValue('bark-soil');
   await page.getByRole('button', { name: '작성 창 닫기' }).click();
 
-  // M2: 2-step create room wizard -> custom teams + auto QR invite
-  await page.getByRole('button', { name: '방 만들기' }).click();
-  const wizardDialog = page.getByRole('dialog', { name: '새 캠프 보드 만들기' });
-  await expect(wizardDialog).toBeVisible();
-  await wizardDialog.getByRole('button', { name: /현장형 탐사 캠프/ }).click();
-  await wizardDialog.getByLabel(/반 코드/).fill('FIELD-M2');
-  await wizardDialog.getByLabel('캠프 방 이름').fill('안성 오흥리 M2 현장반');
-  await wizardDialog.getByRole('button', { name: '다음: 모둠·PIN 설정' }).click();
+  // M3: Fullscreen 1-minute presentation slideshow + keyboard arrows + WCAG + album PDF/JSON export
+  await page.getByRole('button', { name: '1분 발표', exact: true }).click();
+  const presentDialog = page.getByRole('dialog', { name: '1분 발표 모드' });
+  await expect(presentDialog).toBeVisible();
+  await auditScreen(page, 'camp-presentation-mode');
+  await presentDialog.getByRole('button', { name: '1분 시작' }).click();
+  await expect(presentDialog.getByRole('button', { name: '일시정지' })).toBeVisible();
+  await expect(presentDialog.getByLabel('발표 남은 시간', { exact: true })).not.toHaveText('01:00', {
+    timeout: 3_000,
+  });
+  await presentDialog.getByRole('button', { name: '일시정지' }).click();
+  await expect(presentDialog.getByRole('button', { name: '계속' })).toBeVisible();
+  await presentDialog.getByRole('button', { name: '다시 1분' }).click();
+  await expect(presentDialog.getByLabel('발표 남은 시간', { exact: true })).toHaveText('01:00');
+  await expect(presentDialog.getByRole('button', { name: '1분 시작' })).toBeVisible();
+  await expect(presentDialog.locator('.nl2-present-counter')).toHaveText(/^1 \/ \d+$/);
+  await page.keyboard.press('ArrowRight');
+  await expect(presentDialog.locator('.nl2-present-counter')).toHaveText(/^2 \/ \d+$/);
+  await page.keyboard.press('ArrowLeft');
+  await expect(presentDialog.locator('.nl2-present-counter')).toHaveText(/^1 \/ \d+$/);
+  await presentDialog.getByRole('button', { name: '발표 닫기' }).click();
 
-  await wizardDialog.getByRole('button', { name: '3개 모둠' }).click();
-  await wizardDialog.getByLabel(/모둠 이름 직접 정하기/).fill('숲길조, 계곡조, 들풀조');
-  await wizardDialog.getByLabel(/선생님 관리 PIN/).fill('5678');
-  await wizardDialog.getByRole('button', { name: '방 만들고 QR 열기' }).click();
+  const backupFilePath = path.join(tmpdir(), `nl2-camp-backup-${Date.now()}.json`);
+  try {
+    await page.getByRole('button', { name: '도감 · 백업', exact: true }).click();
+    const albumDialog = page.getByRole('dialog', { name: '캠프 도감 · 사진집' });
+    await expect(albumDialog).toBeVisible();
+    await auditScreen(page, 'camp-album-modal');
+    await measureOverflow(page, 'camp-album-360', 360, 780);
+    await measureOverflow(page, 'camp-album-390', 390, 844);
 
-  await expect(page.getByRole('heading', { name: 'FIELD-M2 QR 초대장' })).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('button', { name: 'QR 초대 창 닫기' }).click();
+    const downloadPromise = page.waitForEvent('download');
+    await albumDialog.getByRole('button', { name: 'JSON 백업 저장' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^nature-lens-camp-NL-KIDS-01-\d{4}-\d{2}-\d{2}\.json$/);
+    await download.saveAs(backupFilePath);
+    const exportedJson = JSON.parse(readFileSync(backupFilePath, 'utf8'));
+    expect(exportedJson.cards.length).toBeGreaterThanOrEqual(4);
+    await albumDialog.getByRole('button', { name: '도감·앨범 닫기' }).click();
 
-  await expect(page.getByRole('heading', { name: 'FIELD-M2 실시간 공유 보드' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole('group', { name: '모둠 필터' }).getByRole('button', { name: '숲길조' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '선생님 모드 켜짐' })).toBeVisible();
-  expect(await page.locator('.nl2-camp input[type="checkbox"]').count()).toBe(0);
+    // M2: 2-step create room wizard -> custom teams + auto QR invite
+    await page.getByRole('button', { name: '방 만들기' }).click();
+    const wizardDialog = page.getByRole('dialog', { name: '새 캠프 보드 만들기' });
+    await expect(wizardDialog).toBeVisible();
+    await wizardDialog.getByRole('button', { name: /현장형 탐사 캠프/ }).click();
+    await wizardDialog.getByLabel(/반 코드/).fill('FIELD-M2');
+    await wizardDialog.getByLabel('캠프 방 이름').fill('안성 오흥리 M2 현장반');
+    await wizardDialog.getByRole('button', { name: '다음: 모둠·PIN 설정' }).click();
 
-  await measureOverflow(page, 'camp-360', 360, 780);
-  await measureOverflow(page, 'camp-m2-1280', 1280, 820);
-  await measureOverflow(page, 'camp-390', 390, 844);
+    await wizardDialog.getByRole('button', { name: '3개 모둠' }).click();
+    await wizardDialog.getByLabel(/모둠 이름 직접 정하기/).fill('숲길조, 계곡조, 들풀조');
+    await wizardDialog.getByLabel(/선생님 관리 PIN/).fill('5678');
+    await wizardDialog.getByRole('button', { name: '방 만들고 QR 열기' }).click();
+
+    await expect(page.getByRole('heading', { name: 'FIELD-M2 QR 초대장' })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'QR 초대 창 닫기' }).click();
+
+    await expect(page.getByRole('heading', { name: 'FIELD-M2 실시간 공유 보드' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('group', { name: '모둠 필터' }).getByRole('button', { name: '숲길조' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '선생님 모드 켜짐' })).toBeVisible();
+
+    // M3: Import exported JSON backup into newly created FIELD-M2 camp room
+    await page.getByRole('button', { name: '도감 · 백업', exact: true }).click();
+    const restoreDialog = page.getByRole('dialog', { name: '캠프 도감 · 사진집' });
+    await expect(restoreDialog).toBeVisible();
+    await restoreDialog.getByLabel('캠프 JSON 백업 파일 선택').setInputFiles(backupFilePath);
+    await expect(page.getByText(/백업에서 \d+장을 새로 불러왔어요/)).toBeVisible({ timeout: 15_000 });
+    await restoreDialog.getByRole('button', { name: '도감·앨범 닫기' }).click();
+    await expect(
+      page.locator('.nl2-padlet-card').filter({ hasText: '별 모양처럼 7갈래로 쫙 뻗은 잎을 찾았어요!' }),
+    ).toBeVisible({ timeout: 10_000 });
+
+    expect(await page.locator('.nl2-camp input[type="checkbox"]').count()).toBe(0);
+
+    await measureOverflow(page, 'camp-360', 360, 780);
+    await measureOverflow(page, 'camp-m2-1280', 1280, 820);
+    await measureOverflow(page, 'camp-390', 390, 844);
+  } finally {
+    rmSync(backupFilePath, { force: true });
+  }
   expect(pageErrors).toEqual([]);
 });

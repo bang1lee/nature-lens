@@ -16,3 +16,12 @@
     - `src/components/lens/CampBoardView.tsx` & `src/components/lens/lens-v2.css`: 어린이 친화 `큰 글씨` 고대비·스티커 모드(`button[aria-pressed]`, 체크박스 0개, `#D8E972`/`#9ED4DD`/`#FFD96B`/`#A3FF5E`/`#00D255` 위 `#061A0E` 잉크), 대시보드·마법사 통합.
   - 검증 통과: `vitest` 39개 파일 218개 테스트 PASS, `test:boundary` 104개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (브라우저 React 경고 0건, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, 19.7s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 82 assets `d11fb6732d12`) + `test:production` PASS.
   - 다음 목표: **M3** ("사진 한 장 · 1분 발표" 슬라이드쇼 모드 + 캠프 도감·앨범 PDF 인쇄 & JSON 백업).
+- **2026-12-05T23:55+09:00 [M3 완료]**:
+  - 옵시디언 위키 리서치(`원본_뉴리프_자연캠프_회의록__8a50f2729626.md`, `사진 한 장이 대화가 되는 순간__5c6416df7280.md`, `결정사항__281209664f84.md`) 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 2 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/camp-export.ts`: `resolveSlideDeck()`(숨김 카드 원천 제외·고정 우선·최신순 정렬), `buildCampBackupPayload()`, `serializeCampBackup()`, `parseCampBackupJson()`(`zod` 엄격 검증 + 식용/약용/독성 및 개인정보 차단 + SVG/외부 URL 주입 차단), `prepareCampBackupPayloadWithPhotos()`(동일 오리진 `/lens/camp/photo/` 인라인 Data URL 변환), `importCampBackupCards()`(중복 건너뛰기 멱등 복원, 회당 최대 30장).
+    - `src/components/lens/CampPresentationModal.tsx`: 풀스크린 "사진 한 장 · 1분 발표 모드"(60초 발표 타이머 `1분 시작`/`일시정지`/`계속`/`다시 1분`, `ArrowLeft`/`ArrowRight`/`Space` 키보드 조작, 발표자·모둠·한 단어·받은 공감 큰 글씨 무대).
+    - `src/components/lens/CampAlbumModal.tsx` & `src/components/lens/lens-v2.css`: A4 캠프 도감·사진집 PDF 인쇄 뷰(`@media print` 표지 분리 + 카드 분할 방지 + 위치정보/식용·약용 미포함 각주) 및 JSON 백업 저장/불러오기 통합.
+    - `src/components/lens/CampBoardView.tsx`: 툴바(`1분 발표`, `도감 · 백업`) 및 공개 카드별 1탭 `발표` 버튼 연결.
+  - 검증 통과: `vitest` 39개 파일 221개 테스트 PASS, `test:boundary` 107개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (브라우저 React 경고 0건, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, 실제 JSON 다운로드 및 `FIELD-M2` 복원 검증, 23.6s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `3ffb838c2425`) + `test:production` PASS.
+  - 다음 목표: **M4** (야외 음영지역 오프라인 대기열 + 위키 현장 식물 도감 15→25종 확장).
