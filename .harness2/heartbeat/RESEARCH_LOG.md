@@ -71,3 +71,17 @@
   2. **서버 저장소 디스크 총량 상한 및 하드닝 (`server/vault-store.mjs`, `server/camp-store.mjs`, `server/lens-routes.mjs`, `server/start.mjs`)**: Vault/Camp 사진 저장소에 `photo_bytes` 컬럼 및 총량 상한(`maxTotalPhotoBytes`, 기본 512MB, 초과 시 HTTP `507`), 캠프 보드 총량 상한(`maxBoards`, 기본 500, 초과 시 HTTP `429`), `.guest-hmac-secret` 외부 경로(`guestSecretPath` / `LENS_GUEST_SECRET_PATH`), `Host` 헤더 검증을 추가한다.
   3. **AI 기본법 제31조 `AI 안내 참고` 배지 명확화 (`src/components/lens/SpeciesDeepDive.tsx`, `src/components/lens/lens-v2.css`)**: AI 도감 해설·Q&A 헤더·답변 카드 및 하단 안전 고지에 `AI 안내 참고` / `AI 생성 해설` 배지와 제31조 안내 문구를 WCAG AA 대비로 명확히 노출한다.
   4. **Supabase 캠프 패들렛 RLS 마이그레이션 & PGlite 실증 (`supabase/migrations/20261206000000_camp_padlet_rls.sql`, `tests/lens-vault-rls.mjs`)**: 패들렛 방 템플릿/모둠/미션·카드 모더레이션(`pinned`/`hidden` 교사 전용)·`camp_reactions`·`camp_comments` 테이블과 비재귀 `SECURITY DEFINER` 헬퍼(`is_camp_teacher`, `can_access_camp_observation`), 학생 사칭 방지 트리거를 추가하고 PGlite로 교사/학생/비멤버 격리를 검증한다.
+
+## Round 5 (2026-12-06) — M6 리서치 (캠프 보드 ↔ 출판 작업실(/) · 관찰 보드(/board/) 연계 & 전 뷰포트 44px UX 폴리싱)
+- **참조 근거 (읽기 전용)**:
+  - 옵시디언 뉴리프 위키:
+    - `/Users/light_one/Documents/#Wiki/뉴리프/자료/네이처렌즈/결정사항__281209664f84.md` ("데이터 모델을 통합 호환되게 설계 — 개인 도감 → 그룹 보드 → 패들릿 대체 → 출판까지 마이그레이션 없이 점진 확장")
+    - `/Users/light_one/Documents/#Wiki/뉴리프/자료/자연캠프/원본_뉴리프_자연캠프_회의록__8a50f2729626.md` & `/Users/light_one/Documents/#Wiki/뉴리프/자료/자연캠프/뉴리프_프로젝트_로드맵_요약__b513bf5731d1.md` ("사진 + 글 → 12월 연말 통합 발표회 및 사진집·도감 출판")
+  - 코드베이스 구조 분석:
+    - `src/components/Studio.tsx`, `src/components/Book.tsx`, `src/lib/domain.ts`, `src/lib/storage.ts`, `src/lib/backup.ts`, `src/components/mobile/ObservationBoard.tsx`
+    - 라우트별 역할 분리 확정: `/lens/`는 0-옵션 AI 식별·25종 도감·개인 보관함·패들렛형 캠프 보드, `/`는 로컬 `nature-lens-v1` IndexedDB 기반 검수·컬렉션·A4 기록집 편찬 출판 작업실, `/board/`는 동일 `nature-lens-v1` 저장소를 공유하는 관찰 보드(월간 저널·계절 미션·개체 재관찰).
+- **실제 제품/코드에 반영할 구체적 결정 4가지**:
+  1. **출판 작업실(`/`) `Backup` v1 안전 변환 파이프라인 (`src/lib/lens/camp-export.ts`)**: 캠프 공개 카드를 `parseBackup(JSON.stringify(...))` 통과 가능한 `Backup` v1으로 변환하되, 숨김 카드(`hidden: true`)·식용/약용/독성 금지어(난독화 포함)·전화번호/이메일 등 개인정보를 자동 제외한다. 모든 가져온 기록은 항상 `status: 'draft'`, `consent: false`, `noPeople: false`, `aiAssisted: true`, 결정적 ID(`camp-{code}-{cardId}`)로 생성해 정식 출판 전 사람 검수와 동의 절차를 강제하고 중복 멱등성을 보장한다. 사진(`/lens-plants/*`, `/lens/camp/photo/*`, `data:image/*`)은 `preparePhoto` 등으로 휴대형 Data URL(EXIF 재제거)로 변환한다.
+  2. **캠프 도감 모달 ↔ 출판 작업실 1탭 연계 (`src/components/lens/CampAlbumModal.tsx`, `src/components/lens/LensApp.tsx`)**: 모달에 `출판 작업실로 보내기`(동일 브라우저 `restoreLibrary` 연동), `출판 작업실 JSON 저장`(`nature-lens-studio-camp-{CODE}-{DATE}.json`), `출판 작업실 열기` 링크를 제공하고, 데스크톱 가이드에 `/`, `/board/`, `/mobile/` 역할별 바로가기를 배치한다.
+  3. **전 뷰포트(360/390/1280px) 터치 타겟 44px+ & 타이포 위계 폴리싱 (`src/components/lens/lens-v2.css`)**: `.nl2-mini-btn`, `.nl2-layout-switch button`, `.nl2-reaction-btn`, `.nl2-mod-btn`, `.nl2-comment-toggle`, `.nl2-comment-send`, `.nl2-comment-form input`을 최소 `44px` 터치 영역으로 상향하고 360px 좁은 화면의 줄바꿈·여백·다크 그린 타이포 위계를 정밀 조정한다.
+  4. **키보드 내비게이션 & 포커스 복귀 완성 (`LensApp.tsx`, `useModalAccessibility.ts`, `CampBoardView.tsx`, `lens-v2.css`)**: 최상단 `본문으로 바로가기` 스킵 링크(`.nl2-skip-link`), `select:focus-visible` 포커스 링, 모달 종료 시 `isConnected` 검증 기반 안전 포커스 복귀(`#main` 폴백), 카드 작성 폼 열림 시 자동 포커스 이동을 적용한다.

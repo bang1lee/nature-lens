@@ -413,9 +413,86 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
 
     expect(await page.locator('.nl2-camp input[type="checkbox"]').count()).toBe(0);
 
+    // M6: Skip link, keyboard Escape modal focus return, and 44px+ touch targets on 360px / 390px
+    await expect(page.locator('.nl2-skip-link')).toHaveAttribute('href', '#main');
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.waitForTimeout(100);
+    const touchTargetHeights = await page.evaluate(() => {
+      const nodes = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.nl2-camp-join-tools button, .nl2-layout-switch button, .nl2-reaction-btn, .nl2-mod-btn, .nl2-comment-toggle',
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+      return nodes.map((el) => ({
+        text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 32),
+        height: Math.round(el.getBoundingClientRect().height * 10) / 10,
+      }));
+    });
+    expect(touchTargetHeights.length).toBeGreaterThan(5);
+    for (const item of touchTargetHeights) {
+      expect(item.height, `Touch target < 44px: ${item.text}`).toBeGreaterThanOrEqual(43.5);
+    }
+
     await measureOverflow(page, 'camp-360', 360, 780);
     await measureOverflow(page, 'camp-m2-1280', 1280, 820);
     await measureOverflow(page, 'camp-390', 390, 844);
+
+    const albumTrigger = page.getByRole('button', { name: '도감 · 백업', exact: true });
+    await albumTrigger.click();
+    await expect(page.getByRole('dialog', { name: '캠프 도감 · 사진집' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: '캠프 도감 · 사진집' })).toHaveCount(0);
+    await expect(albumTrigger).toBeFocused();
+
+    // M6: Camp-to-Studio export JSON + 1-tap restore into `/` Studio & Book compilation
+    const studioBackupPath = path.join(tmpdir(), `nl2-studio-camp-${Date.now()}.json`);
+    try {
+      await albumTrigger.click();
+      const studioBridgeDialog = page.getByRole('dialog', { name: '캠프 도감 · 사진집' });
+      await expect(studioBridgeDialog).toBeVisible();
+
+      const studioDlPromise = page.waitForEvent('download');
+      await studioBridgeDialog.getByRole('button', { name: '출판 작업실 JSON 저장' }).click();
+      const studioDl = await studioDlPromise;
+      expect(studioDl.suggestedFilename()).toMatch(/^nature-lens-studio-camp-FIELD-M2-\d{4}-\d{2}-\d{2}\.json$/);
+      await studioDl.saveAs(studioBackupPath);
+      const studioJson = JSON.parse(readFileSync(studioBackupPath, 'utf8'));
+      expect(studioJson.version).toBe(1);
+      expect(studioJson.collections).toHaveLength(1);
+      expect(studioJson.observations.length).toBeGreaterThanOrEqual(4);
+      expect(
+        studioJson.observations.every(
+          (obs: { status: string; consent: boolean; noPeople: boolean; photo: string }) =>
+            obs.status === 'draft' &&
+            obs.consent === false &&
+            obs.noPeople === false &&
+            obs.photo.startsWith('data:image/'),
+        ),
+      ).toBe(true);
+
+      await studioBridgeDialog.getByRole('button', { name: '출판 작업실로 보내기' }).click();
+      await expect(
+        studioBridgeDialog.getByText(/출판 작업실\(\/\)에 \d+건을 초안 컬렉션/),
+      ).toBeVisible({ timeout: 15_000 });
+
+      await studioBridgeDialog.getByRole('link', { name: '출판 작업실 열기' }).click();
+      await expect(page.getByRole('heading', { name: /가까이 볼수록/ })).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('.observation-card').first()).toBeVisible({ timeout: 10_000 });
+
+      // Verify FIELD-M2 collection arrived as draft, review one card, and compile into Studio Book
+      await page.getByLabel('컬렉션 필터').selectOption('camp-field-m2');
+      await page.locator('.observation-card .card-open').first().click();
+      await page.getByLabel('사진과 기록의 출판 권한·동의를 확인했습니다.').check();
+      await page.getByLabel('사진에 인물과 개인정보가 없습니다.').check();
+      await page.getByRole('button', { name: '검수 완료로 저장' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await page.getByRole('button', { name: '기록집 만들기' }).click();
+      await expect(page.locator('.book-page')).toHaveCount(1, { timeout: 10_000 });
+    } finally {
+      rmSync(studioBackupPath, { force: true });
+    }
   } finally {
     rmSync(backupFilePath, { force: true });
   }

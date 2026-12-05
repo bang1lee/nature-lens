@@ -3,7 +3,15 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function getVisibleFocusable(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+    return el.getClientRects().length > 0;
+  });
+}
 
 export function useModalAccessibility(
   open: boolean,
@@ -20,12 +28,12 @@ export function useModalAccessibility(
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const focusTimer = setTimeout(() => {
-      if (initialFocusRef?.current) {
+      if (initialFocusRef?.current && initialFocusRef.current.isConnected) {
         initialFocusRef.current.focus();
         return;
       }
-      const first = containerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      first?.focus();
+      const items = getVisibleFocusable(containerRef.current);
+      items[0]?.focus();
     }, 30);
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -34,8 +42,8 @@ export function useModalAccessibility(
         onCloseRef.current();
         return;
       }
-      if (event.key !== 'Tab' || !containerRef.current) return;
-      const items = Array.from(containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (event.key !== 'Tab') return;
+      const items = getVisibleFocusable(containerRef.current);
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -52,7 +60,14 @@ export function useModalAccessibility(
     return () => {
       clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
-      requestAnimationFrame(() => previousFocusRef.current?.focus());
+      requestAnimationFrame(() => {
+        const prev = previousFocusRef.current;
+        if (prev && prev.isConnected) {
+          prev.focus();
+          return;
+        }
+        document.getElementById('main')?.focus();
+      });
     };
   }, [open, containerRef, initialFocusRef]);
 }

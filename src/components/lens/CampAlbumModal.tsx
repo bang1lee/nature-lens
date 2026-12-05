@@ -1,7 +1,19 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import { BookOpen, Download, LoaderCircle, Pin, Printer, Upload, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Download,
+  FolderOutput,
+  LoaderCircle,
+  Pin,
+  Printer,
+  Upload,
+  X,
+} from 'lucide-react';
+import { preparePhoto } from '@/lib/image';
+import { restoreLibrary } from '@/lib/storage';
 import type { CampBoardSummary, CampCard, CampMission } from '@/lib/lens/camp-contract';
 import { CAMP_REACTION_KEYS } from '@/lib/lens/camp-contract';
 import { resolveCampPhotoUrl } from '@/lib/lens/camp-client';
@@ -10,7 +22,9 @@ import {
   importCampBackupCards,
   parseCampBackupJson,
   prepareCampBackupPayloadWithPhotos,
+  prepareStudioBackupFromCamp,
   serializeCampBackup,
+  serializeStudioBackup,
 } from '@/lib/lens/camp-export';
 import type { ActiveLensSession } from '@/lib/lens/session';
 import { useModalAccessibility } from './useModalAccessibility';
@@ -28,6 +42,8 @@ type Props = {
   onToast: (message: string) => void;
 };
 
+const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
 export default function CampAlbumModal({
   open,
   board,
@@ -41,12 +57,20 @@ export default function CampAlbumModal({
   onToast,
 }: Props) {
   const safeCards = useMemo(() => cards.filter((c) => !c.hidden), [cards]);
-  const [busy, setBusy] = useState<'export' | 'import' | null>(null);
+  const [busy, setBusy] = useState<'export' | 'import' | 'studio-sync' | 'studio-json' | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [studioSyncedNote, setStudioSyncedNote] = useState('');
 
   const modalRef = useRef<HTMLElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   useModalAccessibility(open, modalRef, () => !busy && onClose());
+
+  useEffect(() => {
+    if (!open) {
+      setErrorMessage('');
+      setStudioSyncedNote('');
+    }
+  }, [open]);
 
   const coveredMissionCount = useMemo(() => {
     const covered = new Set(safeCards.map((c) => c.missionId));
@@ -63,6 +87,46 @@ export default function CampAlbumModal({
       onToast(`${board.classCode} 도감 백업(${cardCount}장)을 JSON 파일로 저장했어요.`);
     } catch (e) {
       setErrorMessage(e instanceof Error ? e.message : '캠프 백업 파일을 만들지 못했어요.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleSendToStudio() {
+    setBusy('studio-sync');
+    setErrorMessage('');
+    try {
+      const prepared = await prepareStudioBackupFromCamp(board, safeCards, endpoint, {
+        prepare: preparePhoto,
+      });
+      const added = await restoreLibrary(prepared.backup);
+      const msg =
+        added > 0
+          ? `출판 작업실(/)에 ${added}건을 초안 컬렉션「${prepared.collectionName}」으로 보냈어요. 검수 후 한 권의 기록집으로 엮어 보세요.`
+          : '이미 출판 작업실에 모두 들어 있는 기록이에요. 출판 작업실에서 검수·편집을 이어가세요.';
+      setStudioSyncedNote(msg);
+      onToast(msg);
+    } catch (e) {
+      setErrorMessage(e instanceof Error ? e.message : '출판 작업실로 기록을 보내지 못했어요.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleExportStudioJson() {
+    setBusy('studio-json');
+    setErrorMessage('');
+    try {
+      const prepared = await prepareStudioBackupFromCamp(board, safeCards, endpoint, {
+        prepare: preparePhoto,
+      });
+      const { blob, filename, observationCount } = serializeStudioBackup(prepared.backup, board.classCode);
+      downloadCampBackupFile(blob, filename);
+      const msg = `${board.classCode} 출판 작업실 호환 백업(${observationCount}건)을 JSON 파일로 저장했어요.`;
+      setStudioSyncedNote(msg);
+      onToast(msg);
+    } catch (e) {
+      setErrorMessage(e instanceof Error ? e.message : '출판 작업실 호환 JSON을 만들지 못했어요.');
     } finally {
       setBusy(null);
     }
@@ -199,6 +263,54 @@ export default function CampAlbumModal({
               <span>{busy === 'import' ? '불러오는 중…' : 'JSON 백업 불러오기'}</span>
             </button>
           </div>
+
+          <section className="nl2-studio-bridge" aria-label="출판 작업실 연계">
+            <div className="nl2-studio-bridge-head">
+              <div>
+                <strong>출판 작업실(/) · 기록집 연계</strong>
+                <p>캠프 기록을 출판 작업실 초안 컬렉션으로 보내 검수·순서 편집 후 정식 A4 기록집으로 엮을 수 있어요.</p>
+              </div>
+            </div>
+            <div className="nl2-studio-bridge-actions">
+              <button
+                type="button"
+                className="nl2-mini-btn nl2-quick-mission-btn"
+                disabled={safeCards.length === 0 || Boolean(busy)}
+                onClick={() => void handleSendToStudio()}
+              >
+                {busy === 'studio-sync' ? (
+                  <LoaderCircle size={14} className="nl2-spin" aria-hidden="true" />
+                ) : (
+                  <FolderOutput size={14} aria-hidden="true" />
+                )}
+                <span>{busy === 'studio-sync' ? '보내는 중…' : '출판 작업실로 보내기'}</span>
+              </button>
+
+              <button
+                type="button"
+                className="nl2-mini-btn"
+                disabled={safeCards.length === 0 || Boolean(busy)}
+                onClick={() => void handleExportStudioJson()}
+              >
+                {busy === 'studio-json' ? (
+                  <LoaderCircle size={14} className="nl2-spin" aria-hidden="true" />
+                ) : (
+                  <Download size={14} aria-hidden="true" />
+                )}
+                <span>{busy === 'studio-json' ? '변환 중…' : '출판 작업실 JSON 저장'}</span>
+              </button>
+
+              <a href={`${base}/`} className="nl2-mini-btn nl2-studio-link">
+                <span>출판 작업실 열기</span>
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+            {studioSyncedNote && (
+              <p className="nl2-studio-synced" role="status">
+                {studioSyncedNote}
+              </p>
+            )}
+          </section>
 
           {errorMessage && (
             <p className="nl2-inline-error" role="alert">

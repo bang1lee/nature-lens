@@ -212,6 +212,17 @@ export default function CampBoardView({
   }, [session, pendingComposeTarget]);
 
   useEffect(() => {
+    if (!composeOpen) return;
+    const id = requestAnimationFrame(() => {
+      const target = composeFormRef.current?.querySelector<HTMLElement>(
+        'button:not(.nl2-icon-btn):not([disabled]), select:not([disabled]), input:not([hidden]):not([disabled])',
+      );
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [composeOpen]);
+
+  useEffect(() => {
     setActiveCode(normalizedInitial);
     setClassCodeInput(normalizedInitial);
   }, [normalizedInitial]);

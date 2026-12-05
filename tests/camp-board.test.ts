@@ -20,12 +20,17 @@ import {
 import { computeCampMissionProgress } from '../src/lib/lens/camp-progress';
 import {
   buildCampBackupPayload,
+  buildStudioBackupFromCamp,
   importCampBackupCards,
   parseCampBackupJson,
+  prepareStudioBackupFromCamp,
   PRESENTATION_SECONDS,
   resolveSlideDeck,
   serializeCampBackup,
+  serializeStudioBackup,
 } from '../src/lib/lens/camp-export';
+import { parseBackup } from '../src/lib/domain';
+import { readLibrary, restoreLibrary } from '../src/lib/storage';
 import { CampApiError, isRetryableCampNetworkError } from '../src/lib/lens/camp-client';
 import {
   enqueuePendingCampCard,
@@ -954,5 +959,207 @@ describe('M5 security P2 hardening: obfuscated claims, board limits, and disk by
       vault.close();
       camp.close();
     }
+  });
+});
+
+describe('M6 camp-to-studio safe export and library bridge', () => {
+  it('converts visible camp cards into a Studio Backup v1 draft collection passing parseBackup and respects 80-char collection names', async () => {
+    const initial = await loadDemoCampBoard('NL-KIDS-01', 'guest:m6');
+    const tinyJpegDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==';
+    const dataUrlCards: CampCard[] = initial.cards.map((card, idx) => ({
+      ...card,
+      photoUrl: tinyJpegDataUrl,
+      oneWord: idx === 0 ? '#첫발견' : card.oneWord,
+    }));
+
+    const longBoard = {
+      ...initial.board,
+      title: '아주긴자연캠프방제목'.repeat(10), // > 80 chars
+    };
+    expect(longBoard.title.length).toBeGreaterThan(80);
+
+    const built = buildStudioBackupFromCamp(longBoard, dataUrlCards, {
+      now: new Date('2026-06-07T08:00:00.000Z'),
+    });
+
+    expect(built.collectionId).toBe('camp-nl-kids-01');
+    expect(built.collectionName.length).toBeLessThanOrEqual(80);
+    expect(built.collectionName.endsWith('(NL-KIDS-01)')).toBe(true);
+    expect(built.includedCount).toBe(dataUrlCards.length);
+    expect(built.skippedHidden).toBe(0);
+    expect(built.skippedUnsafe).toBe(0);
+
+    const verified = parseBackup(JSON.stringify(built.backup));
+    expect(verified.collections).toEqual([
+      { id: 'camp-nl-kids-01', name: built.collectionName },
+    ]);
+    expect(verified.observations).toHaveLength(dataUrlCards.length);
+
+    const firstObs = verified.observations[0];
+    expect(firstObs.id.startsWith('camp-nl-kids-01-')).toBe(true);
+    expect(firstObs.status).toBe('draft');
+    expect(firstObs.consent).toBe(false);
+    expect(firstObs.noPeople).toBe(false);
+    expect(firstObs.aiAssisted).toBe(true);
+    expect(firstObs.sessionId).toBe('camp-nl-kids-01');
+    expect(firstObs.taxonGroup).toBe('plant');
+    expect(firstObs.habitat).toBe(longBoard.location);
+    expect(firstObs.notes).toContain('오늘의 한 단어');
+    expect(firstObs.notes).toContain('기록자(임시 이름)');
+  });
+
+  it('filters out hidden cards, unsafe claims (including obfuscated words), and PII, and rejects dangerous photo URIs or unsafe board metadata', async () => {
+    const initial = await loadDemoCampBoard('NL-KIDS-01', 'guest:m6');
+    const tinyJpegDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==';
+
+    const mixedCards: CampCard[] = [
+      makeMockCard({
+        id: 'safe-1',
+        teamName: '1조 소나무',
+        missionId: 'leaf-shape',
+        speciesKorean: '단풍나무',
+        photoUrl: tinyJpegDataUrl,
+        note: '별 모양 잎맥이 선명해요.',
+      }),
+      makeMockCard({
+        id: 'hidden-1',
+        hidden: true,
+        photoUrl: tinyJpegDataUrl,
+        note: '숨김 카드는 출판 작업실로 가면 안 돼요.',
+      }),
+      makeMockCard({
+        id: 'unsafe-obf',
+        photoUrl: tinyJpegDataUrl,
+        note: 'Check t.o.x.i.c.i.t.y carefully',
+      }),
+      makeMockCard({
+        id: 'unsafe-ko',
+        photoUrl: tinyJpegDataUrl,
+        note: '잎을 달여서 먹어도 된다고 했어요',
+      }),
+      makeMockCard({
+        id: 'unsafe-pii',
+        photoUrl: tinyJpegDataUrl,
+        note: '연락처 010-9876-5432 나 test@example.com 으로 주세요',
+      }),
+    ];
+
+    const built = buildStudioBackupFromCamp(initial.board, mixedCards, {
+      now: new Date('2026-06-07T08:00:00.000Z'),
+    });
+
+    expect(built.includedCount).toBe(1);
+    expect(built.skippedHidden).toBe(1);
+    expect(built.skippedUnsafe).toBe(3);
+    expect(built.backup.observations.map((o) => o.id)).toEqual(['camp-nl-kids-01-safe-1']);
+
+    // Board metadata with PII or forbidden claim throws
+    expect(() =>
+      buildStudioBackupFromCamp(
+        { ...initial.board, title: '문의 010-1234-5678 캠프' },
+        [mixedCards[0]],
+      ),
+    ).toThrow(/안전|개인정보/);
+    expect(() =>
+      buildStudioBackupFromCamp(
+        { ...initial.board, location: '약용 효능 테스트 숲' },
+        [mixedCards[0]],
+      ),
+    ).toThrow(/안전|식용|개인정보/);
+
+    // Disallowed photo URIs rejected in both prepareStudioBackupFromCamp and buildStudioBackupFromCamp
+    for (const badUrl of [
+      'https://evil.test/plant.jpg',
+      'data:image/svg+xml;base64,PHN2Zz4=',
+      '/lens-plants/../secret.png',
+    ]) {
+      const badCard = makeMockCard({ id: 'bad-url', photoUrl: badUrl, note: '정상 관찰 메모' });
+      expect(() => buildStudioBackupFromCamp(initial.board, [badCard])).toThrow();
+      await expect(
+        prepareStudioBackupFromCamp(initial.board, [badCard], 'http://gw.test'),
+      ).rejects.toThrow(/허용되지 않은 사진 경로/);
+    }
+  });
+
+  it('converts static and server camp photos to portable Data URLs, serializes Studio JSON, and restores idempotently into Studio IndexedDB', async () => {
+    const initial = await loadDemoCampBoard('NL-KIDS-01', 'guest:m6');
+    const fakeBytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+    const fetchedUrls: string[] = [];
+
+    const mockFetch: typeof fetch = async (input) => {
+      fetchedUrls.push(String(input));
+      return new Response(fakeBytes, {
+        status: 200,
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+    };
+
+    const reencodedDataUrl = 'data:image/jpeg;base64,/9j/2wBDAA==';
+    const prepareCalls: string[] = [];
+    const mockPrepare = async (file: File) => {
+      prepareCalls.push(`${file.name}:${file.type}:${file.size}`);
+      return reencodedDataUrl;
+    };
+
+    const mixedCards: CampCard[] = [
+      makeMockCard({
+        id: 'srv-1',
+        photoUrl: '/lens/camp/photo/obs-photo-1',
+        speciesKorean: '소나무',
+        note: '솔방울이 송진 냄새를 풍겨요.',
+      }),
+      makeMockCard({
+        id: 'static-2',
+        photoUrl: '/lens-plants/maple.jpg',
+        speciesKorean: '단풍나무',
+        note: '붉은빛 일곱 갈래 잎을 찍었어요.',
+      }),
+      makeMockCard({
+        id: 'hidden-3',
+        hidden: true,
+        photoUrl: '/lens-plants/pine.jpg',
+        note: '숨긴 카드는 제외돼야 해요.',
+      }),
+    ];
+
+    const prepared = await prepareStudioBackupFromCamp(
+      initial.board,
+      mixedCards,
+      'https://camp.example.org',
+      {
+        now: new Date('2026-06-07T09:00:00.000Z'),
+        fetchImpl: mockFetch,
+        prepare: mockPrepare,
+      },
+    );
+
+    expect(fetchedUrls).toEqual([
+      'https://camp.example.org/lens/camp/photo/obs-photo-1',
+      '/lens-plants/maple.jpg',
+    ]);
+    expect(prepareCalls).toHaveLength(2);
+    expect(prepared.includedCount).toBe(2);
+    expect(prepared.skippedHidden).toBe(1);
+    expect(prepared.backup.observations.every((obs) => obs.photo === reencodedDataUrl)).toBe(true);
+
+    const serialized = serializeStudioBackup(
+      prepared.backup,
+      initial.board.classCode,
+      new Date('2026-06-07T09:00:00.000Z'),
+    );
+    expect(serialized.filename).toBe('nature-lens-studio-camp-NL-KIDS-01-2026-06-07.json');
+    expect(serialized.observationCount).toBe(2);
+    expect(parseBackup(serialized.json).observations).toHaveLength(2);
+
+    // Idempotent restore into Studio storage (fake-indexeddb)
+    const firstAdded = await restoreLibrary(prepared.backup);
+    expect(firstAdded).toBe(2);
+    const secondAdded = await restoreLibrary(prepared.backup);
+    expect(secondAdded).toBe(0);
+
+    const library = await readLibrary();
+    const campObs = library.observations.filter((o) => o.sessionId === 'camp-nl-kids-01');
+    expect(campObs).toHaveLength(2);
+    expect(campObs.every((o) => o.status === 'draft' && o.consent === false && o.noPeople === false)).toBe(true);
   });
 });

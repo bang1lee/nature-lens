@@ -44,8 +44,40 @@
   outline-offset: 2px;
 }
 
+.nl2-skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.nl2-skip-link:focus-visible {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  width: auto;
+  height: auto;
+  clip: auto;
+  overflow: visible;
+  z-index: 100;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--nl2-key);
+  color: var(--nl2-on-key);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
 .nl2-root input:focus-visible,
-.nl2-root textarea:focus-visible {
+.nl2-root textarea:focus-visible,
+.nl2-root select:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--nl2-glow);
   border-color: var(--nl2-glow);
@@ -1628,6 +1660,8 @@
 .nl2-camp-hero h1 {
   font-family: var(--nl2-serif);
   font-size: 22px;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
   margin: 0 0 8px;
 }
 
@@ -1671,14 +1705,16 @@
 .nl2-mini-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid var(--nl2-border);
   background: var(--nl2-surface-2);
   color: var(--nl2-ink);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1740,6 +1776,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--nl2-line);
@@ -1780,6 +1817,8 @@
 
 .nl2-layout-switch {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 4px;
   border-radius: 12px;
   background: var(--nl2-surface);
@@ -1788,13 +1827,13 @@
 }
 
 .nl2-layout-switch button {
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 11px;
   border-radius: 9px;
   border: 0;
   background: transparent;
   color: var(--nl2-muted);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -1933,6 +1972,11 @@
   border-radius: 20px;
   overflow: hidden;
   min-width: 0;
+  transition: border-color 140ms ease;
+}
+
+.nl2-padlet-card:focus-within {
+  border-color: rgba(163, 255, 94, 0.45);
 }
 
 .nl2-padlet-card.is-pinned {
@@ -2079,13 +2123,13 @@
 }
 
 .nl2-reaction-btn {
-  min-height: 40px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 11px;
   border-radius: 999px;
   border: 1px solid var(--nl2-line);
   background: var(--nl2-bg);
   color: var(--nl2-muted);
-  font-size: 12px;
+  font-size: 12.5px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -2117,14 +2161,15 @@
 .nl2-mod-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  min-height: 36px;
-  padding: 5px 10px;
+  min-height: 44px;
+  padding: 8px 11px;
   border-radius: 10px;
   border: 1px solid var(--nl2-border);
   background: var(--nl2-surface-2);
   color: var(--nl2-ink);
-  font-size: 12px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 
@@ -2141,10 +2186,10 @@
 .nl2-comment-toggle {
   border: 0;
   background: none;
-  padding: 4px 0;
-  min-height: 36px;
+  padding: 8px 4px;
+  min-height: 44px;
   color: var(--nl2-soft-green);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -2191,14 +2236,15 @@
 }
 
 .nl2-comment-form input {
+  min-height: 44px;
   padding: 9px 12px;
   font-size: 14px;
   min-width: 0;
 }
 
 .nl2-comment-send {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   border-radius: 10px;
   border: 0;
@@ -2918,6 +2964,51 @@
   gap: 8px;
 }
 
+.nl2-studio-bridge {
+  background: var(--nl2-bg);
+  border: 1px solid var(--nl2-border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nl2-studio-bridge-head strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--nl2-glow);
+}
+
+.nl2-studio-bridge-head p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--nl2-muted);
+}
+
+.nl2-studio-bridge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nl2-studio-link {
+  text-decoration: none;
+}
+
+.nl2-studio-synced {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(0, 210, 85, 0.14);
+  border: 1px solid var(--nl2-key);
+  color: var(--nl2-glow);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .nl2-album-sheet {
   background: #fcfaf3;
   color: #102419;
@@ -3605,6 +3696,28 @@
 @media (max-width: 379px) {
   .nl2-compose-row {
     grid-template-columns: 1fr;
+  }
+
+  .nl2-camp,
+  .nl2-home,
+  .nl2-guide-list,
+  .nl2-vault {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .nl2-camp-join-tools {
+    gap: 8px;
+  }
+
+  .nl2-album-dialog {
+    padding: 14px;
+  }
+
+  .nl2-present-nav button {
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 13.5px;
   }
 }
 

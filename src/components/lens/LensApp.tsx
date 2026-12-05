@@ -450,6 +450,9 @@ export default function LensApp() {
 
   return (
     <div className="nl2-root">
+      <a href="#main" className="nl2-skip-link">
+        본문으로 바로가기
+      </a>
       <aside className="nl2-desktop-guide" aria-label="데스크톱 안내">
         <div className="nl2-brand-mark">
           <Leaf size={22} aria-hidden="true" />
@@ -461,6 +464,8 @@ export default function LensApp() {
         </p>
         <div className="nl2-desktop-meta">
           <span>사단법인 뉴리프 키 컬러 적용</span>
+          <a href={`${base}/`}>출판 작업실 · 기록집 열기</a>
+          <a href={`${base}/board/`}>내 관찰 보드 보기</a>
           <a href={`${base}/mobile/`}>기존 관찰실 보기</a>
         </div>
       </aside>
