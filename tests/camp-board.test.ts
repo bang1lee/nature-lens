@@ -4,7 +4,20 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import { containsPersonalContact, normalizeCampCode, PRESET_CAMP_BOARDS } from '../src/lib/lens/camp-contract';
+import {
+  CAMP_CODE_RE,
+  CAMP_MISSIONS,
+  CAMP_SESSION_MINUTES,
+  CAMP_TEAM_NAME_POOL,
+  CAMP_TEMPLATES,
+  PRESET_CAMP_BOARDS,
+  buildCampTeamNames,
+  containsPersonalContact,
+  generateSuggestedCampCode,
+  normalizeCampCode,
+  type CampCard,
+} from '../src/lib/lens/camp-contract';
+import { computeCampMissionProgress } from '../src/lib/lens/camp-progress';
 import {
   addDemoCampComment,
   createDemoCampBoard,
@@ -310,10 +323,223 @@ describe('Server gateway /lens/camp/* routes (SQLite + EXIF scrub + RBAC)', () =
         new Request(`http://gw.test${card.photoUrl}`, { headers: { Origin: origin } }),
       );
       expect(photoAfterDel.status).toBe(404);
+
+      // Custom teams creation & safety/privacy validation via gateway POST /lens/camp/boards
+      const customBoardRes = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'FIELD-CUSTOM-1',
+            title: '오흥리 M2 맞춤 모둠방',
+            location: '안성 오흥리 숲길',
+            template: 'field-expedition',
+            teams: ['숲길 1반', '물길 2반', '하늘 3반'],
+            teacherPin: '4820',
+          }),
+        }),
+      );
+      expect(customBoardRes.status).toBe(201);
+      const customBoardJson = await customBoardRes.json();
+      expect(customBoardJson.board.teams).toEqual(['숲길 1반', '물길 2반', '하늘 3반']);
+
+      const unsafeTeamBoardRes = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'BAD-TEAM-01',
+            title: '금지 팀명 테스트',
+            location: '안성 오흥리',
+            template: 'children-play',
+            teams: ['010-1234-5678 연락팀'],
+            teacherPin: '4820',
+          }),
+        }),
+      );
+      expect(unsafeTeamBoardRes.status).toBe(400);
+
+      const claimTeamBoardRes = await gw(
+        new Request('http://gw.test/lens/camp/boards', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${kidA.token}`,
+          },
+          body: JSON.stringify({
+            classCode: 'BAD-TEAM-02',
+            title: '금지 문구 팀명 테스트',
+            location: '안성 오흥리',
+            template: 'children-play',
+            teams: ['식용 가능 탐색반'],
+            teacherPin: '4820',
+          }),
+        }),
+      );
+      expect(claimTeamBoardRes.status).toBe(400);
     } finally {
       ledger.close();
       vault.close();
       camp.close();
     }
+  });
+});
+
+function makeMockCard(overrides: Partial<CampCard>): CampCard {
+  return {
+    id: 'card-1',
+    classCode: 'NL-KIDS-01',
+    authorOwnerId: 'guest:kid-1',
+    authorName: '하늘',
+    teamName: '1조 소나무',
+    missionId: 'leaf-shape',
+    speciesKorean: '단풍나무',
+    scientificName: 'Acer palmatum',
+    photoUrl: '/lens-plants/maple.jpg',
+    note: '잎이 멋져요',
+    oneWord: '#단풍',
+    reactions: { sprout: 0, eye: 0, sparkle: 0, heart: 0 },
+    myReactions: [],
+    pinned: false,
+    hidden: false,
+    comments: [],
+    storageMode: 'browser-demo',
+    createdAt: '2026-06-07T01:00:00.000Z',
+    updatedAt: '2026-06-07T01:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('M2 camp team builders, templates, and mission progress dashboard', () => {
+  it('exposes 15-minute session metadata and builds clamped or custom NFC camp team names', () => {
+    expect(CAMP_SESSION_MINUTES).toBe(15);
+    expect(CAMP_TEAM_NAME_POOL).toHaveLength(8);
+    expect(CAMP_TEMPLATES['children-play'].recommendedTeamCount).toBe(5);
+    expect(CAMP_TEMPLATES['children-play'].guideSteps).toHaveLength(3);
+    expect(CAMP_TEMPLATES['field-expedition'].recommendedTeamCount).toBe(4);
+    expect(CAMP_TEMPLATES['field-expedition'].codePrefix).toBe('FIELD');
+
+    expect(buildCampTeamNames(3)).toEqual(['1조 소나무', '2조 단풍', '3조 민들레']);
+    expect(buildCampTeamNames(1)).toEqual(['1조 소나무', '2조 단풍']);
+    expect(buildCampTeamNames(12)).toHaveLength(8);
+
+    const nfd = '소나무조';
+    expect(buildCampTeamNames(4, ` 별조, 달조\n별조 , ${nfd} `)).toEqual(['별조', '달조', '소나무조']);
+
+    const manyCsv = Array.from({ length: 10 }, (_, i) => `모둠${i + 1}`).join(', ');
+    expect(buildCampTeamNames(5, manyCsv)).toHaveLength(8);
+
+    const kidsCode = generateSuggestedCampCode('children-play', 'summer-camp-1');
+    const fieldCode = generateSuggestedCampCode('field-expedition', 'forest-walk');
+    expect(kidsCode).toMatch(/^KIDS-[A-Z0-9]{4}$/);
+    expect(fieldCode).toMatch(/^FIELD-[A-Z0-9]{4}$/);
+    expect(CAMP_CODE_RE.test(kidsCode)).toBe(true);
+    expect(CAMP_CODE_RE.test(fieldCode)).toBe(true);
+  });
+
+  it('computes team × 5-sense sticker dashboard accurately while excluding hidden cards', () => {
+    const teams = ['1조 소나무', '2조 단풍'];
+    const cards: CampCard[] = [
+      makeMockCard({ id: 'c1', teamName: '1조 소나무', missionId: 'leaf-shape', speciesKorean: '단풍나무', createdAt: '2026-06-07T01:00:00.000Z' }),
+      makeMockCard({ id: 'c2', teamName: '1조 소나무', missionId: 'leaf-shape', speciesKorean: '은행나무', createdAt: '2026-06-07T02:00:00.000Z' }),
+      makeMockCard({ id: 'c3', teamName: '1조 소나무', missionId: 'forest-scent', speciesKorean: '소나무' }),
+      makeMockCard({ id: 'c4', teamName: '1조 소나무', missionId: 'nature-sound', speciesKorean: '민들레' }),
+      makeMockCard({ id: 'c5', teamName: '1조 소나무', missionId: 'bark-soil', speciesKorean: '참나무' }),
+      makeMockCard({ id: 'c6', teamName: '1조 소나무', missionId: 'coast-water', speciesKorean: '갈대' }),
+      // Hidden card in 2조 must NOT count toward dashboard progress
+      makeMockCard({ id: 'c7', teamName: '2조 단풍', missionId: 'leaf-shape', speciesKorean: '숨긴식물', hidden: true }),
+      makeMockCard({ id: 'c8', teamName: '2조 단풍', missionId: 'forest-scent', speciesKorean: '산딸기' }),
+    ];
+
+    const summary = computeCampMissionProgress(teams, CAMP_MISSIONS, cards);
+    expect(summary.totalCards).toBe(7);
+    expect(summary.totalSlots).toBe(10);
+    expect(summary.completedSlots).toBe(6);
+    expect(summary.completionPercent).toBe(60);
+    expect(summary.completedMissionIds).toEqual([
+      'leaf-shape',
+      'forest-scent',
+      'nature-sound',
+      'bark-soil',
+      'coast-water',
+    ]);
+    expect(summary.remainingMissionIds).toEqual([]);
+    expect(summary.recommendedMissionId).toBe('nature-sound');
+
+    const partial = computeCampMissionProgress(
+      teams,
+      CAMP_MISSIONS,
+      cards.filter((c) => c.missionId !== 'coast-water'),
+    );
+    expect(partial.remainingMissionIds).toEqual(['coast-water']);
+    expect(partial.recommendedMissionId).toBe('coast-water');
+
+    const row1 = summary.rows[0];
+    expect(row1.teamName).toBe('1조 소나무');
+    expect(row1.completedCount).toBe(5);
+    expect(row1.totalCards).toBe(6);
+    expect(row1.allDone).toBe(true);
+    expect(row1.nextMissionId).toBeNull();
+    expect(row1.cells[0]).toEqual({
+      missionId: 'leaf-shape',
+      count: 2,
+      completed: true,
+      latestSpecies: '은행나무',
+    });
+
+    const row2 = summary.rows[1];
+    expect(row2.teamName).toBe('2조 단풍');
+    expect(row2.completedCount).toBe(1);
+    expect(row2.totalCards).toBe(1);
+    expect(row2.allDone).toBe(false);
+    expect(row2.nextMissionId).toBe('leaf-shape');
+    expect(row2.cells[0]).toEqual({
+      missionId: 'leaf-shape',
+      count: 0,
+      completed: false,
+      latestSpecies: null,
+    });
+  });
+
+  it('supports custom team creation and rejects unsafe or PII team names in camp-demo-store', async () => {
+    const custom = await createDemoCampBoard(
+      {
+        classCode: 'CUSTOM-M2',
+        title: '어린이 3모둠 체험방',
+        location: '안성 오흥리',
+        template: 'children-play',
+        teams: ['숲길 1반', '물길 2반', '하늘 3반'],
+        teacherPin: '2468',
+      },
+      'guest:teacher',
+    );
+    expect(custom.board.teams).toEqual(['숲길 1반', '물길 2반', '하늘 3반']);
+
+    await expect(
+      createDemoCampBoard({
+        classCode: 'CUSTOM-PII',
+        title: '개인정보 팀 테스트',
+        teams: ['연락 010-1234-5678'],
+        teacherPin: '2468',
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      createDemoCampBoard({
+        classCode: 'CUSTOM-SAFE',
+        title: '안전 필터 팀 테스트',
+        teams: ['식용 가능 반'],
+        teacherPin: '2468',
+      }),
+    ).rejects.toThrow();
   });
 });

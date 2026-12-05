@@ -23,20 +23,51 @@ export const CAMP_REACTION_LABELS: Record<CampReactionKey, { emoji: string; labe
   heart: { emoji: '💚', label: '응원해요' },
 };
 
+export const CAMP_SESSION_MINUTES = 15;
+
 export const CAMP_TEMPLATES = {
   'children-play': {
     id: 'children-play' as const,
     badge: '어린이 캠프 · 초등 놀이형',
     description: '15분 단위 오감 미션과 큰 글씨·스티커 카드로 아이들의 시선을 끄집어내는 보드예요.',
+    recommendedTeamCount: 5,
+    defaultLocation: '안성 오흥리 자연학습장',
+    codePrefix: 'KIDS',
+    guideHeadline: '15분씩 5가지 오감 스티커를 모아 보아요!',
+    guideSteps: [
+      '15분 동안 숲길·풀숲을 둘러보며 오감에 딱 맞는 식물을 찾아요.',
+      '사진을 찍고 왜 찍었는지 한 줄 소감과 오늘의 한 단어를 적어요.',
+      '모둠 스티커 판을 채우며 친구들 발견 카드에 공감 스티커를 눌러요!',
+    ],
   },
   'field-expedition': {
     id: 'field-expedition' as const,
     badge: '현장형 탐사 캠프 · 오감 보드',
     description: '숲길·갯벌 현장에서 모둠별로 식물을 찾고 사진 한 장과 1분 이야기를 나누는 보드예요.',
+    recommendedTeamCount: 4,
+    defaultLocation: '안성 금수원 뒷산 ~ 오흥리',
+    codePrefix: 'FIELD',
+    guideHeadline: '15분 집중 탐사로 모둠별 오감 기록을 채워요',
+    guideSteps: [
+      '모둠별로 숲길·물가 구역을 돌며 자연의 색·향기·소리를 관찰해요.',
+      '대표 식물 사진과 짧은 현장 메모를 올려 모둠 미션 보드를 채워요.',
+      '탐사를 마친 뒤 가장 마음에 남는 사진 1장을 골라 1분 이야기를 나눠요.',
+    ],
   },
-};
+} as const;
 
 export type CampTemplateId = keyof typeof CAMP_TEMPLATES;
+
+export const CAMP_TEAM_NAME_POOL = [
+  '1조 소나무',
+  '2조 단풍',
+  '3조 민들레',
+  '4조 참나무',
+  '5조 들꽃',
+  '6조 반딧불',
+  '7조 물총새',
+  '8조 갯벌게',
+] as const;
 
 export const DEFAULT_CAMP_TEAMS = [
   '1조 소나무',
@@ -45,6 +76,59 @@ export const DEFAULT_CAMP_TEAMS = [
   '4조 참나무',
   '5조 들꽃',
 ] as const;
+
+/** Builds 2~8 deduplicated NFC team names from a custom CSV/newline list or the default pool. */
+export function buildCampTeamNames(count: number, customInput?: string): string[] {
+  if (customInput !== undefined && customInput.trim().length > 0) {
+    const seen = new Set<string>();
+    const custom: string[] = [];
+    for (const part of customInput.split(/[,\n\r]+/)) {
+      const normalized = part.normalize('NFC').trim().slice(0, 32);
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      custom.push(normalized);
+      if (custom.length >= 8) break;
+    }
+    if (custom.length > 0) return custom;
+  }
+
+  const safeCount = Number.isFinite(count) ? Math.floor(count) : DEFAULT_CAMP_TEAMS.length;
+  const clamped = Math.min(8, Math.max(2, safeCount));
+  return [...CAMP_TEAM_NAME_POOL.slice(0, clamped)];
+}
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Suggests a human-friendly room code valid under CAMP_CODE_RE (e.g. KIDS-7F2A). */
+export function generateSuggestedCampCode(template: CampTemplateId, seed?: string): string {
+  const prefix = CAMP_TEMPLATES[template].codePrefix;
+  let state = 2166136261;
+  if (seed && seed.length > 0) {
+    for (let i = 0; i < seed.length; i += 1) {
+      state ^= seed.charCodeAt(i);
+      state = Math.imul(state, 16777619);
+    }
+  } else if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const bytes = new Uint32Array(4);
+    globalThis.crypto.getRandomValues(bytes);
+    let suffix = '';
+    for (let i = 0; i < 4; i += 1) {
+      suffix += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    }
+    return `${prefix}-${suffix}`;
+  } else {
+    state = Math.floor(Math.random() * 0xffffffff);
+  }
+
+  let suffix = '';
+  for (let i = 0; i < 4; i += 1) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    suffix += CODE_ALPHABET[(state >>> 0) % CODE_ALPHABET.length];
+  }
+  return `${prefix}-${suffix}`;
+}
 
 export const campMissionSchema = z
   .object({

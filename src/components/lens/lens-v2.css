@@ -1584,6 +1584,7 @@
 .nl2-camp-join-tools {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -2188,6 +2189,441 @@
   font-weight: 600;
   color: var(--nl2-glow);
   margin: 0;
+}
+
+/* M2: 15-Minute Sensory Mission Sticker Dashboard, Kids Mode & Wizard */
+.nl2-mission-board {
+  background: var(--nl2-surface);
+  border: 1px solid var(--nl2-border);
+  border-radius: 20px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nl2-mission-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.nl2-mission-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--nl2-glow);
+  margin-bottom: 4px;
+}
+
+.nl2-mission-head h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--nl2-ink);
+}
+
+.nl2-guide-steps {
+  margin: 0;
+  padding: 10px 14px 10px 28px;
+  border-radius: 14px;
+  background: var(--nl2-bg);
+  border: 1px solid var(--nl2-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--nl2-soft-green);
+}
+
+.nl2-timer-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--nl2-bg);
+  border: 1px solid var(--nl2-line);
+}
+
+.nl2-timer-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--nl2-muted);
+}
+
+.nl2-timer-readout strong {
+  font-family: var(--nl2-sci-font);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--nl2-glow);
+}
+
+.nl2-timer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nl2-timer-done {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 210, 85, 0.16);
+  border: 1px solid var(--nl2-key);
+  color: var(--nl2-glow);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.nl2-progress-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nl2-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--nl2-ink);
+}
+
+.nl2-progress-top strong {
+  color: var(--nl2-glow);
+}
+
+.nl2-quick-mission-btn {
+  background: var(--nl2-key);
+  color: var(--nl2-on-key);
+  border-color: var(--nl2-key);
+  font-weight: 700;
+}
+
+.nl2-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--nl2-bg);
+  border: 1px solid var(--nl2-line);
+  overflow: hidden;
+}
+
+.nl2-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--nl2-key), var(--nl2-glow));
+  transition: width 220ms ease;
+}
+
+.nl2-sticker-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--nl2-muted);
+  padding: 0 2px;
+}
+
+.nl2-sticker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nl2-sticker-row {
+  background: var(--nl2-bg);
+  border: 1px solid var(--nl2-line);
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nl2-sticker-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--nl2-ink);
+}
+
+.nl2-sticker-score {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--nl2-muted);
+}
+
+.nl2-sticker-score.is-complete {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #ffd96b;
+  color: #061a0e;
+}
+
+.nl2-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.nl2-sticker-cell {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.nl2-sticker-cell.is-todo {
+  background: var(--nl2-surface);
+  border: 1px dashed rgba(163, 255, 94, 0.36);
+  color: #e8f3ec;
+}
+
+.nl2-sticker-cell.is-done {
+  color: #061a0e;
+  border-color: rgba(6, 26, 14, 0.2);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+}
+
+.nl2-sticker-cell.is-done.is-tone-0 {
+  background: #d8e972;
+}
+
+.nl2-sticker-cell.is-done.is-tone-1 {
+  background: #9ed4dd;
+}
+
+.nl2-sticker-cell.is-done.is-tone-2 {
+  background: #ffd96b;
+}
+
+.nl2-sticker-cell.is-done.is-tone-3 {
+  background: #a3ff5e;
+}
+
+.nl2-sticker-cell.is-done.is-tone-4 {
+  background: #00d255;
+}
+
+.nl2-sticker-emoji {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.nl2-sticker-count {
+  font-size: 11px;
+  line-height: 1.1;
+}
+
+/* Kids Large-Text & Sticker Mode */
+.nl2-camp.is-kids-mode .nl2-camp-hero h1 {
+  font-size: 26px;
+}
+
+.nl2-camp.is-kids-mode .nl2-camp-hero p {
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.nl2-camp.is-kids-mode .nl2-mission-head h2 {
+  font-size: 18px;
+}
+
+.nl2-camp.is-kids-mode .nl2-guide-steps {
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.nl2-camp.is-kids-mode .nl2-sticker-row-head {
+  font-size: 15px;
+}
+
+.nl2-camp.is-kids-mode .nl2-sticker-cell {
+  min-height: 52px;
+  border-radius: 14px;
+}
+
+.nl2-camp.is-kids-mode .nl2-sticker-emoji {
+  font-size: 18px;
+}
+
+.nl2-camp.is-kids-mode .nl2-sticker-count {
+  font-size: 13px;
+}
+
+.nl2-camp.is-kids-mode .nl2-padlet-card {
+  border-width: 2px;
+  border-radius: 24px;
+}
+
+.nl2-camp.is-kids-mode .nl2-padlet-head h3 {
+  font-size: 21px;
+}
+
+.nl2-camp.is-kids-mode .nl2-padlet-note {
+  font-size: 16.5px;
+  line-height: 1.7;
+}
+
+.nl2-camp.is-kids-mode .nl2-team-pill,
+.nl2-camp.is-kids-mode .nl2-mission-pill,
+.nl2-camp.is-kids-mode .nl2-camp-author,
+.nl2-camp.is-kids-mode .nl2-one-word {
+  font-size: 13px;
+}
+
+.nl2-camp.is-kids-mode .nl2-reaction-btn,
+.nl2-camp.is-kids-mode .nl2-filter-chip {
+  min-height: 46px;
+  font-size: 13.5px;
+}
+
+.nl2-camp.is-kids-mode .nl2-mini-btn {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* 2-Step Create Room Wizard */
+.nl2-wizard-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.nl2-wizard-steps span {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--nl2-bg);
+  border: 1px solid var(--nl2-line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nl2-muted);
+  text-align: center;
+}
+
+.nl2-wizard-steps span.is-active {
+  border-color: var(--nl2-key);
+  color: var(--nl2-glow);
+  background: rgba(0, 210, 85, 0.14);
+}
+
+.nl2-wizard-steps span.is-done {
+  color: var(--nl2-soft-green);
+  border-color: rgba(133, 209, 160, 0.35);
+}
+
+.nl2-wizard-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nl2-ink);
+}
+
+.nl2-template-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nl2-template-choice {
+  text-align: left;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--nl2-border);
+  background: var(--nl2-bg);
+  color: var(--nl2-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nl2-template-choice.is-selected {
+  border-color: var(--nl2-key);
+  background: rgba(0, 210, 85, 0.14);
+}
+
+.nl2-template-choice-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--nl2-glow);
+}
+
+.nl2-template-choice p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--nl2-muted);
+  line-height: 1.5;
+}
+
+.nl2-code-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.nl2-code-input-row input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.nl2-team-count-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nl2-team-preview-box {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--nl2-bg);
+  border: 1px solid var(--nl2-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nl2-team-preview-box small {
+  font-size: 11.5px;
+  color: var(--nl2-muted);
+}
+
+.nl2-team-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /* Bottom Symmetric 5-Slot Navigation Dock */

@@ -4,11 +4,12 @@
   "branch": "feat/orchestration-mvp-20261201",
   "heartbeatId": "ab759f26",
   "completedMilestones": [
-    "M1"
+    "M1",
+    "M2"
   ],
-  "nextMilestone": "M2",
+  "nextMilestone": "M3",
   "consecutiveFailures": 0,
-  "lastCommit": "M1-committed",
-  "lastUpdatedAt": "2026-12-05T23:02:00+09:00",
-  "lastVerificationSummary": "vitest 39 files (215 tests) PASS, boundary 101 files PASS, typecheck + worker PASS, lens-v2 Playwright + axe (WCAG 0 violations, 0px overflow) PASS, GitHub Pages production smoke PASS"
+  "lastCommit": "M2-committed",
+  "lastUpdatedAt": "2026-12-05T23:37:19+09:00",
+  "lastVerificationSummary": "vitest 39 files (218 tests) PASS, boundary 104 files PASS, typecheck + worker PASS, lens-v2 Playwright + axe (WCAG 0 violations, 0px overflow on 360/390/1280px) PASS, GitHub Pages production build (82 assets, d11fb6732d12) + smoke PASS"
 }

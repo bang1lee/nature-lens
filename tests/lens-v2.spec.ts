@@ -279,7 +279,51 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   await expect(page.getByRole('heading', { name: 'NL-KIDS-01 QR 초대장' })).toBeVisible();
   await page.getByRole('button', { name: 'QR 초대 창 닫기' }).click();
 
+  // M2: Kids large-text & sticker mode toggle + WCAG + 360px overflow
+  const kidsModeBtn = page.getByRole('button', { name: '큰 글씨' });
+  await kidsModeBtn.click();
+  await expect(page.getByRole('button', { name: '큰 글씨 켜짐' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.nl2-camp.is-kids-mode')).toBeVisible();
+  await auditScreen(page, 'camp-kids-mode');
+  await measureOverflow(page, 'camp-kids-360', 360, 780);
+  await measureOverflow(page, 'camp-kids-390', 390, 844);
+
+  // M2: Optional 15-minute focus timer start / pause / reset
+  await page.getByRole('button', { name: '15분 시작' }).click();
+  await expect(page.getByRole('button', { name: '일시정지' })).toBeVisible();
+  await page.getByRole('button', { name: '다시 15분' }).click();
+  await expect(page.getByRole('button', { name: '15분 시작' })).toBeVisible();
+
+  // M2: 1-tap sticker slot pre-fills compose team & mission
+  await page.getByRole('button', { name: '1조 소나무 흙과 나무껍질 미션 바로 올리기' }).click();
+  await expect(page.getByLabel('모둠 선택', { exact: true })).toHaveValue('1조 소나무');
+  await expect(page.getByLabel('오감 미션', { exact: true })).toHaveValue('bark-soil');
+  await page.getByRole('button', { name: '작성 창 닫기' }).click();
+
+  // M2: 2-step create room wizard -> custom teams + auto QR invite
+  await page.getByRole('button', { name: '방 만들기' }).click();
+  const wizardDialog = page.getByRole('dialog', { name: '새 캠프 보드 만들기' });
+  await expect(wizardDialog).toBeVisible();
+  await wizardDialog.getByRole('button', { name: /현장형 탐사 캠프/ }).click();
+  await wizardDialog.getByLabel(/반 코드/).fill('FIELD-M2');
+  await wizardDialog.getByLabel('캠프 방 이름').fill('안성 오흥리 M2 현장반');
+  await wizardDialog.getByRole('button', { name: '다음: 모둠·PIN 설정' }).click();
+
+  await wizardDialog.getByRole('button', { name: '3개 모둠' }).click();
+  await wizardDialog.getByLabel(/모둠 이름 직접 정하기/).fill('숲길조, 계곡조, 들풀조');
+  await wizardDialog.getByLabel(/선생님 관리 PIN/).fill('5678');
+  await wizardDialog.getByRole('button', { name: '방 만들고 QR 열기' }).click();
+
+  await expect(page.getByRole('heading', { name: 'FIELD-M2 QR 초대장' })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'QR 초대 창 닫기' }).click();
+
+  await expect(page.getByRole('heading', { name: 'FIELD-M2 실시간 공유 보드' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('group', { name: '모둠 필터' }).getByRole('button', { name: '숲길조' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '선생님 모드 켜짐' })).toBeVisible();
+  expect(await page.locator('.nl2-camp input[type="checkbox"]').count()).toBe(0);
+
   await measureOverflow(page, 'camp-360', 360, 780);
+  await measureOverflow(page, 'camp-m2-1280', 1280, 820);
   await measureOverflow(page, 'camp-390', 390, 844);
   expect(pageErrors).toEqual([]);
 });

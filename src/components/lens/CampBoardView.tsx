@@ -24,6 +24,7 @@ import {
   Shield,
   Sparkles,
   Trash2,
+  Type,
   Users,
   X,
 } from 'lucide-react';
@@ -45,11 +46,9 @@ import {
   type CampBoardResponse,
   type CampCard,
   type CampReactionKey,
-  type CampTemplateId,
 } from '@/lib/lens/camp-contract';
 import {
   addCampComment,
-  createCampBoard,
   createCampCard,
   deleteCampCard,
   fetchCampBoard,
@@ -59,6 +58,8 @@ import {
   vaultRecordToCampPhoto,
 } from '@/lib/lens/camp-client';
 import { subscribeDemoCampSync } from '@/lib/lens/camp-demo-store';
+import CampCreateRoomModal from './CampCreateRoomModal';
+import CampMissionDashboard from './CampMissionDashboard';
 import { useModalAccessibility } from './useModalAccessibility';
 
 type Props = {
@@ -71,6 +72,8 @@ type Props = {
 };
 
 type ViewLayout = 'grid' | 'stream' | 'teams';
+
+const KIDS_MODE_STORAGE_KEY = 'nature-lens:v2:camp-kids-mode';
 
 function formatCardTime(iso: string): string {
   const date = new Date(iso);
@@ -115,6 +118,10 @@ export default function CampBoardView({
   const [layout, setLayout] = useState<ViewLayout>('grid');
   const [selectedTeam, setSelectedTeam] = useState<string>('all');
   const [selectedMission, setSelectedMission] = useState<string>('all');
+  const [kidsLargeMode, setKidsLargeMode] = useState(false);
+  const [pendingComposeTarget, setPendingComposeTarget] = useState<{ teamName: string; missionId: string } | null>(
+    null,
+  );
 
   // Teacher mode state
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
@@ -123,15 +130,8 @@ export default function CampBoardView({
   const [teacherError, setTeacherError] = useState('');
   const [teacherBusy, setTeacherBusy] = useState(false);
 
-  // Create new room modal state
+  // Create new room wizard modal state
   const [createRoomOpen, setCreateRoomOpen] = useState(false);
-  const [newRoomCode, setNewRoomCode] = useState('');
-  const [newRoomTitle, setNewRoomTitle] = useState('');
-  const [newRoomLocation, setNewRoomLocation] = useState('안성 오흥리 자연학습장');
-  const [newRoomTemplate, setNewRoomTemplate] = useState<CampTemplateId>('children-play');
-  const [newRoomPin, setNewRoomPin] = useState('');
-  const [newRoomError, setNewRoomError] = useState('');
-  const [creatingRoom, setCreatingRoom] = useState(false);
 
   // QR Invite modal state
   const [qrOpen, setQrOpen] = useState(false);
@@ -157,13 +157,30 @@ export default function CampBoardView({
   const [reactBusyId, setReactBusyId] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const composeFormRef = useRef<HTMLFormElement>(null);
   const teacherModalRef = useRef<HTMLElement>(null);
-  const createRoomModalRef = useRef<HTMLElement>(null);
   const qrModalRef = useRef<HTMLElement>(null);
 
   useModalAccessibility(teacherModalOpen, teacherModalRef, () => !teacherBusy && setTeacherModalOpen(false));
-  useModalAccessibility(createRoomOpen, createRoomModalRef, () => !creatingRoom && setCreateRoomOpen(false));
   useModalAccessibility(qrOpen, qrModalRef, () => setQrOpen(false));
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(KIDS_MODE_STORAGE_KEY) === '1') {
+        setKidsLargeMode(true);
+      }
+    } catch {
+      // Ignore storage access restriction.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session || !pendingComposeTarget) return;
+    setComposeTeam(pendingComposeTarget.teamName);
+    setComposeMission(pendingComposeTarget.missionId);
+    setComposeOpen(true);
+    setPendingComposeTarget(null);
+  }, [session, pendingComposeTarget]);
 
   useEffect(() => {
     setActiveCode(normalizedInitial);
@@ -468,54 +485,39 @@ export default function CampBoardView({
     }
   }
 
-  async function handleCreateRoom(event: React.FormEvent) {
-    event.preventDefault();
+  function toggleKidsLargeMode() {
+    const next = !kidsLargeMode;
+    setKidsLargeMode(next);
+    try {
+      window.localStorage.setItem(KIDS_MODE_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage restriction.
+    }
+    onToast(next ? '어린이 큰 글씨·스티커 모드를 켰어요.' : '기본 글씨 크기로 돌아왔어요.');
+  }
+
+  function handleQuickCompose(teamName: string, missionId: string) {
+    const missionTitle = missions.find((m) => m.id === missionId)?.title || '오감 미션';
     if (!session) {
-      setCreateRoomOpen(false);
+      setPendingComposeTarget({ teamName, missionId });
+      onToast('먼저 2글자 이상 이름을 정하면 바로 카드를 올릴 수 있어요.');
       onOpenAccount();
       return;
     }
-    const code = normalizeCampCode(newRoomCode);
-    if (!CAMP_CODE_RE.test(code)) {
-      setNewRoomError('반 코드는 영문·숫자·하이픈 4~16자로 입력해 주세요.');
-      return;
-    }
-    if (!newRoomTitle.trim()) {
-      setNewRoomError('캠프 방 이름을 입력해 주세요.');
-      return;
-    }
-    if (!/^\d{4,8}$/.test(newRoomPin.trim())) {
-      setNewRoomError('선생님 PIN은 숫자 4~8자리로 입력해 주세요.');
-      return;
-    }
-    setCreatingRoom(true);
-    setNewRoomError('');
-    try {
-      const created = await createCampBoard(
-        endpoint,
-        {
-          classCode: code,
-          title: newRoomTitle.trim(),
-          location: newRoomLocation.trim() || '안성 오흥리 자연학습장',
-          template: newRoomTemplate,
-          teacherPin: newRoomPin.trim(),
-        },
-        session,
-      );
-      setBoardData(created);
-      setActiveCode(created.board.classCode);
-      setClassCodeInput(created.board.classCode);
-      setVerifiedTeacherPin(newRoomPin.trim());
-      setCreateRoomOpen(false);
-      setNewRoomCode('');
-      setNewRoomTitle('');
-      setNewRoomPin('');
-      onToast(`${created.board.classCode} 새 캠프 보드를 열었어요!`);
-    } catch (e) {
-      setNewRoomError(e instanceof Error ? e.message : '새 캠프 방을 만들지 못했어요.');
-    } finally {
-      setCreatingRoom(false);
-    }
+    setComposeTeam(teamName);
+    setComposeMission(missionId);
+    setComposeOpen(true);
+    onToast(`${teamName} · ${missionTitle} 사진을 바로 올려 보세요.`);
+    requestAnimationFrame(() => {
+      composeFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+
+  function handleFilterCell(teamName: string, missionId: string) {
+    const missionTitle = missions.find((m) => m.id === missionId)?.title || '오감 미션';
+    setSelectedTeam(teamName);
+    setSelectedMission(missionId);
+    onToast(`${teamName} · ${missionTitle} 발견 카드를 모았어요.`);
   }
 
   const board = boardData?.board || null;
@@ -713,7 +715,7 @@ export default function CampBoardView({
   }
 
   return (
-    <section className="nl2-camp" aria-labelledby="nl2-camp-title">
+    <section className={`nl2-camp ${kidsLargeMode ? 'is-kids-mode' : ''}`} aria-labelledby="nl2-camp-title">
       <div className="nl2-camp-hero">
         <div className="nl2-camp-hero-top">
           <span className="nl2-camp-badge">
@@ -732,6 +734,15 @@ export default function CampBoardView({
         <div className="nl2-camp-join-head">
           <label htmlFor="nl2-camp-code-input">학급 · 캠프 방 코드</label>
           <div className="nl2-camp-join-tools">
+            <button
+              type="button"
+              className={`nl2-mini-btn ${kidsLargeMode ? 'is-teacher-on' : ''}`}
+              aria-pressed={kidsLargeMode}
+              onClick={toggleKidsLargeMode}
+            >
+              <Type size={14} aria-hidden="true" />
+              <span>{kidsLargeMode ? '큰 글씨 켜짐' : '큰 글씨'}</span>
+            </button>
             <button type="button" className="nl2-mini-btn" onClick={() => setQrOpen(true)}>
               <QrCode size={14} aria-hidden="true" />
               <span>QR 초대</span>
@@ -739,10 +750,7 @@ export default function CampBoardView({
             <button
               type="button"
               className="nl2-mini-btn"
-              onClick={() => {
-                setNewRoomError('');
-                setCreateRoomOpen(true);
-              }}
+              onClick={() => setCreateRoomOpen(true)}
             >
               <Plus size={14} aria-hidden="true" />
               <span>방 만들기</span>
@@ -894,7 +902,7 @@ export default function CampBoardView({
           </div>
 
           {composeOpen && (
-            <form className="nl2-camp-compose-card" onSubmit={(e) => void handleSubmitCard(e)}>
+            <form ref={composeFormRef} className="nl2-camp-compose-card" onSubmit={(e) => void handleSubmitCard(e)}>
               <div className="nl2-compose-head">
                 <h2>새로운 자연 발견 나누기</h2>
                 <button
@@ -1050,6 +1058,17 @@ export default function CampBoardView({
             </form>
           )}
 
+          <CampMissionDashboard
+            key={board.classCode}
+            template={board.template}
+            teams={teams}
+            missions={missions}
+            cards={allCards}
+            kidsLargeMode={kidsLargeMode}
+            onQuickCompose={handleQuickCompose}
+            onFilterCell={handleFilterCell}
+          />
+
           <div className="nl2-camp-filter-block">
             <div className="nl2-camp-presets" role="group" aria-label="모둠 필터">
               <button
@@ -1186,88 +1205,22 @@ export default function CampBoardView({
         </div>
       )}
 
-      {createRoomOpen && (
-        <div className="nl2-sheet-backdrop" onClick={() => !creatingRoom && setCreateRoomOpen(false)}>
-          <section
-            ref={createRoomModalRef}
-            className="nl2-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="nl2-create-room-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="nl2-sheet-head">
-              <div>
-                <h2 id="nl2-create-room-title">새 캠프 보드 만들기</h2>
-                <p>학급별 반 코드를 만들어 친구들을 QR로 초대해요.</p>
-              </div>
-              <button
-                type="button"
-                className="nl2-icon-btn"
-                aria-label="닫기"
-                onClick={() => setCreateRoomOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <form className="nl2-guest-form" onSubmit={(e) => void handleCreateRoom(e)}>
-              <label htmlFor="nl2-new-room-code">반 코드 (영문·숫자·하이픈 4~16자)</label>
-              <input
-                id="nl2-new-room-code"
-                type="text"
-                maxLength={16}
-                value={newRoomCode}
-                onChange={(e) => setNewRoomCode(e.target.value)}
-                placeholder="예: KIDS-SUM-02"
-              />
-              <label htmlFor="nl2-new-room-title">캠프 방 이름</label>
-              <input
-                id="nl2-new-room-title"
-                type="text"
-                maxLength={80}
-                value={newRoomTitle}
-                onChange={(e) => setNewRoomTitle(e.target.value)}
-                placeholder="예: 오흥리 숲속 어린이 2반"
-              />
-              <label htmlFor="nl2-new-room-location">활동 현장</label>
-              <input
-                id="nl2-new-room-location"
-                type="text"
-                maxLength={80}
-                value={newRoomLocation}
-                onChange={(e) => setNewRoomLocation(e.target.value)}
-              />
-              <label htmlFor="nl2-new-room-template">캠프 유형</label>
-              <select
-                id="nl2-new-room-template"
-                value={newRoomTemplate}
-                onChange={(e) => setNewRoomTemplate(e.target.value as CampTemplateId)}
-              >
-                <option value="children-play">어린이 캠프 · 초등 놀이형</option>
-                <option value="field-expedition">현장형 탐사 캠프 · 오감 보드</option>
-              </select>
-              <label htmlFor="nl2-new-room-pin">선생님 관리 PIN (숫자 4~8자리)</label>
-              <input
-                id="nl2-new-room-pin"
-                type="password"
-                inputMode="numeric"
-                maxLength={8}
-                value={newRoomPin}
-                onChange={(e) => setNewRoomPin(e.target.value)}
-                placeholder="예: 4820"
-              />
-              {newRoomError && (
-                <p className="nl2-inline-error" role="alert">
-                  {newRoomError}
-                </p>
-              )}
-              <button type="submit" className="nl2-btn-key" disabled={creatingRoom}>
-                {creatingRoom ? '방 여는 중…' : '새 캠프 방 열기'}
-              </button>
-            </form>
-          </section>
-        </div>
-      )}
+      <CampCreateRoomModal
+        open={createRoomOpen}
+        endpoint={endpoint}
+        session={session}
+        onClose={() => setCreateRoomOpen(false)}
+        onRequireAccount={onOpenAccount}
+        onCreated={(created, teacherPin) => {
+          setBoardData(created);
+          setActiveCode(created.board.classCode);
+          setClassCodeInput(created.board.classCode);
+          setVerifiedTeacherPin(teacherPin);
+          setCreateRoomOpen(false);
+          setQrOpen(true);
+          onToast(`${created.board.classCode} 새 캠프 방을 열었어요! QR 코드로 친구들을 초대해 보세요.`);
+        }}
+      />
 
       {qrOpen && (
         <div className="nl2-sheet-backdrop" onClick={() => setQrOpen(false)}>
