@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyRound, LogOut, Mail, Sparkles, UserCheck, X } from 'lucide-react';
 import { createGuestNameSession } from '@/lib/lens/client';
 import type { GuestSession } from '@/lib/lens/contract';
+import { createLocalDemoGuestSession } from '@/lib/lens/demo-fallback';
 import type { ActiveLensSession } from '@/lib/lens/session';
 import { cloudConfig } from '@/lib/cloud/config';
 import EmailSignIn from '../mobile/EmailSignIn';
@@ -63,11 +64,23 @@ export default function AccountSheet({
       setError('사용할 수 없는 문자가 포함되어 있어요.');
       return;
     }
+    if (busy) return;
     if (!endpoint) {
-      setError('서버가 연결되지 않아 임시 아이디를 발급할 수 없어요.');
+      setBusy(true);
+      setError('');
+      try {
+        const guest = createLocalDemoGuestSession(clean);
+        setNameInput('');
+        setClaimOwnerId('');
+        setClaimCode('');
+        onGuestCreated(guest);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '임시 아이디 발급에 실패했어요.');
+      } finally {
+        setBusy(false);
+      }
       return;
     }
-    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -108,8 +121,12 @@ export default function AccountSheet({
             </h2>
             <p>
               {session
-                ? '저장된 사진은 나만 보는 비공개 서버함에 보관됩니다.'
-                : '가상 이름만 적어도 즉시 개인 아이디와 비공개 서버 보관함이 열려요.'}
+                ? endpoint
+                  ? '저장된 사진은 나만 보는 비공개 서버함에 보관됩니다.'
+                  : '웹 체험 모드에서는 저장된 사진과 메모가 이 브라우저 보관함에 보관됩니다.'
+                : endpoint
+                  ? '가상 이름만 적어도 즉시 개인 아이디와 비공개 서버 보관함이 열려요.'
+                  : '웹 체험 모드: 별명만 정하면 이 브라우저 보관함에 사진과 기록이 저장돼요.'}
             </p>
           </div>
           <button type="button" className="nl2-icon-btn" aria-label="계정 창 닫기" onClick={onClose}>
@@ -129,7 +146,7 @@ export default function AccountSheet({
               </div>
             </div>
             <p className="nl2-account-id">식별 ID: {session.ownerId}</p>
-            {session.mode === 'guest-name' && session.claimCode && (
+            {endpoint && session.mode === 'guest-name' && session.claimCode && (
               <div className="nl2-claim-box">
                 <KeyRound size={15} aria-hidden="true" />
                 <div>
@@ -192,7 +209,7 @@ export default function AccountSheet({
                   동명이인과 섞이지 않도록 나만의 고유 ID가 즉시 발급됩니다.
                 </p>
 
-                {recoverOpen ? (
+                {endpoint && recoverOpen ? (
                   <div className="nl2-recover-box">
                     <label htmlFor="nl2-claim-owner-input">기존 식별 ID</label>
                     <input
@@ -214,13 +231,15 @@ export default function AccountSheet({
                   </div>
                 ) : null}
 
-                <button
-                  type="button"
-                  className="nl2-link-btn nl2-recover-toggle"
-                  onClick={() => setRecoverOpen((v) => !v)}
-                >
-                  {recoverOpen ? '새 계정으로 바로 시작하기' : '기존 보관함 이어받기 (코드 입력)'}
-                </button>
+                {endpoint ? (
+                  <button
+                    type="button"
+                    className="nl2-link-btn nl2-recover-toggle"
+                    onClick={() => setRecoverOpen((v) => !v)}
+                  >
+                    {recoverOpen ? '새 계정으로 바로 시작하기' : '기존 보관함 이어받기 (코드 입력)'}
+                  </button>
+                ) : null}
 
                 {error && (
                   <p className="nl2-inline-error" role="alert">

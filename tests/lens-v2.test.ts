@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { mkdtempSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,14 @@ import {
   HOME_SPOTLIGHT_SCIENTIFIC_NAMES,
   findCuratedGuide,
 } from '../src/lib/lens/species-catalog';
+import {
+  createLocalDemoGuestSession,
+  deleteLocalDemoVault,
+  identifyPlantPhotoLocalDemo,
+  listLocalDemoVault,
+  saveLocalDemoVault,
+  updateLocalDemoVault,
+} from '../src/lib/lens/demo-fallback';
 import { LensVaultStore } from '../server/vault-store.mjs';
 import { answerSpeciesQuestion, generateSpeciesGuide } from '../server/species-guide.mjs';
 
@@ -186,6 +195,61 @@ describe('LensVaultStore isolated guest sessions, HMAC claim codes & IDOR isolat
   });
 });
 
+describe('static GitHub Pages demo fallback', () => {
+  it('identifies both hinted presets and arbitrary data URLs deterministically', () => {
+    const samplePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
+    const maple = identifyPlantPhotoLocalDemo(samplePhoto, 'maple');
+    expect(maple.provider).toBe('local-demo');
+    expect(maple.candidates).toHaveLength(3);
+    expect(maple.candidates[0]?.scientificName).toBe('Acer palmatum');
+    expect(maple.guide?.koreanName).toBe('단풍나무');
+
+    const randomResult = identifyPlantPhotoLocalDemo(samplePhoto + 'XYZ123');
+    expect(randomResult.provider).toBe('local-demo');
+    expect(randomResult.candidates).toHaveLength(3);
+    expect(randomResult.guide?.koreanName).toBeTruthy();
+  });
+
+  it('validates guest names and enforces isolated IndexedDB vault CRUD', async () => {
+    expect(() => createLocalDemoGuestSession('가')).toThrow();
+    expect(() => createLocalDemoGuestSession('<script>')).toThrow();
+
+    const sA = createLocalDemoGuestSession('숲탐험가');
+    const sB = createLocalDemoGuestSession('숲탐험가');
+    expect(sA.ownerId).not.toBe(sB.ownerId);
+    expect(sA.token).toContain('lens-guest.browser-demo.');
+
+    const tinyJpg = await makeTinyJpeg();
+    const photoDataUrl = `data:image/jpeg;base64,${tinyJpg.toString('base64')}`;
+    const identified = identifyPlantPhotoLocalDemo(photoDataUrl, 'pine');
+
+    const saved = await saveLocalDemoVault(sA.ownerId, {
+      photo: photoDataUrl,
+      speciesKorean: '소나무',
+      scientificName: 'Pinus densiflora',
+      confidence: 0.9,
+      candidates: identified.candidates,
+      guide: identified.guide,
+      notes: '깃허브 페이지 체험 기록',
+    });
+    expect(saved.storageMode).toBe('browser-demo');
+    expect(saved.photoUrl).toBe(photoDataUrl);
+
+    expect(await listLocalDemoVault(sA.ownerId)).toHaveLength(1);
+    expect(await listLocalDemoVault(sB.ownerId)).toHaveLength(0);
+
+    // Owner B cannot modify or delete Owner A's record
+    await expect(updateLocalDemoVault(sB.ownerId, saved.id, { notes: 'tamper' })).rejects.toThrow();
+    await expect(deleteLocalDemoVault(sB.ownerId, saved.id)).rejects.toThrow();
+
+    const updated = await updateLocalDemoVault(sA.ownerId, saved.id, { notes: '메모 수정 완료' });
+    expect(updated.notes).toBe('메모 수정 완료');
+
+    await deleteLocalDemoVault(sA.ownerId, saved.id);
+    expect(await listLocalDemoVault(sA.ownerId)).toHaveLength(0);
+  });
+});
+
 describe('species-guide Gemini systemInstruction, caching & safety scrubber', () => {
   it('separates systemInstruction for uncataloged species, scrubs all fields, and serves cached hits', async () => {
     const store = new LensVaultStore(makeTempDir(), { guestSecret: 'unit-test-secret-0123456789abcdef' });
@@ -292,5 +356,60 @@ describe('species-guide Gemini systemInstruction, caching & safety scrubber', ()
     } finally {
       store.close();
     }
+  });
+});
+
+describe('static GitHub Pages demo fallback', () => {
+  it('identifies both hinted presets and arbitrary data URLs deterministically', () => {
+    const samplePhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
+    const maple = identifyPlantPhotoLocalDemo(samplePhoto, 'maple');
+    expect(maple.provider).toBe('local-demo');
+    expect(maple.candidates).toHaveLength(3);
+    expect(maple.candidates[0]?.scientificName).toBe('Acer palmatum');
+    expect(maple.guide?.koreanName).toBe('단풍나무');
+
+    const randomResult = identifyPlantPhotoLocalDemo(samplePhoto + 'XYZ123');
+    expect(randomResult.provider).toBe('local-demo');
+    expect(randomResult.candidates).toHaveLength(3);
+    expect(randomResult.guide?.koreanName).toBeTruthy();
+  });
+
+  it('validates guest names and enforces isolated IndexedDB vault CRUD', async () => {
+    expect(() => createLocalDemoGuestSession('가')).toThrow();
+    expect(() => createLocalDemoGuestSession('<script>')).toThrow();
+
+    const sA = createLocalDemoGuestSession('숲탐험가');
+    const sB = createLocalDemoGuestSession('숲탐험가');
+    expect(sA.ownerId).not.toBe(sB.ownerId);
+    expect(sA.token).toContain('lens-guest.browser-demo.');
+
+    const tinyJpg = await makeTinyJpeg();
+    const photoDataUrl = `data:image/jpeg;base64,${tinyJpg.toString('base64')}`;
+    const identified = identifyPlantPhotoLocalDemo(photoDataUrl, 'pine');
+
+    const saved = await saveLocalDemoVault(sA.ownerId, {
+      photo: photoDataUrl,
+      speciesKorean: '소나무',
+      scientificName: 'Pinus densiflora',
+      confidence: 0.9,
+      candidates: identified.candidates,
+      guide: identified.guide,
+      notes: '깃허브 페이지 체험 기록',
+    });
+    expect(saved.storageMode).toBe('browser-demo');
+    expect(saved.photoUrl).toBe(photoDataUrl);
+
+    expect(await listLocalDemoVault(sA.ownerId)).toHaveLength(1);
+    expect(await listLocalDemoVault(sB.ownerId)).toHaveLength(0);
+
+    // Owner B cannot modify or delete Owner A's record
+    await expect(updateLocalDemoVault(sB.ownerId, saved.id, { notes: 'tamper' })).rejects.toThrow();
+    await expect(deleteLocalDemoVault(sB.ownerId, saved.id)).rejects.toThrow();
+
+    const updated = await updateLocalDemoVault(sA.ownerId, saved.id, { notes: '메모 수정 완료' });
+    expect(updated.notes).toBe('메모 수정 완료');
+
+    await deleteLocalDemoVault(sA.ownerId, saved.id);
+    expect(await listLocalDemoVault(sA.ownerId)).toHaveLength(0);
   });
 });

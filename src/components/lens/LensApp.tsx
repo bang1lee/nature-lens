@@ -22,6 +22,12 @@ import {
   type VaultRecord,
 } from '@/lib/lens/contract';
 import {
+  deleteLocalDemoVault,
+  listLocalDemoVault,
+  saveLocalDemoVault,
+  updateLocalDemoVault,
+} from '@/lib/lens/demo-fallback';
+import {
   clearSavedGuestSession,
   createClientId,
   hasSeenLensIntro,
@@ -53,6 +59,7 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export default function LensApp() {
   const [endpoint] = useState<string | null>(() => resolveLensEndpoint());
+  const isStaticDemo = !endpoint;
   const [tab, setTab] = useState<Tab>('home');
   const [session, setSession] = useState<ActiveLensSession | null>(null);
   const [vault, setVault] = useState<VaultRecord[]>([]);
@@ -105,7 +112,7 @@ export default function LensApp() {
       void navigator.serviceWorker.register(`${base}/sw.js`).catch(() => {});
     }
     if (!endpoint) {
-      setServerOffline(true);
+      setServerOffline(false);
       return;
     }
     void fetchLensCapabilities(endpoint)
@@ -115,13 +122,15 @@ export default function LensApp() {
 
   const reloadVault = useCallback(
     async (active: ActiveLensSession | null, gen?: number) => {
-      if (!active || !endpoint) {
+      if (!active) {
         if (gen === undefined || sessionGenRef.current === gen) setVault([]);
         return;
       }
       setVaultLoading(true);
       try {
-        const items = await listVaultRecords(endpoint, active.token);
+        const items = endpoint
+          ? await listVaultRecords(endpoint, active.token)
+          : await listLocalDemoVault(active.ownerId);
         if (gen !== undefined && sessionGenRef.current !== gen) return;
         setVault(items);
         setServerOffline(false);
@@ -188,7 +197,6 @@ export default function LensApp() {
   }, [syncSessionAndVault, reloadVault]);
 
   async function persistDraftWithSession(targetDraft: DraftResult, active: ActiveLensSession) {
-    if (!endpoint) throw new Error('서버 연결이 설정되지 않았어요.');
     if (targetDraft.readOnlyGuide) throw new Error('도감 예시는 촬영 후 저장할 수 있어요.');
     if (saveLockRef.current) return;
     saveLockRef.current = true;
@@ -199,7 +207,7 @@ export default function LensApp() {
         chosen &&
         targetDraft.guide.scientificName.toLowerCase() === chosen.scientificName.toLowerCase();
 
-      const saved = await saveVaultObservation(endpoint, active.token, {
+      const payload = {
         id: targetDraft.draftId,
         photo: targetDraft.photoDataUrl,
         speciesKorean:
@@ -213,14 +221,17 @@ export default function LensApp() {
         candidates: targetDraft.candidates,
         guide: targetDraft.guide,
         notes: '',
-      });
+      };
+      const saved = endpoint
+        ? await saveVaultObservation(endpoint, active.token, payload)
+        : await saveLocalDemoVault(active.ownerId, payload);
 
       setVault((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
       if (draftIdRef.current === targetDraft.draftId) {
         setDraft(null);
         setActiveRecord(saved);
       }
-      showToast(`${active.displayName} 님의 서버 보관함에 저장했어요.`);
+      showToast(`${active.displayName} 님의 ${endpoint ? '서버' : '이 브라우저'} 보관함에 저장했어요.`);
     } finally {
       saveLockRef.current = false;
     }
@@ -251,7 +262,7 @@ export default function LensApp() {
     draftIdRef.current = draftId;
     setCapturing(false);
 
-    if (session && endpoint) {
+    if (session) {
       setSavingDraft(true);
       try {
         await persistDraftWithSession(nextDraft, session);
@@ -289,7 +300,7 @@ export default function LensApp() {
       return;
     }
 
-    showToast(`${guest.displayName} 님의 서버 보관함이 열렸어요.`);
+    showToast(`${guest.displayName} 님의 ${endpoint ? '서버' : '이 브라우저'} 보관함이 열렸어요.`);
     void reloadVault(next, gen);
   }
 
@@ -334,9 +345,9 @@ export default function LensApp() {
     candidate?: LensCandidate,
     guide?: SpeciesGuide | null,
   ) {
-    if (!endpoint || !session) throw new Error('로그인이 필요해요.');
+    if (!session) throw new Error('로그인이 필요해요.');
     try {
-      const updated = await updateVaultObservation(endpoint, session.token, id, {
+      const patch = {
         notes,
         ...(candidate
           ? {
@@ -351,7 +362,10 @@ export default function LensApp() {
             }
           : {}),
         ...(guide ? { guide } : {}),
-      });
+      };
+      const updated = endpoint
+        ? await updateVaultObservation(endpoint, session.token, id, patch)
+        : await updateLocalDemoVault(session.ownerId, id, patch);
       setVault((prev) =>
         [updated, ...prev.filter((item) => item.id !== updated.id)].sort((a, b) =>
           b.updatedAt.localeCompare(a.updatedAt),
@@ -369,17 +383,21 @@ export default function LensApp() {
   }
 
   async function confirmDelete() {
-    if (!deleteTarget || !endpoint || !session || deleting) return;
+    if (!deleteTarget || !session || deleting) return;
     setDeleting(true);
     try {
-      await deleteVaultObservation(endpoint, session.token, deleteTarget.id);
+      if (endpoint) {
+        await deleteVaultObservation(endpoint, session.token, deleteTarget.id);
+      } else {
+        await deleteLocalDemoVault(session.ownerId, deleteTarget.id);
+      }
       setVault((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       if (activeRecord?.id === deleteTarget.id) {
         setActiveRecord(null);
         setTab('vault');
       }
       setDeleteTarget(null);
-      showToast('서버에서 기록을 완전히 삭제했어요.');
+      showToast(endpoint ? '서버에서 기록을 완전히 삭제했어요.' : '이 브라우저 보관함에서 기록을 삭제했어요.');
     } catch (e) {
       if (e instanceof LensHttpError && e.status === 404) {
         setVault((prev) => prev.filter((item) => item.id !== deleteTarget.id));
@@ -459,12 +477,17 @@ export default function LensApp() {
         )}
 
         <main id="main" className={`nl2-main ${fullScreenMode ? 'is-fullscreen' : ''}`} tabIndex={-1}>
-          {serverOffline && !fullScreenMode && (
+          {isStaticDemo && !fullScreenMode ? (
+            <div className="nl2-offline-bar" role="status">
+              <Sparkles size={15} aria-hidden="true" />
+              <span>GitHub Pages 웹 체험 모드 · 식물 식별과 내 기록 보관이 이 브라우저에서 바로 동작해요.</span>
+            </div>
+          ) : serverOffline && !fullScreenMode ? (
             <div className="nl2-offline-bar" role="status">
               <WifiOff size={15} aria-hidden="true" />
               <span>식별 서버 연결이 잠시 꺼져 있어요. 15종 식물 도감은 바로 볼 수 있어요.</span>
             </div>
-          )}
+          ) : null}
 
           {capturing ? (
             <CameraFlow

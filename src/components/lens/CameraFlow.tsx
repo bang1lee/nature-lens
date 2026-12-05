@@ -5,6 +5,7 @@ import { Aperture, Camera, ImagePlus, LoaderCircle, Sparkles, X } from 'lucide-r
 import { preparePhoto } from '@/lib/image';
 import { identifyPlantPhoto } from '@/lib/lens/client';
 import type { LensIdentifyResponse } from '@/lib/lens/contract';
+import { identifyPlantPhotoLocalDemo } from '@/lib/lens/demo-fallback';
 
 type Props = {
   endpoint: string | null;
@@ -102,19 +103,21 @@ export default function CameraFlow({
   }, [liveStream]);
 
   async function runIdentifyLocked(photoDataUrl: string, hintName?: string) {
-    if (!endpoint) {
-      setError('식별 서버 주소가 연결되지 않았어요. 잠시 후 다시 시도해 주세요.');
-      return;
-    }
     setPreviewPhoto(photoDataUrl);
     setScanning(true);
     setError('');
     try {
-      const result = await identifyPlantPhoto(endpoint, {
-        photo: photoDataUrl,
-        hintName,
-        token,
-      });
+      let result: LensIdentifyResponse;
+      if (endpoint) {
+        result = await identifyPlantPhoto(endpoint, {
+          photo: photoDataUrl,
+          hintName,
+          token,
+        });
+      } else {
+        await new Promise((r) => setTimeout(r, 260));
+        result = identifyPlantPhotoLocalDemo(photoDataUrl, hintName);
+      }
       onDismissIntro();
       onIdentified({ photoDataUrl, result });
     } catch (e) {

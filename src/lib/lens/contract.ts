@@ -203,10 +203,13 @@ export const vaultRecordSchema = z
     guide: speciesGuideSchema.nullable(),
     notes: z.string().max(2000),
     observedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    photoUrl: z
-      .string()
-      .regex(/^\/lens\/vault\/photo\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
-    storageMode: z.enum(['server-vault', 'supabase-vault']),
+    photoUrl: z.union([
+      z
+        .string()
+        .regex(/^\/lens\/vault\/photo\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+      z.string().max(6_000_000).regex(dataPhotoRegex),
+    ]),
+    storageMode: z.enum(['server-vault', 'supabase-vault', 'browser-demo']),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })

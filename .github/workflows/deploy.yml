@@ -1,7 +1,7 @@
 name: Verify and deploy Nature Lens
 on:
   push:
-    branches: [main]
+    branches: [main, feat/orchestration-mvp-20261201]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -40,7 +40,7 @@ jobs:
         with:
           path: out
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/orchestration-mvp-20261201' || github.event_name == 'workflow_dispatch')
     needs: verify
     runs-on: ubuntu-latest
     permissions:

@@ -194,8 +194,11 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   const savedCardBtn = page.getByRole('button', { name: '단풍나무 상세 보기' });
   await expect(savedCardBtn).toBeVisible({ timeout: 10_000 });
 
-  const imgNaturalWidth = await savedCardBtn.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth);
-  expect(imgNaturalWidth).toBeGreaterThan(100);
+  await expect.poll(
+    async () =>
+      savedCardBtn.locator('img').evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0)),
+    { timeout: 5_000 },
+  ).toBeGreaterThan(100);
 
   // Clean card view (delete icon only shown in 정리 mode)
   await expect(page.getByRole('button', { name: '단풍나무 삭제' })).toHaveCount(0);
