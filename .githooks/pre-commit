@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR || true)"
+if [ -z "$STAGED" ]; then
+  exit 0
+fi
+
+if echo "$STAGED" | grep -qE '^(src/|server/|worker/|tests/|scripts/|package\.json$|tsconfig\.json$|worker/tsconfig\.json$)'; then
+  echo "[pre-commit] 코드 변경 감지 → boundary · typecheck · worker typecheck 실행..."
+  npm run test:boundary
+  npm run typecheck
+  npm run typecheck:worker
+else
+  echo "[pre-commit] 문서/설정 변경만 감지 → 코드 정적 검사 건너뜀."
+fi

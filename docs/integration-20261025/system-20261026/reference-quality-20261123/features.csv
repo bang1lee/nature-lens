@@ -1,0 +1,40 @@
+feature,area,priority,original,before,after,strict_before,strict_after,sources,evidence
+A2 결과 아래 이야기 블록(돌봄·이용·상징·사실 묶음),A2 이야기 카드,must,yes,yes,yes,yes,yes,https://laidbackgardener.blog/2020/09/13/does-the-picturethis-plant-identifier-really-work/ https://www.picturethisai.com/,정확한 species 후보에 한해 출처 요약 표시; 30종 자료(별도 지정 포함); 전문가 검수 전
+A2 핵심 정보 칩(개화 시기·꽃색·수명 등 16개),A2 이야기 카드,should,yes,no,partial,no,partial,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,"단풍나무·소나무·무궁화의 3개 항목씩, 16항목 전체는 미제공."
+A2 사진·내용 출처와 라이선스 표시,A2 이야기 카드,must,yes,yes,yes,yes,yes,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,"이야기 출처·저자 표시, Commons 저자·CC 라이선스·원본 확인된 사진만 표시; 외부 메타데이터 의존"
+A2 결과가 틀렸을 때 사용자가 이름 고치기,A2 이야기 카드,should,yes,partial,yes,partial,yes,https://www.picturethisai.com/faq,결과에서 직접 국명·선택 학명을 새로 입력해 초안에 저장하고 원래 AI 응답을 보존.
+A2 후보 여러 개 또는 판단 유보 표시,A2 이야기 카드,must,no,yes,yes,yes,yes,https://laidbackgardener.blog/2020/09/13/does-the-picturethis-plant-identifier-really-work/,[이미있음] 기준 dae6024 · src/components/mobile/DecisionResult.tsx. PictureThis는 한 종만 보여 줌(2020 관찰). 네이처렌즈 원칙상 필요.
+A3 상징(꽃말) 한 줄,A3 꽃말,must,yes,yes,yes,yes,yes,https://www.picturethisai.com/wiki/Taraxacum_officinale.html https://www.picturethisai.com/ko/wiki/Taraxacum_officinale.html,개나리·진달래·무궁화 3종의 출처 있는 꽃말; 그 외는 생략
+A3 흥미로운 사실 단락,A3 꽃말,should,yes,yes,yes,yes,yes,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,정확히 일치하는 일부 종의 사실 표시; 전문가 검수 전
+A3 이름 이야기(이름 유래),A3 꽃말,could,yes,yes,yes,yes,yes,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,정확히 일치하는 일부 종의 이름 유래 표시
+A3 꽃말 상세 페이지,A3 꽃말,could,yes,no,no,no,no,https://www.picturethisai.com/language-flower/Taraxacum_officinale.html,[변형] 기준 dae6024 · 기준 소스에 해당 동작 없음. 제목만 확인·본문은 공개 자료에서 확인 못 함.
+A4 결과에 독성 표시,A4 주의 식물,must,yes,yes,yes,yes,yes,https://www.picturethisai.com/faq,은방울꽃에 공인 출처 주의 링크; 독성·안전 판정은 하지 않음
+A4 대상별 구분(사람·반려동물),A4 주의 식물,should,yes,skip,skip,skip,skip,https://www.picturethisai.com/toxic/Hedera_helix.html,[정책제외] 기준 dae6024 · 종별 공식 근거가 있는 주의 링크만 사용. Human/Pets 따로.
+A4 독성 부위·노출 방식,A4 주의 식물,could,yes,skip,skip,skip,skip,https://www.picturethisai.com/toxic/Taraxacum_officinale.html,[정책제외] 기준 dae6024 · 독성·노출 판단은 범위 밖. 부위 목록과 Eaten 등.
+A4 참고용·전문가 문의 면책 문구,A4 주의 식물,must,yes,yes,yes,yes,yes,https://www.picturethisai.com/toxic/Taraxacum_officinale.html,주의 카드에 참고용·전문가 확인 문구
+A4 독성 정보 없는 종 처리,A4 주의 식물,must,yes,partial,yes,partial,yes,https://www.picturethisai.com/faq,각 후보에 연결된 주의 자료의 부재를 명시. 연결된 종에만 공인 링크 제공.
+A4 독성 식물 목록 둘러보기,A4 주의 식물,could,yes,no,no,no,no,https://www.picturethisai.com/wiki/toxic,[변형] 기준 dae6024 · 기준 소스에 해당 동작 없음. 종 카드 109개·필터 없음.
+A5 결과에 잡초(침입·원치 않는 종) 표시,A5 외래·교란종,must,yes,yes,yes,yes,yes,https://www.picturethisai.com/faq,국내 생태계교란 지정 5종에 한해 고시·신고 안내; 전문가 검수 전
+A5 국가별 지정 상태,A5 외래·교란종,must,no,yes,yes,yes,yes,https://www.picturethisai.com/wiki/Ambrosia_artemisiifolia.html,한국 환경부 고시만 표시하며 해당 종과 고시 시행일 기록; 국가별 전체 비교 아님
+A5 분포 지도(자생·재배·침입·도입 범례),A5 외래·교란종,could,yes,no,no,no,no,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,[변형] 기준 dae6024 · 기준 소스에 해당 동작 없음.
+A5 잡초 제거 방법 안내,A5 외래·교란종,could,yes,skip,skip,skip,skip,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,"[정책제외] 기준 dae6024 · 국내 신고·관찰 안내로 변형, 제거 지침은 제외. 제거 시기·손·깎기·끓는 물·식초·밀식. 네이처렌즈는 신고·관찰 안내로 바꿀 대상."
+D1 개화·결실 시기 표시,D1 계절 이해,must,yes,yes,yes,yes,yes,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,자료가 있는 일부 종만 시기와 출처 표시; 지역·날씨 차이 안내
+D1 월별 경향 곡선(반구·기후대별 개화·결실),D1 계절 이해,should,yes,partial,partial,partial,partial,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,1–12월 기기 관찰 횟수 막대와 날짜·생장 단계 상세 제공. 확률·기후대별 곡선은 미제공.
+D1 곡선 데이터 없는 종의 빈 상태,D1 계절 이해,should,yes,partial,partial,partial,partial,https://www.picturethisai.com/wiki/Ambrosia_artemisiifolia.html,기기에 생장 단계 관찰이 없으면 월별 그래프를 생략하고 첫 기록 방법을 안내.
+D1 지역 계절 묶음(봄꽃·봄 열매),D1 계절 이해,should,yes,partial,partial,partial,partial,https://www.picturethisai.com/region/South-Korea.html,산림청 자료를 바탕으로 계절별 후보 추천; 지역별 분포 묶음 아님
+D1 계절 이벤트 카드,D1 계절 이해,could,yes,no,yes,no,yes,https://apps.apple.com/us/app/picturethis-plant-identifier/id1252497129,월별 개화·결실 관찰 카드에서 자료 출처 열기와 계절 미션 추가. 현장용으로 변형.
+B2 증상 사진 여러 장(여러 각도) 받기,B2 건강 상태 관찰,must,yes,yes,yes,yes,yes,https://www.picturethisai.com/faq https://screensdesign.com/showcase/picturethis-plant-identifier,관찰당 다른 각도 사진 최대 3장 추가·삭제·기기 저장; 공개 메타데이터에서 제외
+B2 증상 이름 목록(잎 시듦·반점·흰가루 등),B2 건강 상태 관찰,should,yes,partial,partial,partial,partial,https://www.picturethisai.com/ko/wiki/Taraxacum_officinale.html,관찰 상태 선택지 4개와 자유 메모; 병해 진단 목록 아님
+B3 빛 측정기,B3 밝기 측정,must,yes,yes,yes,partial,partial,https://apps.apple.com/us/app/picturethis-plant-identifier/id1252497129 https://screensdesign.com/showcase/picturethis-plant-identifier,사진 픽셀로 밝기 추정 및 수동 보정; 조도계·lux 아님
+B3 종별 선호·견디는 햇빛 값,B3 밝기 측정,should,yes,no,partial,no,partial,https://www.picturethisai.com/care/sunlight/Taraxacum_officinale.html,기본 프로필 3종에서 문헌의 일조 조건 제공. 사진으로 측정한 밝기와 일조 시간·내성 수치 비교는 미제공.
+C1 찾고 싶은 식물(위시리스트),C1 찾고 싶은 식물,must,yes,yes,yes,yes,yes,https://apps.apple.com/us/app/picturethis-plant-identifier/id1252497129,"사용자가 기기 관찰을 직접 연결해 미션 완료, 재진입 뒤 연결 기록 열기. 수동 완료도 제공."
+C2 자동 결과 아래 전문가 요청 버튼,C2 전문가 확인 요청,must,yes,yes,yes,partial,partial,https://www.picturethisai.com/faq,회원이 기존 공동 관찰 제출을 별도 동의해 전문가 요청에 연결; 로컬 제안이며 실제 운영 미검증
+C4 공개 종 페이지(목차·칩·이야기·분포·독성·돌봄),C4 공개 종 페이지,must,yes,partial,yes,partial,partial,https://www.picturethisai.com/wiki/Taraxacum_officinale.html,검수·공개 동의 뷰에서 종을 선택한 뒤 목차·특징·이야기·광역 자생 범위·주의·재배 환경·출처 탐색. 기본 프로필 3종과 미지원 빈 상태. 로컬 모의 브라우저·DB 검증.
+사진 관찰 바로 시작,전체,should,no,partial,partial,partial,partial,,"[변형] angle.md §5 1 · QuickCapture, 무료 카피 미확인"
+복수 후보와 구별 포인트,A2,should,no,partial,yes,partial,yes,,정확히 일치하는 학명의 출처 있는 관찰 특징을 후보별로 비교하고 다른 후보 선택. 자료 부재를 별도 표시.
+계절과 함께 건강 기록,B2,should,no,yes,yes,yes,yes,,관찰월의 계절과 증상 메모를 기기에 저장; 진단 아님
+출처 있는 짧은 이야기,A2,should,no,yes,yes,yes,yes,,"정확한 종 후보의 출처 요약, 전문가 검수 전"
+한국 지정과 신고 안내,A5,should,no,yes,yes,yes,yes,,환경부 지정 고시 5종과 지역 환경기관 안내
+국명 우선과 국내 기록,C4,should,no,partial,partial,partial,partial,,"[변형] angle.md §5 6 · TaxonCard 국명, 국내 분포 검증 없음"
+사진 식용 판정 유보 이유와 공인 링크,A4,should,no,partial,partial,partial,partial,,안전 안내와 은방울꽃 공인 주의 링크; 모든 종에 대한 공인 링크 아님
+가족용 계절 관찰 미션,C1,should,no,partial,partial,partial,partial,,출처 있는 달력에서 기기 미션에 추가하고 관찰 연결. 개인 기기 범위.
