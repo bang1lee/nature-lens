@@ -14,10 +14,10 @@ test('same specimen confirmation, persisted timeline, private month and unrelate
  await expect(page.getByLabel('이름 선택')).toHaveValue('');
  await page.getByRole('button',{name:'내 기록에 저장',exact:true}).click();
  await expect(page.locator('.m-error[role=alert]')).toContainText('같은 개체');
- await page.getByLabel('지난번과 같은 개체를 관찰했습니다').check();
+ await page.getByRole('button', { name: '지난번과 같은 개체를 관찰했습니다', exact: true }).click();
  await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
- await expect(page.getByLabel('지난번과 같은 개체를 관찰했습니다')).not.toBeChecked();
- await page.getByLabel('지난번과 같은 개체를 관찰했습니다').check();
+ await expect(page.getByRole('button', { name: '지난번과 같은 개체를 관찰했습니다', exact: true })).toHaveAttribute('aria-pressed', 'false');
+ await page.getByRole('button', { name: '지난번과 같은 개체를 관찰했습니다', exact: true }).click();
  await openRecordDetails(page);await page.getByLabel('한 줄 메모').fill('잎 색이 바뀌었어요');
  await page.getByRole('button',{name:'내 기록에 저장',exact:true}).click();
  await page.getByRole('button',{name:'내 기록 보기'}).click();
@@ -33,5 +33,5 @@ test('same specimen confirmation, persisted timeline, private month and unrelate
  await expect(page.locator('.m-personal-month')).toContainText('잎 색이 바뀌었어요');
  await page.getByRole('button',{name:'촬영',exact:true}).click();
  await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
- await expect(page.getByLabel('지난번과 같은 개체를 관찰했습니다')).toHaveCount(0);
+ await expect(page.getByRole('button', { name: '지난번과 같은 개체를 관찰했습니다', exact: true })).toHaveCount(0);
 });

@@ -51,7 +51,7 @@ try {
   evidence.checks.push({name:'deployed mobile edit persists before reobservation',pass:true});
  await page.getByRole('button',{name:'같은 대상 다시 관찰하기'}).click();
  await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
- await page.getByLabel('지난번과 같은 개체를 관찰했습니다').check();
+ await page.getByRole('button', { name: '지난번과 같은 개체를 관찰했습니다', exact: true }).click();
  await page.getByText('기록 더하기',{exact:false}).click();
  await page.getByLabel('한 줄 메모').fill('검수용 재관찰');
  await page.getByRole('button',{name:'내 기록에 저장',exact:true}).click();

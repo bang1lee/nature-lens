@@ -1,4 +1,5 @@
 'use client';
+import ToggleButton from '../ToggleButton';
 import { useEffect, useState } from 'react';
 import type { Observation, SeasonalWish as Wish } from '@/lib/domain';
 import { seasonForMonth } from '@/lib/field-notes';
@@ -110,8 +111,7 @@ export default function SeasonalWishes({ records, onOpen }: {
         {wishes.map((item) => {
           const linked = personalRecords.find((r) => r.id === item.recordId);
           return <li key={item.id}>
-            <label><input type="checkbox" checked={item.done}
-              onChange={(e) => setProgress(item.id, e.target.checked)} /> {item.season} · {item.name}</label>
+            <ToggleButton pressed={item.done} onPressedChange={pressed => setProgress(item.id, pressed)}>{item.season} · {item.name}</ToggleButton>
             <div className="m-field-actions">
               {linked && <button type="button" onClick={() => onOpen(linked)}>연결한 기록 보기</button>}
               {personalRecords.length > 0 && <button type="button" aria-expanded={linking === item.id}

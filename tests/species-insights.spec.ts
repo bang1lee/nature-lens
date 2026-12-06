@@ -91,8 +91,7 @@ async function captureAndIdentify(page: Page) {
   await page.getByRole('button', { name: '촬영', exact: true }).click();
   await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
   await page
-    .getByLabel('인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다')
-    .check();
+    .getByRole('button', { name: '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다', exact: true }).click();
   await page.getByRole('button', { name: '가입 없이 바로 확인하기' }).click();
 }
 
@@ -305,7 +304,7 @@ test('saves observation prompt offline/across reload and preserves it on same-sp
   // Re-observe the exact same specimen offline.
   await page.getByRole('button', { name: '같은 대상 다시 관찰하기' }).click();
   await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
-  await page.getByLabel('지난번과 같은 개체를 관찰했습니다').check();
+  await page.getByRole('button', { name: '지난번과 같은 개체를 관찰했습니다', exact: true }).click();
   await page.getByRole('button', { name: '내 기록에 저장', exact: true }).click();
 
   await expect(page.locator('.m-success')).toContainText('지난 관찰에서 남겨 둔 질문');

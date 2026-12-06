@@ -435,7 +435,15 @@ export class LensCampStore {
     return join(this.photosDir, `${cardId.toLowerCase()}.jpg`);
   }
 
+  /**
+   * @param {{ classCode: string, actor: {id: string, displayName: string}, teamName: string,
+   *   missionId: string, speciesKorean: string, scientificName: string, note: string, oneWord?: string,
+   *   jpegBuffer?: Buffer | null, presetPhotoPath?: string, restoredId?: string | null,
+   *   originalCardId?: string | null }} input
+   */
   createCard({
+    originalCardId = null,
+    restoredId = null,
     classCode,
     actor,
     teamName,
@@ -453,20 +461,25 @@ export class LensCampStore {
 
     assertSafeCampText([speciesKorean, scientificName, note, oneWord, teamName, missionId, actor?.displayName || '']);
 
-    const countRow = this.db
-      .prepare('SELECT count(*) AS n FROM camp_cards WHERE class_code = ?')
-      .get(code);
-    if (Number(countRow?.n ?? 0) >= MAX_CARDS_PER_BOARD) {
-      throw new Error('quota-exceeded');
-    }
-
-    const id = randomUUID().toLowerCase();
+    const id = restoredId || randomUUID().toLowerCase();
     const now = new Date().toISOString();
     let wroteFile = false;
     let filePath = '';
 
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      if (restoredId && this.db.prepare(
+        'SELECT 1 FROM camp_cards WHERE class_code = ? AND id IN (?, ?)',
+      ).get(code, restoredId, originalCardId)) {
+        throw new Error('camp-card-already-restored');
+      }
+      const countRow = this.db
+        .prepare('SELECT count(*) AS n FROM camp_cards WHERE class_code = ?')
+        .get(code);
+      if (Number(countRow?.n ?? 0) >= MAX_CARDS_PER_BOARD) {
+        throw new Error('quota-exceeded');
+      }
+
       let photoMode = 'preset';
       let photoSha256 = null;
       let storedPresetPath = presetPhotoPath || null;
@@ -513,8 +526,9 @@ export class LensCampStore {
 
       this.db.prepare('UPDATE camp_boards SET updated_at = ? WHERE class_code = ?').run(now, code);
       const created = this.db.prepare('SELECT * FROM camp_cards WHERE id = ?').get(id);
+      const card = this.#buildCard(created, actor.id);
       this.db.exec('COMMIT');
-      return this.#buildCard(created, actor.id);
+      return card;
     } catch (error) {
       try {
         this.db.exec('ROLLBACK');

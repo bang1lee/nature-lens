@@ -72,3 +72,12 @@
   - Round 7 전체 검증 통과: `vitest` 40개 파일 234개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `node tests/lens-vault-rls.mjs` PASS, `npm run test:worker` PASS, Playwright `lens-v2` (25.4s) PASS, `probe_harness.mjs --round 7` **10/10** (`axeViolations: 0`, `maxOverflowPx: 0`), `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10페이지, 83 assets `bb6333ec7460`) + `npm run test:production` PASS.
   - 3종 독립 최종 감사(Round 7) 전원 **APPROVE**: `design-ux-auditor` (`P0=0, P1=0, P2=3`), `code-reviewer` (`P0=0, P1=0, P2=0, Nit=2`), `security-auditor` (`P0=0, P1=0, P2=3`).
   - 아티팩트 `lens-v2-harness2-report.md` & Round 7 스크린샷 6종 동기화, `STATE.json` 완료(`completedMilestones: ["M1".."M8"]`, `nextMilestone: null`), `feat/orchestration-mvp-20261201` 커밋·푸시 및 Paseo 자율 하트비트 `ab759f26` 종료 완료.
+
+### 2026-12-07 · M8 이후 캠프 복원 및 전체 앱 검수
+
+- M2 배포와 M8 배포 이력을 기존 관제 실행에 연결했다. 과거 M8 기준선은 `7ffee89`다.
+- 설명이 같은 서로 다른 사진을 보존하도록 복원 대상을 원본 방·카드 ID와 대상 방으로 식별한다. IndexedDB와 SQLite에서 재시도 시 이미 복원한 카드를 건너뛴다. 이전 버전이 새 ID로만 저장한 카드는 출처 확인이 어려워 첫 재수입 때 중복될 수 있다.
+- 실제 브라우저에서 사진 4장을 담은 A4 앨범 두 쪽, 발표 60초 만료와 키보드 이동, 숨김 카드 제외를 확인했다. 빈 방에 같은 JSON을 두 번 불러온 뒤 4장이 유지됐고 같은 설명의 다른 두 사진은 복원 후 픽셀로 대조했다.
+- 출판·모바일 등 10개 컴포넌트의 체크박스 21곳을 토글 버튼으로 교체했다. 3종 화면 폭에서 키보드·포커스·동의 철회를 검수했다. 검수 대기 버튼의 색 전환을 조정한 뒤 뷰포트별 48프레임의 최소 명암비는 10.10:1이었다.
+- 프런트엔드 경계 검사에 네이티브 체크박스 검사를 추가했다. 전체 단위 검사 238건, 관련 브라우저 회귀 128건, 정적 빌드와 운영 경로 스모크 검사가 통과했다. 운영용 식별 서버는 로컬 모의 검증 범위다.
+- 복원할 카드의 출처를 첫 전송 전에 검사하고, 사진의 위치정보를 제거할 수 없는 브라우저에서는 원본 사진 복원을 중단한다. 서버는 응답 카드 구성까지 성공한 후 카드와 사진을 확정한다. 오류 후 재시도, 개인정보 사전 차단에 대한 회귀 검사가 통과했다.

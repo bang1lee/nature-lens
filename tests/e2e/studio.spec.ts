@@ -5,7 +5,22 @@ test('full local publication flow, persistence, edit invalidation, backup and sa
  await expect(page.getByRole('button',{name:'겹겹이 펼쳐진 초록 편집'})).toBeVisible();
  await page.getByRole('button',{name:'겹겹이 펼쳐진 초록 편집'}).click();
  await page.getByRole('button',{name:'검수 완료로 저장'}).click();await expect(page.getByRole('dialog').getByRole('alert')).toContainText('동의');
- await page.getByLabel('사진과 기록의 출판 권한·동의를 확인했습니다.').check();await page.getByLabel('사진에 인물과 개인정보가 없습니다.').check();
+ const dialog = page.getByRole('dialog');
+ const rights = dialog.getByRole('button', {name: '사진과 기록의 출판 권한·동의를 확인했습니다.'});
+ const privacy = dialog.getByRole('button', {name: '사진에 인물과 개인정보가 없습니다.'});
+ await expect(rights).toHaveAttribute('aria-pressed', 'false');
+ await rights.press('Space');
+ await expect(rights).toHaveAttribute('aria-pressed', 'true');
+ await expect(privacy).toHaveAttribute('aria-pressed', 'false');
+ await dialog.getByRole('button', {name: '검수 완료로 저장'}).click();
+ await expect(dialog.getByRole('alert')).toContainText('인물이 없는 사진');
+ await privacy.press('Enter');
+ await rights.press('Space');
+ await expect(privacy).toHaveAttribute('aria-pressed', 'true');
+ await expect(rights).toHaveAttribute('aria-pressed', 'false');
+ await dialog.getByRole('button', {name: '검수 완료로 저장'}).click();
+ await expect(dialog.getByRole('alert')).toContainText('출판 동의');
+ await rights.click();
  await page.getByRole('button',{name:'검수 완료로 저장'}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
  await page.reload();await page.getByRole('button',{name:'기록집 만들기'}).click();await expect(page.locator('.book-page')).toHaveCount(1);await expect(page.getByRole('button',{name:'인쇄 · PDF 저장'})).toBeEnabled();
  await page.emulateMedia({media:'print'});await expect(page.locator('.book-cover')).toBeVisible();await expect(page.locator('.sidebar')).not.toBeVisible();await page.emulateMedia({media:'screen'});
@@ -27,7 +42,7 @@ test('real upload, search, collections, keyboard modal and mobile accessibility'
 test('desktop capture and accessibility',async({page})=>{await page.setViewportSize({width:1440,height:1050});await page.goto('/');await page.getByRole('button',{name:'먼저 예제 3건으로 둘러보기'}).click();await expect(page.locator('.observation-card')).toHaveCount(3);await page.screenshot({path:'test-results/desktop.png',fullPage:true});const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();expect(axe.violations).toEqual([]);});
 test('backup round trip restores photos as drafts and duplicate import is idempotent',async({page,browser})=>{
  await page.goto('/');await page.getByRole('button',{name:'먼저 예제 3건으로 둘러보기'}).click();await expect(page.locator('.observation-card')).toHaveCount(3);
- await page.getByRole('button',{name:'숲의 작은 무늬 편집'}).click();await page.getByLabel('사진과 기록의 출판 권한·동의를 확인했습니다.').check();await page.getByLabel('사진에 인물과 개인정보가 없습니다.').check();await page.getByRole('button',{name:'검수 완료로 저장'}).click();
+ await page.getByRole('button',{name:'숲의 작은 무늬 편집'}).click();await page.getByRole('button', { name: '사진과 기록의 출판 권한·동의를 확인했습니다.', exact: true }).click();await page.getByRole('button', { name: '사진에 인물과 개인정보가 없습니다.', exact: true }).click();await page.getByRole('button',{name:'검수 완료로 저장'}).click();
  await page.getByRole('button',{name:'저장과 백업',exact:true}).first().click();const download=page.waitForEvent('download');await page.getByRole('button',{name:'전체 백업 내려받기'}).click();const file=await (await download).path();
  const target=await browser.newPage();await target.goto('http://127.0.0.1:3107');await target.getByRole('button',{name:'저장과 백업',exact:true}).first().click();await target.locator('input[type=file]').setInputFiles(file!);await expect(target.getByRole('status')).toContainText('3건을 초안으로 복원');await target.locator('input[type=file]').setInputFiles(file!);await expect(target.getByRole('status')).toContainText('0건을 초안으로 복원');await target.getByRole('button',{name:'관찰실'}).click();await expect(target.locator('.observation-card')).toHaveCount(3);await expect(target.locator('.badge.reviewed')).toHaveCount(0);await expect(target.locator('.card-image img').first()).toHaveJSProperty('naturalWidth',800);await target.close();
 });

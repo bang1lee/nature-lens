@@ -1,4 +1,5 @@
 'use client';
+import ToggleButton from '../ToggleButton';
 import { useEffect, useRef, useState } from 'react';
 import { cloudConfig } from '@/lib/cloud/config';
 import { getSupabase } from '@/lib/cloud/client';
@@ -268,23 +269,13 @@ export default function ExpertRequest({
             </select>
           </label>
           {linked && (
-            <label>
-              <input
-                type="checkbox"
-                checked={linkConsent}
-                onChange={(e) => setLinkConsent(e.target.checked)}
-              />
+            <ToggleButton pressed={linkConsent} onPressedChange={setLinkConsent}>
               선택한 기존 공동 관찰 기록과 사진을 전문가가 확인하는 데 동의합니다
-            </label>
+            </ToggleButton>
           )}
-          <label>
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-            />{' '}
+          <ToggleButton pressed={consent} onPressedChange={setConsent}>
             질문과 기록 ID의 서버 전송에 동의합니다
-          </label>
+          </ToggleButton>
           <button
             type="button"
             className="m-secondary"

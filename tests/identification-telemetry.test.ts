@@ -320,11 +320,18 @@ function findButtonByText(root: FakeElement, label: string): FakeElement {
   return buttons[0];
 }
 
-function findCheckboxes(root: FakeElement): FakeElement[] {
-  return findNodes(
-    root,
-    (el) => el.tagName === 'INPUT' && (el.type === 'checkbox' || el.getAttribute('type') === 'checkbox'),
-  );
+async function grantPhotoConsent(root: FakeElement, quickCapture = false) {
+  const labels = quickCapture
+    ? ['인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다']
+    : ['인물과 개인정보가 없는 사진입니다', '사진 전송과 처리 안내에 동의합니다'];
+  for (const label of labels) {
+    const button = findButtonByText(root, label);
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => {
+      button.dispatchEvent({ type: 'click', bubbles: true });
+    });
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  }
 }
 
 function makeTelemetry(overrides: Partial<AttemptTelemetry> = {}): AttemptTelemetry {
@@ -800,14 +807,7 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
       );
     });
 
-    const checkboxes = findCheckboxes(container);
-    expect(checkboxes).toHaveLength(2);
-    await act(async () => {
-      for (const cb of checkboxes) {
-        cb.checked = true;
-        cb.dispatchEvent({ type: 'click', bubbles: true });
-      }
-    });
+    await grantPhotoConsent(container);
 
     const startBtn = findButtonByText(container, '이름 후보 찾기');
     await act(async () => {
@@ -865,12 +865,7 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
       root!.render(React.createElement(IdentificationPanel, { record: record1, onApplied }));
     });
 
-    for (const cb of findCheckboxes(container)) {
-      await act(async () => {
-        cb.checked = true;
-        cb.dispatchEvent({ type: 'click', bubbles: true });
-      });
-    }
+    await grantPhotoConsent(container);
     await act(async () => {
       findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
       await new Promise((r) => setTimeout(r, 10));
@@ -1016,12 +1011,7 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
     await act(async () => {
       root!.render(React.createElement(IdentificationPanel, { record: makeObservation(), onApplied }));
     });
-    for (const cb of findCheckboxes(container)) {
-      await act(async () => {
-        cb.checked = true;
-        cb.dispatchEvent({ type: 'click', bubbles: true });
-      });
-    }
+    await grantPhotoConsent(container);
     await act(async () => {
       findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
       await new Promise((r) => setTimeout(r, 10));
@@ -1107,12 +1097,7 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
     await act(async () => {
       findButtonByText(container, '모의 촬영').dispatchEvent({ type: 'click', bubbles: true });
     });
-    for (const cb of findCheckboxes(container)) {
-      await act(async () => {
-        cb.checked = true;
-        cb.dispatchEvent({ type: 'click', bubbles: true });
-      });
-    }
+    await grantPhotoConsent(container, true);
     await act(async () => {
       findButtonByText(container, '가입 없이 바로 확인하기').dispatchEvent({
         type: 'click',
@@ -1192,12 +1177,7 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
       );
     });
 
-    for (const cb of findCheckboxes(container)) {
-      await act(async () => {
-        cb.checked = true;
-        cb.dispatchEvent({ type: 'click', bubbles: true });
-      });
-    }
+    await grantPhotoConsent(container);
 
     await act(async () => {
       findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
@@ -1261,12 +1241,7 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
     await act(async () => {
       root!.render(React.createElement(IdentificationPanel, { record: record1, onApplied }));
     });
-    for (const cb of findCheckboxes(container)) {
-      await act(async () => {
-        cb.checked = true;
-        cb.dispatchEvent({ type: 'click', bubbles: true });
-      });
-    }
+    await grantPhotoConsent(container);
     await act(async () => {
       findButtonByText(container, '이름 후보 찾기').dispatchEvent({ type: 'click', bubbles: true });
       await new Promise((r) => setTimeout(r, 20));
@@ -1311,12 +1286,7 @@ describe('IdentificationPanel telemetry, hard timeout, and generation guard', ()
       root!.render(React.createElement(IdentificationPanel, { record, onApplied }));
     });
 
-    for (const cb of findCheckboxes(container)) {
-      await act(async () => {
-        cb.checked = true;
-        cb.dispatchEvent({ type: 'click', bubbles: true });
-      });
-    }
+    await grantPhotoConsent(container);
 
     // 401 unauthorized
     await act(async () => {

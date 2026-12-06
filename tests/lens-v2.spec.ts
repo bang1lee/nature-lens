@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const roundDir = process.env.HARNESS2_ROUND_DIR || '';
 const shotsDir = roundDir ? path.join(roundDir, 'screenshots') : '';
@@ -32,6 +32,21 @@ async function snap(page: Page, filename: string) {
   if (!shotsDir) return;
   mkdirSync(shotsDir, { recursive: true });
   await page.screenshot({ path: path.join(shotsDir, filename), fullPage: false });
+}
+
+async function photoSample(image: Locator) {
+  return image.evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(img, 0, 0, 8, 8);
+    return Array.from(context.getImageData(0, 0, 8, 8).data);
+  });
+}
+
+function meanPixelDifference(a: number[], b: number[]) {
+  return a.reduce((total, component, i) => total + Math.abs(component - b[i]), 0) / a.length;
 }
 
 async function auditScreen(page: Page, screen: string) {
@@ -72,6 +87,7 @@ test.afterAll(() => {
 test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot dock, draft/record candidate switch sync, Q&A reset & safety, email dark-theme WCAG, vault CRUD/delete & reload', async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   const pageErrors: string[] = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -323,6 +339,28 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   await expect(page.getByLabel('오감 미션', { exact: true })).toHaveValue('bark-soil');
   await page.getByRole('button', { name: '작성 창 닫기' }).click();
 
+  // Two distinct participant photos may have exactly the same public caption.
+  const sharedNote = '오흥리 숲길에서 솔방울과 두 가닥 솔잎을 찾았어요.';
+  await page.getByRole('button', { name: '카드 올리기' }).click();
+  await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/maple.jpg');
+  await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue(/단풍나무/);
+  await page.getByLabel('식물 또는 발견 이름').fill('소나무');
+  await page.getByLabel('모둠 선택', { exact: true }).selectOption('1조 소나무');
+  await page.getByLabel('오감 미션', { exact: true }).selectOption('forest-scent');
+  await page.getByLabel('왜 찍었나요? 관찰 한 줄 소감').fill(sharedNote);
+  await page.getByLabel('오늘의 한 단어').fill('#솔향기');
+  await page.getByRole('button', { name: '친구들과 나누기' }).click();
+  const twins = page.locator('.nl2-padlet-card').filter({ hasText: sharedNote });
+  await expect(twins).toHaveCount(2);
+  const originals = await Promise.all((await twins.locator('.nl2-padlet-card-media img').all()).map(photoSample));
+  expect(meanPixelDifference(originals[0], originals[1])).toBeGreaterThan(5);
+
+  const withheld = page.locator('.nl2-padlet-card').filter({ hasText: '#봄빛나무' });
+  const hiddenNote = await withheld.locator('.nl2-padlet-note').innerText();
+  await withheld.getByRole('button', { name: '숨기기' }).click();
+  await expect(withheld.getByText('숨겨짐')).toBeVisible();
+  const publicCount = await page.locator('.nl2-padlet-card:not(.is-hidden)').count();
+
   // M3: Fullscreen 1-minute presentation slideshow + keyboard arrows + WCAG + album PDF/JSON export
   await page.getByRole('button', { name: '1분 발표', exact: true }).click();
   const presentDialog = page.getByRole('dialog', { name: '1분 발표 모드' });
@@ -338,7 +376,15 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   await presentDialog.getByRole('button', { name: '다시 1분' }).click();
   await expect(presentDialog.getByLabel('발표 남은 시간', { exact: true })).toHaveText('01:00');
   await expect(presentDialog.getByRole('button', { name: '1분 시작' })).toBeVisible();
-  await expect(presentDialog.locator('.nl2-present-counter')).toHaveText(/^1 \/ \d+$/);
+  await presentDialog.getByRole('button', { name: '1분 시작' }).click();
+  await expect(presentDialog.getByLabel('발표 남은 시간', { exact: true })).toHaveText('00:00', { timeout: 65_000 });
+  await expect(presentDialog.getByRole('status').filter({ hasText: '1분 발표 시간이 끝났어요' })).toBeVisible();
+  for (let index = 0; index < publicCount; index++) {
+    await expect(presentDialog.locator('.nl2-present-counter')).toHaveText(`${index + 1} / ${publicCount}`);
+    await expect(presentDialog.locator('.nl2-present-note')).not.toHaveText(hiddenNote);
+    if (index + 1 < publicCount) await page.keyboard.press('ArrowRight');
+  }
+  for (let index = 1; index < publicCount; index++) await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowRight');
   await expect(presentDialog.locator('.nl2-present-counter')).toHaveText(/^2 \/ \d+$/);
   await page.keyboard.press('ArrowLeft');
@@ -354,13 +400,27 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
     await measureOverflow(page, 'camp-album-360', 360, 780);
     await measureOverflow(page, 'camp-album-390', 390, 844);
 
+    await expect(albumDialog.locator('.nl2-album-entry')).toHaveCount(publicCount);
+    await expect(albumDialog.getByText(hiddenNote, { exact: true })).toHaveCount(0);
+    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+    const pageBoxes = Array.from(pdf.toString('latin1').matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g));
+    expect(pageBoxes.length).toBeGreaterThan(1);
+    for (const [, width, height] of pageBoxes) {
+      expect(Math.abs(Number(width) - 595.28)).toBeLessThan(2);
+      expect(Math.abs(Number(height) - 841.89)).toBeLessThan(2);
+    }
+    if (roundDir) writeFileSync(path.join(roundDir, 'camp-album.pdf'), pdf);
     const downloadPromise = page.waitForEvent('download');
     await albumDialog.getByRole('button', { name: 'JSON 백업 저장' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^nature-lens-camp-NL-KIDS-01-\d{4}-\d{2}-\d{2}\.json$/);
     await download.saveAs(backupFilePath);
     const exportedJson = JSON.parse(readFileSync(backupFilePath, 'utf8'));
-    expect(exportedJson.cards.length).toBeGreaterThanOrEqual(4);
+    expect(exportedJson.cards).toHaveLength(publicCount);
+    expect(exportedJson.cards.map((c: { note: string }) => c.note)).not.toContain(hiddenNote);
+    const exportedTwins = exportedJson.cards.filter((c: { note: string }) => c.note === sharedNote);
+    expect(exportedTwins).toHaveLength(2);
+    expect(exportedTwins.every((c: { photoUrl: string }) => c.photoUrl.startsWith('data:image/'))).toBe(true);
     await albumDialog.getByRole('button', { name: '도감·앨범 닫기' }).click();
 
     // M2: 2-step create room wizard -> custom teams + auto QR invite
@@ -388,8 +448,20 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
     await page.getByRole('button', { name: '도감 · 백업', exact: true }).click();
     const restoreDialog = page.getByRole('dialog', { name: '캠프 도감 · 사진집' });
     await expect(restoreDialog).toBeVisible();
+    await expect(restoreDialog.locator('.nl2-album-entry')).toHaveCount(0);
     await restoreDialog.getByLabel('캠프 JSON 백업 파일 선택').setInputFiles(backupFilePath);
     await expect(page.getByText(/백업에서 \d+장을 새로 불러왔어요/)).toBeVisible({ timeout: 15_000 });
+    await expect(restoreDialog.locator('.nl2-album-entry')).toHaveCount(publicCount);
+    await restoreDialog.getByLabel('캠프 JSON 백업 파일 선택').setInputFiles(backupFilePath);
+    await expect(page.getByText(`이미 모두 들어 있는 카드예요 (${publicCount}장 건너뜀).`)).toBeVisible();
+    await expect(restoreDialog.locator('.nl2-album-entry')).toHaveCount(publicCount);
+    const restoredImages = restoreDialog.locator('.nl2-album-entry').filter({ hasText: sharedNote }).locator('img');
+    await expect(restoredImages).toHaveCount(2);
+    const restoredSamples = await Promise.all((await restoredImages.all()).map(photoSample));
+    for (const original of originals) {
+      // Metadata scrubbing can recompress JPEGs. Compare decoded thumbnail pixels.
+      expect(Math.min(...restoredSamples.map((sample) => meanPixelDifference(original, sample)))).toBeLessThan(4);
+    }
     await restoreDialog.getByRole('button', { name: '도감·앨범 닫기' }).click();
     await expect(
       page.locator('.nl2-padlet-card').filter({ hasText: '별 모양처럼 7갈래로 쫙 뻗은 잎을 찾았어요!' }),
@@ -492,8 +564,8 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
       // Verify FIELD-M2 collection arrived as draft, review one card, and compile into Studio Book
       await page.getByLabel('컬렉션 필터').selectOption('camp-field-m2');
       await page.locator('.observation-card .card-open').first().click();
-      await page.getByLabel('사진과 기록의 출판 권한·동의를 확인했습니다.').check();
-      await page.getByLabel('사진에 인물과 개인정보가 없습니다.').check();
+      await page.getByRole('button', { name: '사진과 기록의 출판 권한·동의를 확인했습니다.' }).click();
+      await page.getByRole('button', { name: '사진에 인물과 개인정보가 없습니다.' }).click();
       await page.getByRole('button', { name: '검수 완료로 저장' }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
 

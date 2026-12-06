@@ -32,6 +32,19 @@ test('allows browser imports and ignores import-like text', () => {
   assert.equal(result.status, 0, result.stderr);
 });
 
+test('checks native selection inputs throughout the UI while allowing accessible toggles', () => {
+  const valid = fixture({ 'src/mobile.tsx': 'export const toggle = <button type="button" aria-pressed={false}>동의</button>;', 'server/empty.mjs': '' });
+  assert.equal(valid.status, 0, valid.stderr);
+  const invalid = fixture({
+    'src/nested/mobile.tsx': 'export const input = <input disabled type={"checkbox"} />;',
+    'src/editor.tsx': 'export const input = <input type="checkbox" />;',
+    'server/empty.mjs': '',
+  });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /mobile\.tsx:1/);
+  assert.match(invalid.stderr, /editor\.tsx:1/);
+});
+
 test('rejects static, alias, re-export, dynamic, type and require imports into server', () => {
   const result = fixture({
     'src/static.ts': "import '../server/gateway.mjs';",

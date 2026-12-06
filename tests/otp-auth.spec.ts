@@ -77,7 +77,7 @@ test('a 401 keeps the photo while the member signs in again through settings',as
  await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
  await page.getByRole('button',{name:'내 기록에 저장',exact:true}).click();await page.getByRole('button',{name:'내 기록 보기'}).click();
  const originalPhoto=await page.locator('.m-detail-photo').getAttribute('src');
- await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+ await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
  await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();
  await expect(page.getByRole('heading',{name:'지금은 식별을 사용할 수 없어요'})).toBeVisible();
  await page.getByRole('button',{name:'설정',exact:true}).click();
@@ -100,8 +100,8 @@ test('prediction 401 offers fresh code login without resending the photo',async(
  await page.getByRole('radio',{name:/다음날 확인하기/}).check();
  await page.getByRole('button',{name:'내 기록에 저장',exact:true}).click();await page.getByRole('button',{name:'내 기록 보기'}).click();
  await page.getByLabel('어떤 식물일까요?').fill('합성 꽃');
- await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
- await page.getByLabel('사진 전송 및 예상·결과·점수 보관에 동의합니다').check();
+ await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+ await page.getByRole('button', { name: '사진 전송 및 예상·결과·점수 보관에 동의합니다', exact: true }).click();
  await page.getByRole('button',{name:'예상 제출하고 내일 확인하기'}).click();
  await page.getByLabel('식별 로그인 이메일',{exact:true}).fill(email);
  await page.getByRole('button',{name:'인증번호 받기',exact:true}).click();

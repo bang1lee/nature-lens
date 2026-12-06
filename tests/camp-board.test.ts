@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -566,6 +566,29 @@ describe('M2 camp team builders, templates, and mission progress dashboard', () 
 });
 
 describe('M3 camp presentation deck, backup export/validation, and idempotent restore', () => {
+  it('rolls back both the row and photo if a restored card cannot be returned, then accepts a retry', async () => {
+    const dir = makeDir();
+    const camp = new LensCampStore(dir);
+    try {
+      const restoredId = crypto.randomUUID();
+      const jpegBuffer = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'green' } }).jpeg().toBuffer();
+      const input = {
+        restoredId,
+        classCode: 'NL-KIDS-01',
+        actor: { id: 'guest:participant', displayName: '탐험가' },
+        teamName: '소나무', missionId: 'leaf-shape', speciesKorean: '소나무', scientificName: 'Pinus densiflora',
+        note: '숲 사진', jpegBuffer,
+      };
+      // An invalid response field must not leave a committed ID with a missing photo.
+      expect(() => camp.createCard({ ...input, speciesKorean: '' })).toThrow();
+      expect(readdirSync(path.join(dir, 'camp-photos'))).not.toContain(`${restoredId}.jpg`);
+      expect(camp.createCard(input).id).toBe(restoredId);
+      expect(camp.readPhoto(restoredId)).toEqual(jpegBuffer);
+    } finally {
+      camp.close();
+    }
+  });
+
   it('builds presentation slide deck excluding hidden cards and sorting pinned-first newest-first', () => {
     expect(PRESENTATION_SECONDS).toBe(60);
     const cards: CampCard[] = [
@@ -634,6 +657,9 @@ describe('M3 camp presentation deck, backup export/validation, and idempotent re
   it('imports backup cards into demo board idempotently without duplicating existing entries', async () => {
     const source = await loadDemoCampBoard('NL-KIDS-01', 'guest:teacher');
     const payload = buildCampBackupPayload(source.board, source.cards);
+    const twin = { ...payload.cards[0], id: crypto.randomUUID(), photoUrl: '/lens-plants/pine.jpg' };
+    payload.cards.push(twin);
+
 
     await createDemoCampBoard(
       {
@@ -653,6 +679,12 @@ describe('M3 camp presentation deck, backup export/validation, and idempotent re
       token: 'demo-token',
     };
 
+    const prefix = await importCampBackupCards({
+      endpoint: null, targetClassCode: 'RESTORE-M3', existingCards: [], session,
+      backup: { ...payload, cards: payload.cards.slice(0, 1) },
+    });
+    expect(prefix).toEqual({ imported: 1, skipped: 0 });
+
     const first = await importCampBackupCards({
       endpoint: null,
       targetClassCode: 'RESTORE-M3',
@@ -660,8 +692,7 @@ describe('M3 camp presentation deck, backup export/validation, and idempotent re
       backup: payload,
       session,
     });
-    expect(first.imported).toBe(payload.cards.length);
-    expect(first.skipped).toBe(0);
+    expect(first).toEqual({ imported: payload.cards.length - 1, skipped: 1 });
 
     const afterFirst = await loadDemoCampBoard('RESTORE-M3', session.ownerId);
     expect(afterFirst.cards).toHaveLength(payload.cards.length);
@@ -675,6 +706,16 @@ describe('M3 camp presentation deck, backup export/validation, and idempotent re
     });
     expect(second.imported).toBe(0);
     expect(second.skipped).toBe(payload.cards.length);
+
+    // A retry may have an incomplete response from the last run. The store protects
+    // the committed prefix even when the caller has no cards loaded.
+    const retry = await importCampBackupCards({
+      endpoint: null, targetClassCode: 'RESTORE-M3', existingCards: [], backup: payload, session,
+    });
+    expect(retry).toEqual({ imported: 0, skipped: payload.cards.length });
+    const updated = await loadDemoCampBoard('RESTORE-M3', session.ownerId);
+    expect(updated.cards.filter((card) => card.note === twin.note).map((card) => card.photoUrl).sort())
+      .toEqual([payload.cards[0].photoUrl, twin.photoUrl].sort());
   });
 });
 

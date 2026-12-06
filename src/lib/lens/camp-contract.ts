@@ -292,9 +292,28 @@ export const campBoardCreateSchema = z
   })
   .strict();
 
+const canonicalCardUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const privateSourceMessage = '캠프 백업 식별자에 연락처나 개인정보를 포함할 수 없어요.';
+export const campRestoreSourceSchema = z.object({
+  classCode: z.string().regex(CAMP_CODE_RE).refine((code) => !containsPersonalContact(code), privateSourceMessage),
+  cardId: cleanText(64).refine((id) => canonicalCardUuid.test(id) || !containsPersonalContact(id), privateSourceMessage),
+}).strict();
+export type CampRestoreSource = z.infer<typeof campRestoreSourceSchema>;
+
+export async function restoredCampCardId(targetClassCode: string, source: CampRestoreSource): Promise<string> {
+  const key = JSON.stringify(['camp-backup-v1', normalizeCampCode(targetClassCode), source.classCode, source.cardId]);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  const bytes = new Uint8Array(digest, 0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x80; // UUIDv8, separate from randomly assigned card IDs.
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
 export const campCardCreateSchema = z
   .object({
     photo: campCardCreatePhotoSchema,
+    restoreSource: campRestoreSourceSchema.optional(),
     teamName: cleanText(32),
     missionId: cleanText(40),
     speciesKorean: cleanText(100),

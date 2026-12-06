@@ -54,10 +54,7 @@ async function selectSamplePhoto(page: Page) {
 
 async function startGuestIdentification(page: Page) {
   await page
-    .getByLabel(
-      '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다',
-    )
-    .check();
+    .getByRole('button', { name: '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다', exact: true }).click();
   await page.getByRole('button', { name: '가입 없이 바로 확인하기' }).click();
 }
 
@@ -121,8 +118,8 @@ test('records visible candidate paint telemetry across quick_capture and saved_r
   // Path 2: saved_record
   await page.getByRole('button', { name: '내 기록 보기', exact: true }).click();
   await page.getByText('다시 식별하기', { exact: true }).click();
-  await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
-  await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+  await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+  await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
   await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
   await expect(page.getByRole('button', { name: '민들레 이름을 미확정 초안에 반영' })).toBeVisible();
 
@@ -186,8 +183,8 @@ test('preserves photo and allows manual saving on readiness failure and offline 
   // Recover readiness, then trigger offline before clicking identify.
   capabilitiesStatus = 200;
   await page.getByRole('button', { name: '식별 연결 다시 확인' }).click();
-  await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
-  await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+  await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+  await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
 
   await page.context().setOffline(true);
   await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
@@ -227,8 +224,8 @@ test('treats 429 quota error as unavailable (never abstain) and keeps manual nam
   );
 
   await saveDraftAndOpenDetail(page);
-  await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
-  await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+  await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+  await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
   await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
 
   const result = page.getByRole('region', { name: '식별 결과' });
@@ -287,8 +284,8 @@ test('ignores late response arriving after cancellation without overwriting UI o
 
   try {
     await saveDraftAndOpenDetail(page);
-    await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
-    await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+    await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+    await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
     await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
 
     await page.getByRole('button', { name: '대기 취소' }).click();
@@ -360,8 +357,8 @@ test('auto-terminates at 30,000ms under page.clock, preserves photo, and support
 
   try {
     await saveDraftAndOpenDetail(page);
-    await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
-    await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+    await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+    await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
     await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
 
     await expect(page.getByRole('button', { name: '대기 취소' })).toBeVisible();
@@ -436,8 +433,8 @@ test('treats 401 unauthorized and malformed 200 JSON (invalid_response) as unava
   });
 
   await saveDraftAndOpenDetail(page);
-  await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
-  await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+  await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+  await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
   await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
 
   const result = page.getByRole('region', { name: '식별 결과' });
@@ -529,8 +526,8 @@ test('blocks late response after replacing with a new photo without overwriting 
 
   try {
     await saveDraftAndOpenDetail(page);
-    await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();
-    await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+    await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();
+    await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
     await page.getByRole('button', { name: '이름 후보 찾기', exact: true }).click();
     await firstStarted;
 

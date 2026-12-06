@@ -852,11 +852,9 @@ async function runSingleScenario({
     await page.getByRole('button', { name: '촬영', exact: true }).click();
     await page.getByLabel('앨범 사진 선택').setInputFiles(photoPath);
 
-    const consentCheckbox = page.getByLabel(
-      '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다',
-    );
-    await consentCheckbox.waitFor({ state: 'visible', timeout: 10_000 });
-    await consentCheckbox.check();
+    const consentButton = page.getByRole('button', { name: '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다', exact: true });
+    await consentButton.waitFor({ state: 'visible', timeout: 10_000 });
+    await consentButton.click();
 
     const startButton = page.getByRole('button', { name: '가입 없이 바로 확인하기' });
     await startButton.waitFor({ state: 'visible', timeout: 10_000 });

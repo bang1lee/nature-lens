@@ -22,7 +22,7 @@ test('field result displays the sourced profile for the exact candidate', async 
   await page.goto('/mobile/');
   await page.getByRole('button', { name: '촬영', exact: true }).click();
   await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
-  await page.getByLabel('인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다').check();
+  await page.getByRole('button', { name: '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다', exact: true }).click();
   await page.getByRole('button', { name: '가입 없이 바로 확인하기' }).click();
 
   await page.getByLabel('소나무의 특징과 출처 보기').click();

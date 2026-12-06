@@ -1,4 +1,5 @@
 'use client';
+import ToggleButton from '../ToggleButton';
 import {useEffect,useRef,useState} from 'react';
 import {MoonStar} from 'lucide-react';
 import {z} from 'zod';
@@ -93,8 +94,8 @@ export default function DiscoveryPanel({record,draft=false,onApplied,onBusyChang
     <label>어떤 식물일까요?<input maxLength={140} value={prediction} disabled={busy||Boolean(round)} onChange={e=>setPrediction(e.target.value)} placeholder="이름이나 느낌을 적어 보세요"/></label>
     <details><summary>관찰한 단서 더하기 · 선택</summary><label>그렇게 생각한 이유<textarea maxLength={1000} value={reason} disabled={busy||Boolean(round)} onChange={e=>setReason(e.target.value)} placeholder="잎 모양, 꽃의 색, 줄기에서 찾은 단서"/></label></details>
     <p>제출한 예상은 바꿀 수 없어요. 결과는 내일 오전 9시(한국 시간)에 열려요.</p><details><summary>자세히</summary><p>사진은 지금 Pl@ntNet으로 보내 분석하고, 예상·결과·점수를 내 계정에 보관해요. 정확한 결과 확인 시각은 제출 후 알려드려요.</p></details>
-    <label><input type="checkbox" checked={noPeople} disabled={busy} onChange={e=>setNoPeople(e.target.checked)}/>인물과 개인정보가 없는 사진입니다</label>
-    <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>사진 전송 및 예상·결과·점수 보관에 동의합니다</label>
+    <ToggleButton pressed={noPeople} onPressedChange={setNoPeople} disabled={busy}>인물과 개인정보가 없는 사진입니다</ToggleButton>
+    <ToggleButton pressed={consent} onPressedChange={setConsent} disabled={busy}>사진 전송 및 예상·결과·점수 보관에 동의합니다</ToggleButton>
     <a href={`${process.env.NEXT_PUBLIC_BASE_PATH||''}/identification-policy.html`} target="_blank" rel="noreferrer">사진 처리 안내</a>
     <button type="button" className="m-primary" disabled={!available||busy||!prediction.trim()||!consent||!noPeople||Boolean(record.aiIdentification)} onClick={()=>void run('submit')}>{busy?'예상을 보내는 중…':'예상 제출하고 내일 확인하기'}</button>
     {record.aiIdentification&&<p>이미 식별한 기록은 예측에 참여할 수 없어요.</p>}

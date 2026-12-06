@@ -53,6 +53,14 @@ for (const file of files) {
   });
   function visit(node) {
     if (!node || typeof node !== 'object') return;
+    if (node.type === 'JSXOpeningElement' && node.name.name === 'input') {
+      const type = node.attributes.find(attribute => attribute.type === 'JSXAttribute' && attribute.name.name === 'type');
+      const value = type?.value?.type === 'JSXExpressionContainer' ? type.value.expression : type?.value;
+      if (value?.type === 'StringLiteral' && value.value.toLowerCase() === 'checkbox') {
+        console.error(`${path.relative(root, file)}:${node.loc.start.line}: use a pressed button for this selection control`);
+        violations++;
+      }
+    }
     let specifier;
     if (['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration', 'ImportExpression'].includes(node.type)) {
       specifier = node.source;
@@ -78,4 +86,4 @@ for (const file of files) {
   visit(ast);
 }
 if (violations) process.exitCode = 1;
-else console.log(`Boundary check passed: ${files.length} frontend files do not import server/.`);
+else console.log(`Boundary check passed: ${files.length} frontend files checked for server imports and native checkboxes.`);

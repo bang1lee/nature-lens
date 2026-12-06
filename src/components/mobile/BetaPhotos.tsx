@@ -1,5 +1,6 @@
 'use client';
 
+import ToggleButton from '../ToggleButton';
 import {useEffect, useRef, useState} from 'react';
 import type {Session, SupabaseClient} from '@supabase/supabase-js';
 import {Check, Globe2, Images, LoaderCircle} from 'lucide-react';
@@ -154,8 +155,8 @@ export function BetaPublish({record,disabled=false,onBusyChange}:{record:Observa
       :published?<p className="beta-success" role="status"><Check size={18} aria-hidden="true"/>{message}</p>
       :<>
         {auth.state.kind==='signed-out'&&<p>로그인 없이 공개할 수 있어요. 이 브라우저에서 내 공개 사진을 다시 볼 수 있어요.</p>}
-        <label className="beta-check"><input type="checkbox" checked={consent} disabled={disabled||busy} onChange={e=>setConsent(e.target.checked)}/>이 사진과 기록을 공개 베타에 저장하는 데 동의해요</label>
-        <label className="beta-check"><input type="checkbox" checked={noPeople} disabled={disabled||busy} onChange={e=>setNoPeople(e.target.checked)}/>사진에 사람이나 개인 정보가 없어요</label>
+        <ToggleButton pressed={consent} onPressedChange={setConsent} disabled={disabled||busy}>이 사진과 기록을 공개 베타에 저장하는 데 동의해요</ToggleButton>
+        <ToggleButton pressed={noPeople} onPressedChange={setNoPeople} disabled={disabled||busy}>사진에 사람이나 개인 정보가 없어요</ToggleButton>
         <button type="button" className="m-primary" disabled={disabled||busy||!consent||!noPeople} onClick={()=>void publish()}>{busy?<><LoaderCircle className="spin" size={18}/> 공개 저장 중…</>:'공개로 저장'}</button>
         {error&&<p className="m-error" role="alert">{error}</p>}
       </>}

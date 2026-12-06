@@ -84,11 +84,11 @@ test('board preserves explicit reobservation, the selected month and detail call
   await openRecordDetails(page);await page.getByLabel('이름 선택').fill(secondTitle);
   await openRecordDetails(page);await page.getByLabel('관찰 날짜').fill('2026-09-20');
   await openRecordDetails(page);await page.getByLabel('한 줄 메모').fill('같은 잎의 색이 달라졌어요.');
-  const sameSubject = page.getByLabel('지난번과 같은 개체를 관찰했습니다');
-  await expect(sameSubject).not.toBeChecked();
+  const sameSubject = page.getByRole('button', { name: '지난번과 같은 개체를 관찰했습니다', exact: true });
+  await expect(sameSubject).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: '내 기록에 저장', exact: true }).click();
   await expect(page.getByRole('region', { name: '빠른 촬영 기록' }).getByRole('alert')).toContainText('같은 개체');
-  await sameSubject.check();
+  await sameSubject.click();
   await page.getByRole('button', { name: '내 기록에 저장', exact: true }).click();
   await page.getByRole('button', { name: '내 기록 보기' }).click();
 

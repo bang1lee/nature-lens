@@ -1,4 +1,5 @@
 'use client';
+import ToggleButton from '../ToggleButton';
 import {useEffect,useRef,useState} from 'react';
 import {LoaderCircle,MoonStar,Sparkles} from 'lucide-react';
 import {isLocalApp,localEndpoint,localCapabilitySchema,requestLocalIdentification} from '../../lib/ai/local-client';
@@ -251,8 +252,26 @@ function ImmediateIdentification({
   <details><summary>찾을 생물 바꾸기</summary><label>찾을 생물<select value={group} disabled={busy||saving} onChange={e=>{startIntent?.cancel();setGroup(e.target.value as typeof group);setDecision(null);setConsent(false);setNoPeople(false);setMessage('');}}><option value="plant">식물</option><option value="insect">곤충</option></select></label></details>
   {!ready?<div className="m-private-note"><p>{record.demo?'예제 사진은 전송하지 않아요. 직접 촬영한 기록에서 사용해 주세요.':mode==='local'?'이 Mac의 실험용 인식 서버에 연결하지 못했어요. 수동 기록을 계속할 수 있어요.':service.state==='checking'?'서버 연결 중… 처음에는 잠시 걸릴 수 있어요.':service.state==='unconfigured'?'이 배포에는 온라인 식별 연결이 설정되지 않았어요. 사진을 먼저 저장하고 나중에 이름을 확인할 수 있어요.':service.state==='disabled'?'인식 서버 연결 준비 중이에요. 지금은 이름을 직접 기록할 수 있어요.':service.state==='timeout'?'서버 응답이 늦어 연결 확인을 멈췄어요. 사진을 먼저 저장하거나 잠시 뒤 다시 확인해 주세요.':service.state==='invalid'?'식별 서버의 응답이나 사진 처리 안내를 확인할 수 없어 전송을 막았어요. 수동 기록은 계속할 수 있어요.':service.state==='unavailable'?'식별 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요. 사진은 먼저 저장할 수 있어요.':'선택한 생물은 현재 연결된 식별 서비스에서 지원하지 않아요. 이름 없이 저장할 수 있어요.'}</p>{!record.demo&&mode==='external'&&['timeout','invalid','unavailable','disabled'].includes(service.state)&&<button type="button" className="m-secondary" onClick={()=>setProbeAttempt(n=>n+1)}>식별 연결 다시 확인</button>}</div>:<>
    {mode==='local'?<p>이 Mac의 실험용 소형 모델로 분석해요. 사진은 외부 서비스로 보내지 않고 분석 중 메모리에서만 처리해요. GPS는 사용하지 않으며 한국어 이름과 정확도는 검증 중입니다.</p>:<p>사진을 {group==='plant'?'Pl@ntNet':'Kindwise insect.id'}으로 분석해요. GPS·메모는 제외해요. <a href={policy} target="_blank" rel="noreferrer">사진 처리 안내</a></p>}
-   <label className="m-identify-check"><input type="checkbox" checked={noPeople} disabled={busy||saving} onChange={e=>{if(!e.target.checked)startIntent?.cancel();setNoPeople(e.target.checked);}}/>인물과 개인정보가 없는 사진입니다</label>
-   <label className="m-identify-check"><input type="checkbox" checked={consent} disabled={busy||saving} onChange={e=>{if(!e.target.checked)startIntent?.cancel();setConsent(e.target.checked);}}/>{mode==='local'?'이 Mac에서 사진을 분석하는 데 동의합니다':'사진 전송과 처리 안내에 동의합니다'}</label>
+   <ToggleButton
+     pressed={noPeople}
+     disabled={busy || saving}
+     onPressedChange={pressed => {
+       if (!pressed) startIntent?.cancel();
+       setNoPeople(pressed);
+     }}
+   >
+     인물과 개인정보가 없는 사진입니다
+   </ToggleButton>
+   <ToggleButton
+     pressed={consent}
+     disabled={busy || saving}
+     onPressedChange={pressed => {
+       if (!pressed) startIntent?.cancel();
+       setConsent(pressed);
+     }}
+   >
+     {mode==='local'?'이 Mac에서 사진을 분석하는 데 동의합니다':'사진 전송과 처리 안내에 동의합니다'}
+   </ToggleButton>
   </>}
   <button type="button" className="m-secondary" disabled={!ready||!consent||!noPeople||busy||saving} onClick={()=>void identify({startedAt:monotonicNow(),entryPath:'saved_record'})}>{busy?<><LoaderCircle className="spin" size={18}/> 이름 후보 찾는 중</>:'이름 후보 찾기'}</button>
   {busy&&<button type="button" className="m-text" onClick={()=>{trackerRef.current?.cancelActive('user_cancelled');setMessage('대기를 취소했어요. 이미 전송된 사진의 처리는 완료될 수 있어요.');}}>대기 취소</button>}

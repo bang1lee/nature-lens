@@ -12,6 +12,8 @@ import {
   campCardSchema,
   containsPersonalContact,
   normalizeCampCode,
+  restoredCampCardId,
+  type CampRestoreSource,
   type CampBoardResponse,
   type CampBoardSummary,
   type CampCard,
@@ -283,6 +285,7 @@ export async function createDemoCampCard(
   rawCode: string,
   input: {
     photo: string;
+    restoreSource?: CampRestoreSource;
     teamName: string;
     missionId: string;
     speciesKorean: string;
@@ -310,7 +313,7 @@ export async function createDemoCampCard(
 
   const now = new Date().toISOString();
   const card: StoredDemoCard = {
-    id: crypto.randomUUID(),
+    id: parsed.restoreSource ? await restoredCampCardId(classCode, parsed.restoreSource) : crypto.randomUUID(),
     classCode,
     authorOwnerId: actor.id,
     authorName: actor.displayName.normalize('NFC').trim(),
@@ -335,7 +338,22 @@ export async function createDemoCampCard(
   try {
     const board = await db.get(BOARD_STORE, classCode);
     if (!board) throw new Error('등록된 반 코드를 찾지 못했어요.');
-    await db.put(CARD_STORE, card);
+    const tx = db.transaction(CARD_STORE, 'readwrite');
+    try {
+      if (parsed.restoreSource?.classCode === classCode) {
+        const original = await tx.store.get(parsed.restoreSource.cardId);
+        if (original?.classCode === classCode) throw new Error('camp-card-already-restored');
+      }
+      await tx.store.add(card);
+      await tx.done;
+    } catch (error) {
+      await tx.done.catch(() => {});
+
+      if (parsed.restoreSource && error instanceof Error && error.name === 'ConstraintError') {
+        throw new Error('camp-card-already-restored');
+      }
+      throw error;
+    }
     notifyCampSync(classCode);
     return publicCard;
   } finally {

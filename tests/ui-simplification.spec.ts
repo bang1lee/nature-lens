@@ -42,7 +42,7 @@ test('signed in direct identification requires consent and stores the chosen can
  let calls=0;await page.route('**/identify',r=>{calls++;return r.fulfill({json:{state:'candidates',provider:'plantnet',modelVersion:'test',candidates:[{scientificName:'Taraxacum officinale',commonName:'민들레',score:.95}],needsHumanReview:true}});});
  await capture(page);
  const find=page.getByRole('button',{name:'가입 없이 바로 확인하기',exact:true});await expect(find).toBeDisabled();expect(calls).toBe(0);
- await page.getByLabel('인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다').check();await find.click();
+ await page.getByRole('button', { name: '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다', exact: true }).click();await find.click();
  await page.getByRole('button',{name:'민들레 이름을 미확정 초안에 반영'}).click();
  expect(calls).toBe(1);expect(await stored(page)).toMatchObject([{species:'민들레',aiAssisted:true}]);
  await expect(page.getByText('식별 화면 시연',{exact:true})).toHaveCount(0);

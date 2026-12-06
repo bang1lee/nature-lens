@@ -13,7 +13,7 @@ async function photo(page:Page){
  await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
 }
 async function consent(page:Page){
- await page.getByLabel('인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다').check();
+ await page.getByRole('button', { name: '인물과 개인정보가 없는 사진이며, 사진을 식별 서비스에 보내 분석하는 데 동의합니다', exact: true }).click();
  await page.getByRole('button',{name:'가입 없이 바로 확인하기'}).click();
 }
 test('explicit consent starts guest identification once, while saving a recoverable local record',async({page})=>{
@@ -101,13 +101,13 @@ test('the result is visible immediately and resending requires an explicit actio
  await expect(result.getByRole('button',{name:'민들레 이름을 미확정 초안에 반영'})).toBeVisible();
  await expect(result).toBeFocused();
  await expect.poll(()=>result.getByText('민들레',{exact:true}).first().evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight;})).toBe(true);
- await expect(page.getByLabel('사진 전송과 처리 안내에 동의합니다')).toBeHidden();
+ await expect(page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true })).toBeHidden();
  await page.getByText('다시 식별하기',{exact:true}).click();
- await expect(page.getByLabel('사진 전송과 처리 안내에 동의합니다')).toBeChecked();
+ await expect(page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true })).toHaveAttribute('aria-pressed', 'true');
  expect(identifications).toBe(1);
- await page.getByLabel('사진 전송과 처리 안내에 동의합니다').uncheck();
+ await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
  const find=page.getByRole('button',{name:'이름 후보 찾기',exact:true});await expect(find).toBeDisabled();
- await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+ await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
  expect(identifications).toBe(1);await find.click();await expect.poll(()=>identifications).toBe(2);
 });
 
@@ -123,7 +123,7 @@ test('changing the target while connecting requires a new identification action'
  await photo(page);await consent(page);
  await page.getByText('찾을 생물 바꾸기').click();await page.getByLabel('찾을 생물').selectOption('insect');
  release();
- await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+ await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
  await page.waitForTimeout(500);
  expect(signups).toBe(0);expect(identifications).toBe(0);
  await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();
@@ -207,11 +207,11 @@ test('identification and public photo publishing cannot run on the same changing
  try{
   await photo(page);await consent(page);await identifying;
   const panel=page.getByLabel('공개 베타 사진 저장');
-  await expect(panel.getByLabel('이 사진과 기록을 공개 베타에 저장하는 데 동의해요')).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '이 사진과 기록을 공개 베타에 저장하는 데 동의해요', exact: true })).toBeDisabled();
   releaseIdentify();
   await expect(page.getByRole('button',{name:'민들레 이름을 미확정 초안에 반영'})).toBeVisible();
-  await panel.getByLabel('이 사진과 기록을 공개 베타에 저장하는 데 동의해요').check();
-  await panel.getByLabel('사진에 사람이나 개인 정보가 없어요').check();
+  await panel.getByRole('button', { name: '이 사진과 기록을 공개 베타에 저장하는 데 동의해요', exact: true }).click();
+  await panel.getByRole('button', { name: '사진에 사람이나 개인 정보가 없어요', exact: true }).click();
   await panel.getByRole('button',{name:'공개로 저장'}).click();await saving;
   await page.getByText('다시 식별하기',{exact:true}).click();
   await expect(page.getByRole('button',{name:'이름 후보 찾기',exact:true})).toBeDisabled();

@@ -6,12 +6,13 @@ import {
   type Observation,
 } from '../domain';
 import { preparePhoto } from '../image';
-import { createCampCard, resolveCampPhotoUrl } from './camp-client';
+import { CampApiError, createCampCard, resolveCampPhotoUrl } from './camp-client';
 import {
-  CAMP_CODE_RE,
+  campRestoreSourceSchema,
   campCardCreatePhotoSchema,
   campMissionSchema,
   campTemplateSchema,
+  restoredCampCardId,
   containsPersonalContact,
   type CampBoardSummary,
   type CampCard,
@@ -30,7 +31,7 @@ const STATIC_PLANT_ASSET_RE = /^\/lens-plants\/[a-z0-9._-]+\.(jpg|jpeg|png|webp)
 
 export const campBackupCommentSchema = z
   .object({
-    id: z.string().trim().min(1).max(64).optional(),
+    id: campRestoreSourceSchema.shape.cardId.optional(),
     authorName: z.string().trim().min(1).max(24),
     text: z.string().trim().min(1).max(200),
     createdAt: z.iso.datetime().optional(),
@@ -39,7 +40,7 @@ export const campBackupCommentSchema = z
 
 export const campBackupCardSchema = z
   .object({
-    id: z.string().trim().min(1).max(64),
+    id: campRestoreSourceSchema.shape.cardId,
     authorName: z.string().trim().min(1).max(24),
     teamName: z.string().trim().min(1).max(32),
     missionId: z.string().trim().min(1).max(40),
@@ -70,7 +71,7 @@ export const campBoardBackupSchema = z
     exportedAt: z.iso.datetime(),
     board: z
       .object({
-        classCode: z.string().regex(CAMP_CODE_RE),
+        classCode: campRestoreSourceSchema.shape.classCode,
         title: z.string().trim().min(1).max(80),
         location: z.string().trim().min(1).max(80),
         template: campTemplateSchema,
@@ -312,32 +313,17 @@ export function downloadCampBackupFile(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-function makeCardDedupKey(card: {
-  teamName: string;
-  missionId: string;
-  speciesKorean: string;
-  note: string;
-  oneWord?: string;
-}): string {
-  return [
-    card.teamName.normalize('NFC').trim(),
-    card.missionId.normalize('NFC').trim(),
-    card.speciesKorean.normalize('NFC').trim(),
-    card.note.normalize('NFC').trim(),
-    (card.oneWord || '').normalize('NFC').trim(),
-  ].join('|');
+function requireBackupPhotoProcessing() {
+  if (
+    typeof document === 'undefined' || typeof File === 'undefined' ||
+    typeof createImageBitmap !== 'function' || !document.createElement('canvas').getContext('2d')
+  ) {
+    throw new Error('이 브라우저는 사진 위치정보 제거를 지원하지 않아요. 최신 브라우저에서 백업을 다시 불러와 주세요.');
+  }
 }
 
 async function scrubBackupCardPhotoForImport(photoUrl: string): Promise<string> {
   if (!photoUrl.startsWith('data:image/')) return photoUrl;
-  if (
-    typeof Image === 'undefined' ||
-    typeof document === 'undefined' ||
-    typeof File === 'undefined' ||
-    typeof createImageBitmap === 'undefined'
-  ) {
-    return photoUrl;
-  }
   const blob = dataUrlToBlob(photoUrl);
   const mime = normalizeImageMime(blob.type);
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
@@ -351,32 +337,56 @@ export async function importCampBackupCards(options: {
   backup: CampBoardBackup;
   session: ActiveLensSession;
 }): Promise<{ imported: number; skipped: number }> {
-  const existingKeys = new Set(options.existingCards.map((card) => makeCardDedupKey(card)));
+  // Validate every source before a prior valid card can leave the browser.
+  const sourceClass = campRestoreSourceSchema.shape.classCode.parse(options.backup.board.classCode);
+  const sources = options.backup.cards.map((card) =>
+    campRestoreSourceSchema.parse({ classCode: sourceClass, cardId: card.id }),
+  );
+  const existingIds = new Set(options.existingCards.map((card) => card.id));
+  const pending = [];
+  for (const [index, card] of options.backup.cards.entries()) {
+    const source = sources[index];
+    const targetId = await restoredCampCardId(options.targetClassCode, source);
+    if ((source.classCode === options.targetClassCode && existingIds.has(source.cardId)) || existingIds.has(targetId)) {
+      continue;
+    }
+    pending.push({ card, source });
+    existingIds.add(targetId);
+  }
+  if (pending.some(({ card }) => card.photoUrl.startsWith('data:image/'))) requireBackupPhotoProcessing();
   let imported = 0;
-  let skipped = 0;
+  let skipped = options.backup.cards.length - pending.length;
 
-  for (const card of options.backup.cards) {
-    const key = makeCardDedupKey(card);
-    if (existingKeys.has(key) || imported >= MAX_IMPORT_CARDS_PER_RUN) {
+  for (const { card, source } of pending) {
+    if (imported >= MAX_IMPORT_CARDS_PER_RUN) {
       skipped += 1;
       continue;
     }
     const cleanPhoto = await scrubBackupCardPhotoForImport(card.photoUrl);
-    await createCampCard(
-      options.endpoint,
-      options.targetClassCode,
-      {
-        photo: cleanPhoto,
-        teamName: card.teamName,
-        missionId: card.missionId,
-        speciesKorean: card.speciesKorean,
-        scientificName: card.scientificName || 'Plantae',
-        note: card.note,
-        oneWord: card.oneWord || '',
-      },
-      options.session,
-    );
-    existingKeys.add(key);
+    try {
+      await createCampCard(
+        options.endpoint,
+        options.targetClassCode,
+        {
+          photo: cleanPhoto,
+          restoreSource: source,
+          teamName: card.teamName,
+          missionId: card.missionId,
+          speciesKorean: card.speciesKorean,
+          scientificName: card.scientificName || 'Plantae',
+          note: card.note,
+          oneWord: card.oneWord || '',
+        },
+        options.session,
+      );
+    } catch (error) {
+      if ((error instanceof CampApiError && error.status === 409) ||
+          (error instanceof Error && error.message === 'camp-card-already-restored')) {
+        skipped += 1;
+        continue;
+      }
+      throw error;
+    }
     imported += 1;
   }
 

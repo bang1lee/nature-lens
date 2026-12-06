@@ -19,6 +19,7 @@ import {
   campReactRequestSchema,
   campTeacherViewRequestSchema,
   normalizeCampCode,
+  restoredCampCardId,
 } from '../src/lib/lens/camp-contract.ts';
 import {
   answerSpeciesQuestion,
@@ -505,6 +506,8 @@ export async function handleLensRequest({
 
           try {
             const card = camp.createCard({
+              originalCardId: parsed.data.restoreSource?.classCode === normalizeCampCode(parts[0]) ? parsed.data.restoreSource.cardId : null,
+              restoredId: parsed.data.restoreSource ? await restoredCampCardId(parts[0], parsed.data.restoreSource) : null,
               classCode: parts[0],
               actor: optionalActor,
               teamName: parsed.data.teamName,
@@ -520,6 +523,9 @@ export async function handleLensRequest({
           } catch (err) {
             if (err instanceof Error && err.message === 'board-not-found') {
               return send(404, { error: 'board-not-found', message: '해당 캠프 방을 찾을 수 없어요.' });
+            }
+            if (err instanceof Error && err.message === 'camp-card-already-restored') {
+              return send(409, { error: err.message, message: '이미 불러온 카드예요.' });
             }
             if (err instanceof Error && err.message === 'quota-exceeded') {
               return send(429, { error: 'quota-exceeded', message: '이 캠프 방에 올릴 수 있는 카드 한도에 도달했어요.' });

@@ -5,6 +5,7 @@ import {
   type CampBoardResponse,
   type CampCard,
   type CampReactionKey,
+  type CampRestoreSource,
   type CampTemplateId,
 } from './camp-contract';
 import {
@@ -168,6 +169,7 @@ export async function createCampCard(
   classCode: string,
   input: {
     photo: string;
+    restoreSource?: CampRestoreSource;
     teamName: string;
     missionId: string;
     speciesKorean: string;

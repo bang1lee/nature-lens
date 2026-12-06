@@ -19,7 +19,7 @@ for(const width of [360,412,1280])test(`app shell ${width}: consent, candidate, 
  let calls=0;await page.route('**/identify',async r=>{calls++;const input=r.request().postDataJSON();expect(input).not.toHaveProperty('latitude');expect(input).not.toHaveProperty('notes');expect(input.taxonGroup).toBe('insect');await r.fulfill({json:result});});
  await record(page);await page.getByText('찾을 생물 바꾸기',{exact:true}).click();await page.getByLabel('찾을 생물').selectOption('insect');
  const find=page.getByRole('button',{name:'이름 후보 찾기',exact:true});await expect(find).toBeDisabled();expect(calls).toBe(0);
- await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();await find.click();
+ await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();await find.click();
  await page.getByRole('button',{name:/무당벌레 테스트/}).click();await expect(page.locator('.m-species')).toHaveText('무당벌레 테스트');await expect(page.getByText('AI 후보를 반영한 미확정 기록입니다.',{exact:false})).toBeVisible();
  expect(calls).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();expect(audit.violations).toEqual([]);
@@ -34,7 +34,7 @@ test('unconfigured gateway preserves manual record and reduced motion',async({pa
 });
 test('error does not overwrite and cancellation ignores late result',async({page})=>{
  await mockSession(page);await page.route('**/capabilities',r=>r.fulfill({json:{groups:['plant','insect'],policyUrl:'https://example.org/privacy'}}));
- await record(page);await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+ await record(page);await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
  const status=page.getByRole('region',{name:'바로 확인하기'}).getByRole('status');
  await page.route('**/identify',r=>r.fulfill({status:429,json:{error:'quota'}}));await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();await expect(status).toContainText('한도');
  await page.unroute('**/identify');await page.route('**/identify',async r=>{await new Promise(resolve=>setTimeout(resolve,600));await r.fulfill({json:result}).catch(()=>{});});
@@ -74,7 +74,7 @@ test('capabilities failure is retryable without sending or losing a saved photo'
  await record(page);
  await expect(page.getByRole('button',{name:'식별 연결 다시 확인'})).toBeVisible();
  available=true;await page.getByRole('button',{name:'식별 연결 다시 확인'}).click();
- await expect(page.getByLabel('사진 전송과 처리 안내에 동의합니다')).toBeVisible();
+ await expect(page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true })).toBeVisible();
  expect(photos).toBe(0);await expect(page.getByRole('button',{name:'이름 후보 찾기',exact:true})).toBeDisabled();
 });
 
@@ -86,7 +86,7 @@ test('slow capability check keeps the record without sending a photo',async({pag
  await expect(page.getByText('서버 연결 중…',{exact:false})).toBeVisible();
  await expect(page.getByRole('button',{name:'이름 후보 찾기',exact:true})).toBeDisabled();expect(photos).toBe(0);
  release();
- await expect(page.getByLabel('사진 전송과 처리 안내에 동의합니다')).toBeVisible();
+ await expect(page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true })).toBeVisible();
  await expect(page.locator('.m-species')).toContainText('나중에');expect(photos).toBe(0);
 });
 
@@ -109,7 +109,7 @@ test('late sign in return does not cover a newly started board capture',async({p
 test('server rejection keeps the saved record and offers an explicit retry',async({page})=>{
  await mockSession(page);await page.route('**/capabilities',r=>r.fulfill({json:{groups:['plant'],policyUrl:'https://example.org/privacy'}}));
  await page.route('**/identify',r=>r.fulfill({status:401,json:{error:'unauthorized'}}));
- await record(page);await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();await page.getByLabel('사진 전송과 처리 안내에 동의합니다').check();
+ await record(page);await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();await page.getByRole('button', { name: '사진 전송과 처리 안내에 동의합니다', exact: true }).click();
  await page.getByRole('button',{name:'이름 후보 찾기',exact:true}).click();
  await expect(page.getByRole('heading',{name:'지금은 식별을 사용할 수 없어요'})).toBeVisible();
  await expect(page.getByLabel('식별 로그인 이메일')).toHaveCount(0);
@@ -189,7 +189,7 @@ test('discovery persists private round, reveals server result and score without 
  });
  await record(page);await page.getByRole('radio',{name:/다음날 확인하기/}).click();
  await page.getByLabel('어떤 식물일까요?').fill('민들레');await page.getByText('관찰한 단서 더하기 · 선택',{exact:true}).click();await page.getByLabel('그렇게 생각한 이유').fill('노란 꽃');
- await page.getByLabel('인물과 개인정보가 없는 사진입니다').check();await page.getByLabel('사진 전송 및 예상·결과·점수 보관에 동의합니다').check();
+ await page.getByRole('button', { name: '인물과 개인정보가 없는 사진입니다', exact: true }).click();await page.getByRole('button', { name: '사진 전송 및 예상·결과·점수 보관에 동의합니다', exact: true }).click();
  await page.getByRole('button',{name:'예상 제출하고 내일 확인하기'}).click();
  await expect(page.getByText('나의 예상: 민들레')).toBeVisible();
  await expect(page.getByRole('button',{name:'내 예상과 결과 비교하기'})).toHaveCount(0);
