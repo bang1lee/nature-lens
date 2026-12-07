@@ -144,7 +144,7 @@ export default function LensApp() {
           setVault([]);
           showToast('계정 연결이 만료되었어요. 이름을 다시 연결해 주세요.');
         } else {
-          showToast(e instanceof Error ? e.message : '서버 보관함을 불러오지 못했어요.');
+          showToast(e instanceof Error ? e.message : '보관함을 불러오지 못했어요.');
         }
       } finally {
         if (gen === undefined || sessionGenRef.current === gen) setVaultLoading(false);
@@ -312,7 +312,7 @@ export default function LensApp() {
       try {
         await persistDraftWithSession(draft, next);
       } catch (e) {
-        showToast(e instanceof Error ? e.message : '사진을 서버에 저장하지 못했어요.');
+        showToast(e instanceof Error ? e.message : '사진을 보관함에 저장하지 못했어요.');
       } finally {
         setSavingDraft(false);
       }
@@ -334,7 +334,7 @@ export default function LensApp() {
         await persistDraftWithSession(draft, active);
         return;
       } catch (e) {
-        showToast(e instanceof Error ? e.message : '사진을 서버에 저장하지 못했어요.');
+        showToast(e instanceof Error ? e.message : '사진을 보관함에 저장하지 못했어요.');
       } finally {
         setSavingDraft(false);
       }
@@ -465,7 +465,7 @@ export default function LensApp() {
         </div>
         <h2>사진 한 장으로 시작하는 숲의 깊이</h2>
         <p>
-          옵션 선택 없이 촬영하면 바로 식물 이름을 찾고, 5단계 생태 도감과 추가 질문, 나만의 비공개 서버 보관함까지 한 번에 이어집니다.
+          옵션 선택 없이 촬영하면 바로 식물 이름을 찾고, 5단계 생태 도감과 추가 질문, 내 식물 기록함까지 한 번에 이어집니다.
         </p>
         <div className="nl2-desktop-meta">
           <span>사단법인 뉴리프 키 컬러 적용</span>
@@ -601,7 +601,7 @@ export default function LensApp() {
                   <br />
                   식물이 말을 걸어요
                 </h1>
-                <p>복잡한 설정은 빼고, 이름 찾기부터 심층 생태 도감·내 서버 보관까지 한 번에.</p>
+                <p>복잡한 설정은 빼고, 이름 찾기부터 심층 생태 도감·내 기록 보관까지 한 번에.</p>
                 <button type="button" className="nl2-btn-key nl2-hero-cta" onClick={() => setCapturing(true)}>
                   <Camera size={20} aria-hidden="true" /> 사진 찍고 바로 알아보기
                 </button>
@@ -611,7 +611,7 @@ export default function LensApp() {
                 <section className="nl2-quick-id-strip" aria-label="개인 보관함 시작 안내">
                   <div>
                     <strong>나만의 식물 기록함 시작</strong>
-                    <span>이름 하나만 정하면 찍은 사진이 서버에 자동 보관돼요.</span>
+                    <span>별명을 정하면 새로 찍은 사진이 {endpoint ? '서버' : '이 브라우저'}에 자동으로 저장돼요.</span>
                   </div>
                   <button
                     type="button"
@@ -778,7 +778,7 @@ export default function LensApp() {
               onClick={(e) => e.stopPropagation()}
             >
               <header>
-                <h2 id="nl2-delete-title">서버에서 기록을 삭제할까요?</h2>
+                <h2 id="nl2-delete-title">{endpoint ? '서버' : '이 브라우저'}에서 기록을 삭제할까요?</h2>
                 <button
                   type="button"
                   className="nl2-icon-btn"
@@ -790,7 +790,7 @@ export default function LensApp() {
                 </button>
               </header>
               <p>
-                <strong>{deleteTarget.label}</strong> 사진과 메모가 내 비공개 서버 보관함에서 영구 삭제되며 되돌릴 수 없어요.
+                <strong>{deleteTarget.label}</strong> 사진과 메모가 {endpoint ? '비공개 서버 보관함' : '이 브라우저 보관함'}에서 영구 삭제돼요.
               </p>
               <div className="nl2-confirm-actions">
                 <button

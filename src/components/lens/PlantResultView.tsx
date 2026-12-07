@@ -165,7 +165,7 @@ export default function PlantResultView({
           {record ? (
             <span className="nl2-saved-badge">
               <BookmarkCheck size={14} aria-hidden="true" />
-              서버 보관 중
+              {endpoint ? '서버 보관 중' : '이 브라우저에 보관 중'}
             </span>
           ) : isReadOnlyGuide ? (
             <span className="nl2-saved-badge is-preview">도감 안내</span>
@@ -220,7 +220,11 @@ export default function PlantResultView({
         {record ? (
           <>
             <div className="nl2-vault-status">
-              <strong>{session?.displayName || '내'} 서버 기록함에 보관되었어요</strong>
+              <strong>
+                {endpoint
+                  ? `${session?.displayName || '내'} 서버 기록함에 보관되었어요`
+                  : '이 브라우저의 기록함에 보관되었어요'}
+              </strong>
               <span>{record.observedOn}</span>
             </div>
             <div className="nl2-vault-actions">
@@ -249,7 +253,7 @@ export default function PlantResultView({
           <div className="nl2-save-inline">
             <div>
               <strong>산책 중 이 식물을 만나셨나요?</strong>
-              <span>직접 찍으면 내 서버에 보관돼요.</span>
+              <span>직접 찍은 사진은 {endpoint ? '서버' : '이 브라우저'}에 저장할 수 있어요.</span>
             </div>
             <button type="button" className="nl2-btn-key nl2-btn-compact" onClick={onStartCapture}>
               <Camera size={16} aria-hidden="true" /> 사진 찍기
@@ -258,7 +262,7 @@ export default function PlantResultView({
         ) : (
           <div className="nl2-save-inline">
             <div>
-              <strong>내 서버에 비공개 보관</strong>
+              <strong>{endpoint ? '서버에 비공개 보관' : '이 브라우저에 보관'}</strong>
               <span>{saving ? '보관함에 저장 중…' : '이름 1개면 바로 보관돼요.'}</span>
             </div>
             <button

@@ -43,14 +43,16 @@ export default function VaultView({
         <div className="nl2-page-head">
           <div>
             <h1 id="nl2-vault-title">내 식물 기록함</h1>
-            <p>나만 보는 비공개 서버 보관함</p>
+            <p>{endpoint ? '나만 보는 비공개 서버 보관함' : '이 브라우저에 저장한 사진과 기록'}</p>
           </div>
         </div>
         <div className="nl2-vault-empty">
           <Cloud size={34} aria-hidden="true" />
-          <h2>사진과 도감을 서버에 보관하세요</h2>
+          <h2>사진과 도감을 {endpoint ? '서버' : '이 브라우저'}에 보관하세요</h2>
           <p>
-            이름만 정하면 나만의 비공개 서버 기록함이 열려 새로고침하거나 다시 방문해도 기록이 남아 있어요.
+            {endpoint
+              ? '별명을 정하면 내 비공개 서버 기록함이 열려요.'
+              : '같은 브라우저에서 다시 열어볼 수 있어요. 이 사이트의 데이터를 지우면 기록도 삭제돼요.'}
           </p>
           <button type="button" className="nl2-btn-key" onClick={onOpenAccount}>
             <Sparkles size={17} aria-hidden="true" /> 이름 정하고 시작 · 로그인
@@ -65,7 +67,7 @@ export default function VaultView({
       <div className="nl2-page-head nl2-page-head-row">
         <div>
           <h1 id="nl2-vault-title">{session.displayName} 님의 기록함</h1>
-          <p>서버 보관 {records.length}건 · 나만 보는 비공개 공간</p>
+          <p>{endpoint ? `서버 보관 ${records.length}건 · 나만 보는 비공개 공간` : `이 브라우저에 보관한 기록 ${records.length}건`}</p>
         </div>
         {records.length > 0 && (
           <button
@@ -92,7 +94,7 @@ export default function VaultView({
 
       {loading ? (
         <div className="nl2-vault-empty">
-          <p>서버 기록함을 불러오고 있어요…</p>
+          <p>기록함을 불러오고 있어요…</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="nl2-vault-empty">

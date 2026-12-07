@@ -117,16 +117,16 @@ export default function AccountSheet({
                 ? '내 보관함 연결 계정'
                 : pendingSavePrompt
                   ? '이름 하나만 정하면 사진이 저장돼요'
-                  : '내 서버 보관함 시작하기'}
+                  : '내 식물 기록함 시작하기'}
             </h2>
             <p>
               {session
                 ? endpoint
                   ? '저장된 사진은 나만 보는 비공개 서버함에 보관됩니다.'
-                  : '웹 체험 모드에서는 저장된 사진과 메모가 이 브라우저 보관함에 보관됩니다.'
+                  : '사진과 메모는 이 브라우저에만 저장돼요. 이 사이트의 데이터를 지우면 기록도 삭제돼요.'
                 : endpoint
                   ? '가상 이름만 적어도 즉시 개인 아이디와 비공개 서버 보관함이 열려요.'
-                  : '웹 체험 모드: 별명만 정하면 이 브라우저 보관함에 사진과 기록이 저장돼요.'}
+                  : '별명을 정하면 사진과 기록을 이 브라우저에 저장할 수 있어요.'}
             </p>
           </div>
           <button type="button" className="nl2-icon-btn" aria-label="계정 창 닫기" onClick={onClose}>
@@ -263,7 +263,7 @@ export default function AccountSheet({
                   />
                 ) : (
                   <p className="nl2-form-hint">
-                    이 서버에는 이메일 로그인 환경변수가 연결되어 있지 않아요. ‘임시 이름 시작’을 이용해 주세요.
+                    현재 이메일 로그인을 사용할 수 없어요. ‘임시 이름 시작’을 이용해 주세요.
                   </p>
                 )}
               </div>
