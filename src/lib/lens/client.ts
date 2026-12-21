@@ -1,4 +1,5 @@
 import { parseIdentificationEndpoint } from '../ai/client';
+import { cloudConfig } from '../cloud/config';
 import {
   SAFETY_BLOCKED_ANSWER,
   guestSessionSchema,
@@ -26,10 +27,13 @@ export class LensHttpError extends Error {
 }
 
 export function resolveLensEndpoint(): string | null {
-  const configured =
-    parseIdentificationEndpoint(process.env.NEXT_PUBLIC_LENS_API_URL) ||
-    parseIdentificationEndpoint(process.env.NEXT_PUBLIC_IDENTIFY_URL);
+  const configured = parseIdentificationEndpoint(process.env.NEXT_PUBLIC_LENS_API_URL);
   if (configured) return configured;
+
+  const mobileOnly = parseIdentificationEndpoint(process.env.NEXT_PUBLIC_IDENTIFY_URL);
+  // The mobile gateway supports plant identification, not necessarily the separate Lens vault API.
+  if (mobileOnly && cloudConfig.enabled) return null;
+  if (mobileOnly) return mobileOnly;
 
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;

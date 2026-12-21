@@ -5,6 +5,7 @@ import { Camera, Cloud, FolderHeart, Search, Sparkles, Trash2 } from 'lucide-rea
 import type { VaultRecord } from '@/lib/lens/contract';
 import type { ActiveLensSession } from '@/lib/lens/session';
 import VaultImage from './VaultImage';
+import LegacyLibrary from './LegacyLibrary';
 
 type Props = {
   endpoint: string | null;
@@ -58,6 +59,7 @@ export default function VaultView({
             <Sparkles size={17} aria-hidden="true" /> 이름 정하고 시작 · 로그인
           </button>
         </div>
+        <LegacyLibrary />
       </section>
     );
   }
@@ -149,6 +151,7 @@ export default function VaultView({
           ))}
         </div>
       )}
+      <LegacyLibrary />
     </section>
   );
 }
