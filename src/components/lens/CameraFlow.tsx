@@ -3,13 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Aperture, Camera, ImagePlus, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { preparePhoto } from '@/lib/image';
-import { identifyPlantPhoto } from '@/lib/lens/client';
+import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
 import type { LensIdentifyResponse } from '@/lib/lens/contract';
 import { identifyPlantPhotoLocalDemo } from '@/lib/lens/demo-fallback';
 
 type Props = {
-  endpoint: string | null;
-  token?: string;
   introSeen: boolean;
   onDismissIntro: () => void;
   onClose: () => void;
@@ -25,8 +23,6 @@ const QUICK_SAMPLES = [
 ] as const;
 
 export default function CameraFlow({
-  endpoint,
-  token,
   introSeen,
   onDismissIntro,
   onClose,
@@ -41,6 +37,17 @@ export default function CameraFlow({
   const [scanning, setScanning] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState('');
   const [error, setError] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [noPeople, setNoPeople] = useState(false);
+  const attemptRef = useRef<AbortController | null>(null);
+  useEffect(() => () => attemptRef.current?.abort(), []);
+
+  function queuePhoto(photo: string) {
+    setPreviewPhoto(photo);
+    setConsent(false);
+    setNoPeople(false);
+    setError('');
+  }
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState(false);
 
   useEffect(() => {
@@ -97,34 +104,32 @@ export default function CameraFlow({
   }, []);
 
   useEffect(() => {
-    if (videoRef.current && liveStream) {
+    if (videoRef.current && liveStream && !previewPhoto) {
       videoRef.current.srcObject = liveStream;
     }
-  }, [liveStream]);
+  }, [liveStream, previewPhoto]);
 
-  async function runIdentifyLocked(photoDataUrl: string, hintName?: string) {
-    setPreviewPhoto(photoDataUrl);
+  async function submitPhoto() {
+    if (!previewPhoto || !consent || !noPeople || !mobilePlantIdentificationReady || lockRef.current) return;
+    lockRef.current = true;
+    const attempt = new AbortController();
+    attemptRef.current = attempt;
     setScanning(true);
     setError('');
     try {
-      let result: LensIdentifyResponse;
-      if (endpoint) {
-        result = await identifyPlantPhoto(endpoint, {
-          photo: photoDataUrl,
-          hintName,
-          token,
-        });
-      } else {
-        await new Promise((r) => setTimeout(r, 260));
-        result = identifyPlantPhotoLocalDemo(photoDataUrl, hintName);
+      const result = await identifyWithMobilePlantService(previewPhoto, attempt.signal);
+      if (attempt.signal.aborted) return;
+      if (result.state !== 'candidates') {
+        setError('뚜렷한 후보를 찾지 못했어요. 잎이나 꽃이 선명한 다른 각도의 사진으로 다시 확인해 주세요.');
+        return;
       }
       onDismissIntro();
-      onIdentified({ photoDataUrl, result });
+      onIdentified({ photoDataUrl: previewPhoto, result });
     } catch (e) {
-      setError(e instanceof Error ? e.message : '식물 이름을 찾지 못했어요. 다시 촬영해 주세요.');
-      setPreviewPhoto('');
+      if (!attempt.signal.aborted) setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버에 연결하지 못했어요. 다시 시도해 주세요.');
     } finally {
-      setScanning(false);
+      lockRef.current = false;
+      if (!attempt.signal.aborted) setScanning(false);
     }
   }
 
@@ -134,7 +139,7 @@ export default function CameraFlow({
     setError('');
     try {
       const cleanedDataUrl = await preparePhoto(file);
-      await runIdentifyLocked(cleanedDataUrl, file.name);
+      queuePhoto(cleanedDataUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : '사진을 읽지 못했어요. 다른 사진을 골라 주세요.');
     } finally {
@@ -161,7 +166,7 @@ export default function CameraFlow({
       if (!ctx) return;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
-      await runIdentifyLocked(dataUrl);
+      queuePhoto(dataUrl);
     } finally {
       lockRef.current = false;
     }
@@ -177,7 +182,8 @@ export default function CameraFlow({
       const blob = await response.blob();
       const file = new File([blob], `${sample.hint}.jpg`, { type: 'image/jpeg' });
       const cleanedDataUrl = await preparePhoto(file);
-      await runIdentifyLocked(cleanedDataUrl, sample.hint);
+      if (mobilePlantIdentificationReady) queuePhoto(cleanedDataUrl);
+      else onIdentified({ photoDataUrl: cleanedDataUrl, result: identifyPlantPhotoLocalDemo(cleanedDataUrl, sample.hint) });
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
       const isRawFetchError = !msg || /fetch|network|load failed|aborted/i.test(msg);
@@ -214,7 +220,7 @@ export default function CameraFlow({
 
       <div className="nl2-viewfinder">
         {previewPhoto ? (
-          <img className="nl2-viewfinder-media" src={previewPhoto} alt="분석 중인 식물 사진" />
+          <img className="nl2-viewfinder-media" src={previewPhoto} alt="확인할 식물 사진" />
         ) : cameraReady ? (
           <video ref={videoRef} className="nl2-viewfinder-media" autoPlay playsInline muted />
         ) : (
@@ -224,7 +230,7 @@ export default function CameraFlow({
             <p>
               {cameraPermissionDenied
                 ? '카메라 권한이 꺼져 있어도 아래 앨범이나 샘플로 바로 알아볼 수 있어요.'
-                : '옵션 선택 없이 사진만 고르면 곧바로 이름과 생태 도감을 보여 드려요.'}
+                : '사진을 고른 뒤 전송에 동의하면 이름 후보와 도감을 보여 드려요.'}
             </p>
           </div>
         )}
@@ -251,6 +257,19 @@ export default function CameraFlow({
         <p className="nl2-camera-error" role="alert">
           {error}
         </p>
+      )}
+
+      {previewPhoto && (
+        <fieldset className="nl2-identify-consent" disabled={scanning}>
+          <legend>이 사진의 식물 찾기</legend>
+          {mobilePlantIdentificationReady ? (
+            <>
+              <button type="button" className="nl2-btn-secondary" aria-pressed={consent} onClick={() => setConsent(!consent)}>{consent ? "✓ " : ""}식별을 위해 사진을 서버로 보내는 데 동의해요.</button>
+              <button type="button" className="nl2-btn-secondary" aria-pressed={noPeople} onClick={() => setNoPeople(!noPeople)}>{noPeople ? "✓ " : ""}사람과 개인정보가 없는 식물 사진이에요.</button>
+              <button type="button" className="nl2-btn-key" disabled={!consent || !noPeople || scanning} onClick={() => void submitPhoto()}>식물 이름 후보 찾기</button>
+            </>
+          ) : <p role="status">이 주소에서는 실제 사진 식별이 연결되지 않았어요. 아래 샘플만 체험할 수 있어요. <a href="https://nature-lens-mvp.pages.dev/mobile/">실제 식별이 연결된 모바일판 열기</a></p>}
+        </fieldset>
       )}
 
       <input
@@ -285,7 +304,7 @@ export default function CameraFlow({
         <button
           type="button"
           className="nl2-shutter-btn"
-          aria-label={cameraReady ? '지금 촬영하고 바로 알아보기' : '기기 카메라로 촬영'}
+          aria-label={cameraReady ? '지금 촬영해 미리 보기' : '기기 카메라로 촬영'}
           disabled={scanning}
           onClick={() => void captureLiveFrame()}
         >

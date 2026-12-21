@@ -45,6 +45,7 @@ import { cloudConfig } from '@/lib/cloud/config';
 import { getSupabase } from '@/lib/cloud/client';
 import AccountSheet from './AccountSheet';
 import CameraFlow from './CameraFlow';
+import { mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
 import CampPreviewView from './CampPreviewView';
 import GuideListView from './GuideListView';
 import PlantResultView, { type DraftResult } from './PlantResultView';
@@ -258,39 +259,26 @@ export default function LensApp() {
     const expectedCaptureGen = captureGenRef.current;
     const draftId = createClientId();
     const chosen = payload.result.candidates[0];
+    if (!chosen) return;
     let guide = payload.result.guide;
-    if (!guide && chosen) {
-      guide = await fetchSpeciesGuide(endpoint, chosen.scientificName, chosen.commonName);
-    }
+    if (!guide) guide = await fetchSpeciesGuide(null, chosen.scientificName);
     if (expectedCaptureGen !== captureGenRef.current) return;
 
     const nextDraft: DraftResult = {
       draftId,
       photoDataUrl: payload.photoDataUrl,
-      candidates:
-        payload.result.candidates.length > 0
-          ? payload.result.candidates
-          : [{ scientificName: 'Plantae', commonName: '미확인 식물', score: 0.2 }],
+      candidates: payload.result.candidates,
       selectedIndex: 0,
       guide,
+      identificationReview: payload.result.provider === 'plantnet' ? 'candidate' : 'sample',
+      readOnlyGuide: payload.result.provider === 'local-demo',
     };
 
-    // Open result screen immediately with loading spinner if logged in (no empty home flash!)
+    // Identification proposes candidates; only an explicit save creates a record.
     setActiveRecord(null);
     setDraft(nextDraft);
     draftIdRef.current = draftId;
     setCapturing(false);
-
-    if (session) {
-      setSavingDraft(true);
-      try {
-        await persistDraftWithSession(nextDraft, session);
-      } catch (e) {
-        showToast(e instanceof Error ? e.message : '자동 저장에 실패해 미리보기로 열었어요.');
-      } finally {
-        setSavingDraft(false);
-      }
-    }
   }
 
   async function handleGuestCreated(guest: GuestSession) {
@@ -465,7 +453,7 @@ export default function LensApp() {
         </div>
         <h2>사진 한 장으로 시작하는 숲의 깊이</h2>
         <p>
-          옵션 선택 없이 촬영하면 바로 식물 이름을 찾고, 5단계 생태 도감과 추가 질문, 내 식물 기록함까지 한 번에 이어집니다.
+          사진을 고르고 전송에 동의하면 식물 이름 후보와 생태 도감을 확인할 수 있어요.
         </p>
         <div className="nl2-desktop-meta">
           <span>사단법인 뉴리프 키 컬러 적용</span>
@@ -501,10 +489,10 @@ export default function LensApp() {
         )}
 
         <main id="main" className={`nl2-main ${fullScreenMode ? 'is-fullscreen' : ''}`} tabIndex={-1}>
-          {isStaticDemo && !fullScreenMode ? (
+          {isStaticDemo && !mobilePlantIdentificationReady && !fullScreenMode ? (
             <div className="nl2-offline-bar" role="status">
               <Sparkles size={15} aria-hidden="true" />
-              <span>GitHub Pages 웹 체험 모드 · 식물 식별과 내 기록 보관이 이 브라우저에서 바로 동작해요.</span>
+              <span>샘플 사진 체험판 · 실제 사진 식별은 연결되지 않았어요.</span>
             </div>
           ) : serverOffline && !fullScreenMode ? (
             <div className="nl2-offline-bar" role="status">
@@ -515,8 +503,6 @@ export default function LensApp() {
 
           {capturing ? (
             <CameraFlow
-              endpoint={endpoint}
-              token={session?.token}
               introSeen={introSeen}
               onDismissIntro={() => {
                 markLensIntroSeen();
