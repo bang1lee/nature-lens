@@ -3853,3 +3853,13 @@ body:has(.nl2-root) > .skip-link {
 .nl2-legacy-results { width: 100%; text-align: start; overflow-wrap: anywhere; }
 .nl2-legacy-results ul { padding-inline-start: 1.4rem; }
 .nl2-legacy-results li { padding-block: .25rem; }
+
+
+.nl2-public-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding-top: 6px;
+}
+.nl2-public-links a { text-underline-offset: .2em; }

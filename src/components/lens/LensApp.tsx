@@ -665,6 +665,18 @@ export default function LensApp() {
                   ))}
                 </div>
               </section>
+
+              <footer className="nl2-public-links" aria-label="뉴리프와 네이처렌즈 공유">
+                <a className="nl2-link-btn" href="https://newleaf.or.kr/">뉴리프 공식 홈페이지 ↗</a>
+                <button type="button" className="nl2-link-btn" onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText('https://nature-lens-mvp.pages.dev/lens/');
+                    showToast('공개 링크를 복사했어요. 개인 기록은 공유되지 않아요.');
+                  } catch {
+                    showToast('복사가 안 되면 주소창의 공개 링크를 복사해 주세요.');
+                  }
+                }}>공개 링크 복사</button>
+              </footer>
             </div>
           )}
         </main>
