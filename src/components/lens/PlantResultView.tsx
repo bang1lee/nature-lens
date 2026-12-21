@@ -6,6 +6,10 @@ import { fetchSpeciesGuide } from '@/lib/lens/client';
 import type { LensCandidate, SpeciesGuide, VaultRecord } from '@/lib/lens/contract';
 import type { ActiveLensSession } from '@/lib/lens/session';
 import SpeciesDeepDive from './SpeciesDeepDive';
+import { TaxonDetails, useTaxonInfo } from '../mobile/TaxonCard';
+import SpeciesProfile from '../mobile/SpeciesProfile';
+import { getSpeciesProfile } from '@/lib/species-profiles';
+import { containsForbiddenClaim } from '@/lib/lens/contract';
 import VaultImage from './VaultImage';
 
 export type DraftResult = {
@@ -15,6 +19,7 @@ export type DraftResult = {
   selectedIndex: number;
   guide: SpeciesGuide | null;
   readOnlyGuide?: boolean;
+  identificationReview?: 'candidate' | 'sample';
 };
 
 type Props = {
@@ -87,8 +92,17 @@ export default function PlantResultView({
     score: record?.confidence ?? 0,
   };
 
+  const candidateName = currentCandidate.scientificName.trim().replace(/\s+/g, ' ');
+  // Ask only for an exact binomial; never show a genus/related-species card as the result.
+  const exactName = draft?.identificationReview === 'candidate' && /^[A-Z][a-z-]+ [a-z][a-z-]+$/.test(candidateName) ? candidateName : null;
+  const lookup = useTaxonInfo(exactName);
+  const info = lookup.info?.level === 'species' && lookup.info.matchedName.toLowerCase() === exactName?.toLowerCase()
+    ? lookup.info : null;
+  const safeInfo = info ? { ...info, description: info.description && !containsForbiddenClaim(info.description) ? info.description : null } : null;
+  const profile = exactName ? getSpeciesProfile(exactName, 'species') : undefined;
   const titleName =
     activeGuide?.koreanName ||
+    safeInfo?.koreanName ||
     currentCandidate.commonName ||
     record?.speciesKorean ||
     currentCandidate.scientificName;
@@ -105,10 +119,11 @@ export default function PlantResultView({
     const myGen = ++candGenRef.current;
 
     setSelectedIdx(index);
+    setActiveGuide(null);
     setCandError('');
     setLoadingGuide(true);
     try {
-      const nextGuide = await fetchSpeciesGuide(endpoint, chosen.scientificName, chosen.commonName);
+      const nextGuide = await fetchSpeciesGuide(draft?.identificationReview ? null : endpoint, chosen.scientificName);
       if (candGenRef.current !== myGen) return;
       const updatedGuide =
         nextGuide ??
@@ -188,7 +203,10 @@ export default function PlantResultView({
         </div>
       </div>
 
-      {candidates.length > 1 && (
+      {draft?.identificationReview === 'candidate' && <p className="nl2-identification-warning">AI가 사진에서 찾은 후보예요. 잎과 꽃을 비교하고 저장할 이름을 골라 주세요.</p>}
+      {draft?.identificationReview === 'sample' && <p className="nl2-identification-warning">샘플 결과예요. 실제 사진을 분석한 결과는 아니에요.</p>}
+
+      {candidates.length > 1 && draft?.identificationReview !== 'sample' && (
         <div className="nl2-candidates-bar" role="group" aria-label="다른 후보 보기">
           {candidates.map((cand, idx) => {
             const label = cand.commonName || cand.scientificName;
@@ -324,6 +342,17 @@ export default function PlantResultView({
           <span>내 관찰 메모</span>
           <p>{record.notes}</p>
         </div>
+      )}
+
+      {exactName && (profile || safeInfo || !activeGuide) && (
+        <section className="nl2-result-reference" aria-label="출처가 있는 식물 도감">
+          <h2>출처가 있는 식물 정보</h2>
+          {profile && <SpeciesProfile profile={profile} />}
+          {safeInfo && <TaxonDetails lookup={{ state: 'done', info: safeInfo }} />}
+          {!profile && !safeInfo && (lookup.state === 'loading'
+            ? <p role="status">학명으로 도감 자료를 찾고 있어요…</p>
+            : <p>이 종과 정확히 일치하는 도감 자료를 찾지 못했어요.</p>)}
+        </section>
       )}
 
       {loadingGuide ? (
