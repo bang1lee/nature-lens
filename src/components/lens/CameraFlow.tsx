@@ -49,12 +49,16 @@ export default function CameraFlow({
     setError('');
   }
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState(false);
+  const hasPreview = Boolean(previewPhoto);
 
   useEffect(() => {
     let active = true;
     let stream: MediaStream | null = null;
+    let pending = false;
+    let generation = 0;
 
     function stopStream() {
+      generation++;
       stream?.getTracks().forEach((t) => t.stop());
       stream = null;
       if (active) {
@@ -64,14 +68,17 @@ export default function CameraFlow({
     }
 
     function startCamera() {
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      if (!active || hasPreview || pending || stream || document.visibilityState === 'hidden') return;
+      if (!navigator.mediaDevices?.getUserMedia) {
         setCameraReady(false);
         return;
       }
+      pending = true;
+      const requestGeneration = generation;
       void navigator.mediaDevices
         .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
         .then((media) => {
-          if (!active) {
+          if (!active || generation !== requestGeneration || document.visibilityState === 'hidden') {
             media.getTracks().forEach((t) => t.stop());
             return;
           }
@@ -81,18 +88,24 @@ export default function CameraFlow({
           setCameraPermissionDenied(false);
         })
         .catch((err) => {
-          if (!active) return;
+          if (!active || generation !== requestGeneration) return;
           setCameraReady(false);
           if (err && typeof err === 'object' && 'name' in err && err.name === 'NotAllowedError') {
             setCameraPermissionDenied(true);
           }
+        })
+        .finally(() => {
+          pending = false;
+          // If a permission request crossed a hidden/visible transition, retry only when visible.
+          if (generation !== requestGeneration) startCamera();
         });
     }
 
-    startCamera();
+    if (hasPreview) stopStream();
+    else startCamera();
     const onVis = () => {
       if (document.visibilityState === 'hidden') stopStream();
-      else if (active && !stream) startCamera();
+      else startCamera();
     };
     document.addEventListener('visibilitychange', onVis);
 
@@ -101,7 +114,7 @@ export default function CameraFlow({
       document.removeEventListener('visibilitychange', onVis);
       stopStream();
     };
-  }, []);
+  }, [hasPreview]);
 
   useEffect(() => {
     if (videoRef.current && liveStream && !previewPhoto) {
@@ -126,7 +139,13 @@ export default function CameraFlow({
       onDismissIntro();
       onIdentified({ photoDataUrl: previewPhoto, result });
     } catch (e) {
-      if (!attempt.signal.aborted) setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버에 연결하지 못했어요. 다시 시도해 주세요.');
+      if (!attempt.signal.aborted) {
+        if (e instanceof DOMException && e.name === 'TimeoutError') {
+          setError('연결 시간이 초과됐어요. 사진은 그대로 두었으니 잠시 후 다시 시도해 주세요.');
+        } else {
+          setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버에 연결하지 못했어요. 다시 시도해 주세요.');
+        }
+      }
     } finally {
       lockRef.current = false;
       if (!attempt.signal.aborted) setScanning(false);
@@ -200,8 +219,10 @@ export default function CameraFlow({
           type="button"
           className="nl2-icon-btn"
           aria-label="촬영 화면 닫기"
-          disabled={scanning}
-          onClick={onClose}
+          onClick={() => {
+            attemptRef.current?.abort();
+            onClose();
+          }}
         >
           <X size={22} />
         </button>

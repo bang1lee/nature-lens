@@ -990,6 +990,10 @@ function normalizeKey(value: string): string {
   return value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+export function matchExactGuide<T extends { scientificName: string }>(scientificName: string, guide?: T | null): T | null {
+  return guide && normalizeKey(scientificName) === normalizeKey(guide.scientificName) ? guide : null;
+}
+
 export function findCuratedGuide(scientificName?: string, commonName?: string): CuratedSpeciesGuide | null {
   const sci = scientificName ? normalizeKey(scientificName) : '';
   const com = commonName ? normalizeKey(commonName) : '';
