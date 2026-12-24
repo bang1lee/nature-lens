@@ -1,6 +1,7 @@
 'use client';
 import {useRef,useState} from 'react';
 import './personal-month-print.css';
+import PrivateYear from './PrivateYear';
 import type {Observation} from '@/lib/domain';
 
 export default function PersonalMonth({records,initialMonth,onOpen,onCapture}:{records:Observation[];initialMonth?:string;onOpen?:(record:Observation)=>void;onCapture?:()=>void}){
@@ -32,7 +33,7 @@ export default function PersonalMonth({records,initialMonth,onOpen,onCapture}:{r
    {entries.map(record=><article className="personal-print-entry" key={record.id}><span>{record.date} · {record.previousObservationId?'재관찰':'첫 기록'}</span><h2>{record.title}</h2><img src={record.photo} alt={record.title}/><p>{record.species||'이름 미확정'}</p><p className="personal-print-notes">{record.notes||'사진으로 남긴 관찰'}</p><footer>개인 관찰 · 전문가 동정 미확인 · 위치 제외</footer></article>)}
   </div>
  </section>;
- return <section className="m-personal-month" aria-labelledby="personal-month-title">
+ return <><section className="m-personal-month" aria-labelledby="personal-month-title">
   <span className="m-muted">이 브라우저에 모인 나의 관찰</span><h2 id="personal-month-title">이번 달, 다시 만난 자연</h2>
   <label>도감 월<input type="month" value={month} onChange={e=>{setMonth(e.target.value);setPreview(false);}}/></label>
   <p>{entries.length}개의 기록 · {subjects.size}개의 관찰 대상 · {entries.filter(r=>r.previousObservationId).length}번의 재관찰</p>
@@ -41,5 +42,6 @@ export default function PersonalMonth({records,initialMonth,onOpen,onCapture}:{r
   {!entries.length&&onCapture&&<button className="m-secondary" onClick={onCapture}>첫 관찰 기록하기</button>}
   {entries.length>0&&<button className="m-secondary personal-print-open" onClick={()=>setReading(true)}>개인 도감 인쇄 미리보기</button>}
   {preview&&<div aria-label="개인 월간 도감 미리보기"><h3>{month} 나의 자연 도감 · 비공개 초안</h3>{entries.map(r=><article className="j-paper" key={r.id}><span>{r.date} · {r.previousObservationId?'재관찰':'첫 기록'}</span><h3>{r.title}</h3><img src={r.photo} alt={r.title} style={{width:'100%',maxHeight:300,objectFit:'contain'}}/><p>{r.species||'이름 미확정'}</p><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{r.notes||'사진으로 남긴 관찰'}</p><small>개인 기록 · 전문가 동정 미확인</small>{onOpen&&<button className="m-text" onClick={()=>onOpen(r)}>{r.title} 상세 · 다시 관찰하기</button>}</article>)}</div>}
- </section>;
+ </section>
+ <PrivateYear key={month.slice(0,4)} year={month.slice(0,4)} records={records} onOpen={onOpen}/></>;
 }

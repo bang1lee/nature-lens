@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build && node scripts/build-embed-headers.mjs && node scripts/build-offline.mjs",
     "test": "vitest run",
+    "swarm:yearbook": "node .harness2/scripts/yearbook-swarm.mjs",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:production": "node tests/production-smoke.mjs",

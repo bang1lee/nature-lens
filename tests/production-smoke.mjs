@@ -20,6 +20,11 @@ try{
  const pageCount=(pdf.toString('latin1').match(/\/Type \/Page\b/g)||[]).length;if(pageCount!==2)throw new Error(`Expected cover + 1 record, got ${pageCount} pages`);
  await page.goto(`${origin}${base}/mobile/`);await page.locator('main[data-ready=true]').waitFor();await page.getByRole('button',{name:'내 기록',exact:true}).click();await page.getByRole('button',{name:'겹겹이 펼쳐진 초록 기록 열기'}).waitFor();
  await page.getByRole('button',{name:'저널',exact:true}).click();await page.getByRole('button',{name:'9월호 미리 읽기'}).click();const journal=await page.pdf({path:'test-results/monthly-journal.pdf',format:'A4',printBackground:true,preferCSSPageSize:true});const journalPages=(journal.toString('latin1').match(/\/Type \/Page\b/g)||[]).length;if(journalPages!==6)throw new Error(`Expected 6 journal pages, got ${journalPages}`);
+ // Open the annual guide for the first time while offline, with the static base path.
+ await page.goto(`${origin}${base}/yearbook/`);
+ await page.getByRole('button',{name:/19일 주/}).click();
+ await page.getByText(/관찰 기록이 없어요/).waitFor();
+ if (!await page.locator('.annual-cover img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;})) throw new Error('Missing offline yearbook illustration');
  // Visit the board for the first time OFFLINE: proves it was precached at installation.
  await page.goto(`${origin}${base}/board/`);
  await page.getByRole('heading',{name:'내 관찰 보드',exact:false}).waitFor();
@@ -35,5 +40,5 @@ try{
  const manifest=await page.evaluate(async()=>{const link=document.querySelector('link[rel=manifest]');return fetch(link.href).then(r=>r.json());});
  if(manifest.start_url!=='./board/')throw new Error('Wrong board install start URL');
  await page.goto(`${origin}${base}/plants/demo-tree-001/`);await page.getByRole('link',{name:'내 관찰 시작하기'}).click();await page.getByRole('button',{name:'오늘의 자연 기록하기'}).waitFor();
- if(errors.length)throw new Error(errors.join('\n'));console.log('PASS: production basePath, first-visit precache, offline reload, local review, PDF rendering, offline board camera and persistence, board manifest, zero page errors');
+ if(errors.length)throw new Error(errors.join('\n'));console.log('PASS: production basePath, first-visit precache, offline reload and yearbook, local review, PDF rendering, offline board camera and persistence, board manifest, zero page errors');
 }catch(error){await mkdir('test-results',{recursive:true});if(diagnosticPage){await diagnosticPage.screenshot({path:'test-results/production-failure.png',fullPage:true});console.error('PAGE:',await diagnosticPage.locator('body').innerText());}throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
