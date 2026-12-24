@@ -1,0 +1,13 @@
+<svg viewBox="0 0 238 176" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <g id="leaf"><path d="M0 0 C-2 -20 15 -30 42 -35 C36 -17 26 2 0 0" fill="#659375" stroke="#325e45" stroke-width="1.2"/><path d="M0 0Q17 -8 37 -30 M9 -6l5 -13 M18 -13l12 -4 M21 -15l4 -10" fill="none" stroke="#274c39" stroke-width=".8"/></g>
+ <g id="petal"><path d="M0 0C-17 -3 -13 -25 -3 -20L0 -17L4 -21C17 -20 13 -3 0 0Z" fill="#fcf8e9" stroke="#915f52" stroke-width=".8"/><path d="M0 0L-3 -12M0 0L3 -13M0 0L0 -9" stroke="#c79479" stroke-width=".7"/></g>
+ <g id="flower"><use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="4.7" fill="#d9a45d"/><path d="M-6 -7L6 7 M-6 7L6 -7M0 8V-8M-9 0H9" stroke="#905335" stroke-width="1.3" stroke-dasharray="2 3"/></g>
+</defs>
+<circle cx="124" cy="87" r="81" fill="#e5ecdf"/><circle cx="124" cy="87" r="77" fill="none" stroke="#bcccb6" stroke-width=".7"/>
+<path d="M12 162 Q56 131 80 122 Q114 105 134 80 Q161 72 181 57 L179 62 Q158 78 136 84 Q115 111 82 128 Q39 149 14 170Z" fill="#4c4031"/>
+<g stroke="#594732" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M73 127 Q91 97 85 68 M91 111 Q82 91 65 81 M133 82 Q131 57 145 35 M148 78Q177 85 196 100M178 60L208 44 M180 59L177 32M86 68L102 50 M85 70L63 53"/></g>
+<use href="#leaf" transform="translate(77 118) rotate(-116) scale(1.25)"/><use href="#leaf" transform="translate(90 120) rotate(73) scale(1.35)"/><use href="#leaf" transform="translate(116 98) rotate(-68) scale(.84)"/><use href="#leaf" transform="translate(132 80) rotate(104) scale(.96)"/><use href="#leaf" transform="translate(156 77) rotate(39) scale(.8)"/><use href="#leaf" transform="translate(86 91) rotate(12) scale(.65)"/>
+<use href="#flower" transform="translate(65 56) rotate(-12) scale(.93)"/><use href="#flower" transform="translate(102 48) rotate(28) scale(.80)"/><use href="#flower" transform="translate(85 77) rotate(-30) scale(.99)"/><use href="#flower" transform="translate(144 34) rotate(-34) scale(.86)"/><use href="#flower" transform="translate(177 33) rotate(28) scale(.64)"/><use href="#flower" transform="translate(200 99) rotate(12) scale(.88)"/><use href="#flower" transform="translate(209 44) scale(.61)"/>
+<path d="M18 126l10 -4 9 -1M35 120l-5 -9 M149 142l16 7" fill="none" stroke="#577255" stroke-width="1.25"/>
+</svg>

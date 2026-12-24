@@ -7,6 +7,12 @@ import type { ActiveLensSession } from '@/lib/lens/session';
 import VaultImage from './VaultImage';
 import LegacyLibrary from './LegacyLibrary';
 
+function YearbookLink() {
+  return <a className="nl2-link-btn" href={(process.env.NEXT_PUBLIC_BASE_PATH || '') + '/yearbook/'}>
+    함께 만드는 한 해 도감 · 예시 보기
+  </a>;
+}
+
 type Props = {
   endpoint: string | null;
   session: ActiveLensSession | null;
@@ -59,6 +65,7 @@ export default function VaultView({
             <Sparkles size={17} aria-hidden="true" /> 이름 정하고 시작 · 로그인
           </button>
         </div>
+        <YearbookLink />
         <LegacyLibrary />
       </section>
     );
@@ -151,6 +158,7 @@ export default function VaultView({
           ))}
         </div>
       )}
+      <YearbookLink />
       <LegacyLibrary />
     </section>
   );

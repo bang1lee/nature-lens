@@ -1,0 +1,19 @@
+.private-year { margin: -8px 0 32px; color: #254f3b; overflow-wrap: anywhere; }
+.private-year summary, .private-year > a {
+  display: block; padding: 13px 2px; border-bottom: 1px solid #b9c7b8;
+  font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.private-year summary { display: list-item; }
+.private-year summary:focus-visible, .private-year :is(a,button,select):focus-visible {
+  outline: 3px solid #356647; outline-offset: 3px;
+}
+.private-year p, .private-year h3 { margin: 14px 0; }
+.private-year select { width: 100%; margin-top: 6px; text-overflow: ellipsis; }
+.private-months { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+.private-months button { transition: none; min-height: 56px; padding: 5px 2px; border: 1px solid #b9c7b8; border-radius: 6px; background: #fcfbf5; }
+.private-months button[aria-pressed=true] { background: #254f3b; color: white; font-weight: bold; }
+.private-months span { display: block; font-size: 12px; }
+.private-sighting { display: flex; gap: 12px; align-items: center; margin: 8px 0 20px; }
+.private-sighting img { flex: none; object-fit: cover; border-radius: 6px; }
+.private-sighting .m-text { display: block; min-height: 44px; text-align: left; }
+@media print { .private-year { display: none; } }
