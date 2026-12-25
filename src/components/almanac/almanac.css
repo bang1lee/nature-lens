@@ -1179,3 +1179,11 @@ body:has(.yb-dialog[open]) {
     font-size: 13pt;
   }
 }
+
+/* Ghost overlay: re-photograph the same subject at the same angle (Y4). */
+.yb-ghost { display: grid; gap: 10px; margin-bottom: 12px; }
+.yb-ghost-view { position: relative; overflow: hidden; border-radius: 12px; background: #10241a; aspect-ratio: 3 / 4; max-height: 60vh; }
+.yb-ghost-view video, .yb-ghost-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.yb-ghost-view img { pointer-events: none; mix-blend-mode: normal; }
+.yb-ghost-slider { display: grid; gap: 6px; font-size: 14px; }
+.yb-ghost-slider input { width: 100%; }
