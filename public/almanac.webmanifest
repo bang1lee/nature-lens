@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "네이처렌즈 · 한 해 도감",
+  "short_name": "한 해 도감",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f8f2",
+  "theme_color": "#163f32",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

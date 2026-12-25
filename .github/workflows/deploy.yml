@@ -34,6 +34,9 @@ jobs:
       - run: npm run test:otp
       - run: npm run test:member
       - run: npm run test:map
+      - run: npm run test:yearbook:api
+      - run: npm run build:yearbook
+      - run: npm run test:yearbook:web
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /nature-lens

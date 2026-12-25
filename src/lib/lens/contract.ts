@@ -90,7 +90,7 @@ const CONTACT_PATTERNS = [
   /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[-.\s]?[1-8]\d{6}(?!\d)/,
 ];
 
-function containsContractPersonalContact(text: string): boolean {
+export function containsContractPersonalContact(text: string): boolean {
   const clean = String(text || '').normalize('NFKC').replace(/\p{Cf}/gu, '');
   return CONTACT_PATTERNS.some((re) => re.test(clean));
 }
