@@ -34,8 +34,6 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { preparePhoto } from '@/lib/image';
-import { identifyPlantPhoto } from '@/lib/lens/client';
-import { identifyPlantPhotoLocalDemo } from '@/lib/lens/demo-fallback';
 import type { VaultRecord } from '@/lib/lens/contract';
 import type { ActiveLensSession } from '@/lib/lens/session';
 import {
@@ -442,34 +440,10 @@ export default function CampBoardView({
       const cleanedDataUrl = await preparePhoto(file);
       if (reqGen !== photoReqGenRef.current) return;
       setComposePhoto(cleanedDataUrl);
-      const canCallOnlineIdentify = Boolean(endpoint) && (typeof navigator === 'undefined' || navigator.onLine !== false);
-      try {
-        const result = canCallOnlineIdentify && endpoint
-          ? await identifyPlantPhoto(endpoint, {
-              photo: cleanedDataUrl,
-              hintName: file.name,
-              token: session?.token,
-            })
-          : identifyPlantPhotoLocalDemo(cleanedDataUrl, file.name);
-        if (reqGen !== photoReqGenRef.current) return;
-        const top = result.candidates[0];
-        if (top) {
-          setComposeSpecies(top.commonName || top.scientificName);
-          setComposeScientific(top.scientificName);
-        }
-      } catch {
-        if (reqGen !== photoReqGenRef.current) return;
-        try {
-          const fallback = identifyPlantPhotoLocalDemo(cleanedDataUrl, file.name);
-          const top = fallback.candidates[0];
-          if (top) {
-            setComposeSpecies(top.commonName || top.scientificName);
-            setComposeScientific(top.scientificName);
-          }
-        } catch {
-          if (!composeSpecies) setComposeSpecies('현장 식물 관찰');
-        }
-      }
+      // Choosing a Camp photo creates a private draft only. Use an identified
+      // vault observation to reuse a name, never auto-analyze this file.
+      setComposeSpecies('');
+      setComposeScientific('Plantae');
     } catch (e) {
       if (reqGen !== photoReqGenRef.current) return;
       setComposeError(e instanceof Error ? e.message : '사진을 읽지 못했어요. 다른 사진을 골라 주세요.');
@@ -1261,7 +1235,7 @@ export default function CampBoardView({
                       ) : (
                         <ImagePlus size={16} aria-hidden="true" />
                       )}
-                      <span>{identifyingPhoto ? '식물 이름 추천 중…' : '사진 찍기 / 앨범에서 고르기'}</span>
+                      <span>{identifyingPhoto ? '사진 읽는 중…' : '사진 찍기 / 앨범에서 고르기'}</span>
                     </button>
                     <small>얼굴·개인정보 없는 식물 사진만 사용해요 (위치 정보 자동 제거)</small>
                   </div>

@@ -42,13 +42,21 @@ export default function AccountSheet({
   const [error, setError] = useState('');
   const sheetRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const guestRequest = useRef(0);
 
-  useModalAccessibility(open, sheetRef, onClose, inputRef);
+  function closeSheet() {
+    guestRequest.current++;
+    setBusy(false);
+    onClose();
+  }
+
+  useModalAccessibility(open, sheetRef, closeSheet, inputRef);
 
   useEffect(() => {
     if (!open) return;
     setError('');
     setRecoverOpen(false);
+    return () => { guestRequest.current++; };
   }, [open]);
 
   if (!open) return null;
@@ -83,25 +91,27 @@ export default function AccountSheet({
     }
     setBusy(true);
     setError('');
+    const request = ++guestRequest.current;
     try {
       const payload =
         recoverOpen && claimOwnerId.trim() && claimCode.trim()
           ? { displayName: clean, claimOwnerId: claimOwnerId.trim(), claimCode: claimCode.trim() }
           : { displayName: clean };
       const guest = await createGuestNameSession(endpoint, payload);
+      if (request !== guestRequest.current) return;
       setNameInput('');
       setClaimOwnerId('');
       setClaimCode('');
       onGuestCreated(guest);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '아이디 발급에 실패했어요.');
+      if (request === guestRequest.current) setError(err instanceof Error ? err.message : '아이디 발급에 실패했어요.');
     } finally {
-      setBusy(false);
+      if (request === guestRequest.current) setBusy(false);
     }
   }
 
   return (
-    <div className="nl2-sheet-backdrop" onClick={onClose}>
+    <div className="nl2-sheet-backdrop" onClick={closeSheet}>
       <section
         ref={sheetRef}
         className="nl2-sheet"
@@ -129,7 +139,7 @@ export default function AccountSheet({
                   : '별명을 정하면 사진과 기록을 이 브라우저에 저장할 수 있어요.'}
             </p>
           </div>
-          <button type="button" className="nl2-icon-btn" aria-label="계정 창 닫기" onClick={onClose}>
+          <button type="button" className="nl2-icon-btn" aria-label="계정 창 닫기" onClick={closeSheet}>
             <X size={20} />
           </button>
         </header>

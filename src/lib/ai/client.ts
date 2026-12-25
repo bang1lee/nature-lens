@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {throwIfRequestAborted,withAbortDeadline} from './abort-deadline';
 import {identificationRequestSchema,identificationResultSchema} from './contract';
 export function parseIdentificationEndpoint(raw?:string):string|null {
  if(!raw)return null;
@@ -10,7 +11,11 @@ const messages:Record<number,string>={400:'사진이나 동의 내용을 확인�
 export async function requestIdentification(endpoint:string,token:string,input:unknown,signal:AbortSignal,fetcher:typeof fetch=fetch) {
  const url=parseIdentificationEndpoint(endpoint);if(!url)throw new Error('인식 서버 주소가 올바르지 않아요.');
  const payload=identificationRequestSchema.parse(input);
- const response=await fetcher(`${url}/identify`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(payload),signal:AbortSignal.any([signal,AbortSignal.timeout(25_000)]),credentials:'omit',cache:'no-store'});
- if(!response.ok)throw new Error(messages[response.status]||'이름 후보를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
- return identificationResultSchema.parse(await response.json());
+ throwIfRequestAborted(signal);
+ const deadline=withAbortDeadline(signal,25_000);
+ try {
+  const response=await fetcher(`${url}/identify`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify(payload),signal:deadline.signal,credentials:'omit',cache:'no-store'});
+  if(!response.ok)throw new Error(messages[response.status]||'이름 후보를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  return identificationResultSchema.parse(await response.json());
+ } finally { deadline.dispose(); }
 }
