@@ -99,7 +99,12 @@ export function buildCampTeamNames(count: number, customInput?: string): string[
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-/** Suggests a human-friendly room code valid under CAMP_CODE_RE (e.g. KIDS-7F2A). */
+/**
+ * Suggests a room code valid under CAMP_CODE_RE (e.g. KIDS-7F2A9Q). Six random
+ * characters (about a billion codes) so only people given the code or QR find
+ * the board: the camp board is for participants and admins (2026-12-26).
+ */
+export const CAMP_CODE_SUFFIX = 6;
 export function generateSuggestedCampCode(template: CampTemplateId, seed?: string): string {
   const prefix = CAMP_TEMPLATES[template].codePrefix;
   let state = 2166136261;
@@ -109,10 +114,10 @@ export function generateSuggestedCampCode(template: CampTemplateId, seed?: strin
       state = Math.imul(state, 16777619);
     }
   } else if (typeof globalThis.crypto?.getRandomValues === 'function') {
-    const bytes = new Uint32Array(4);
+    const bytes = new Uint32Array(CAMP_CODE_SUFFIX);
     globalThis.crypto.getRandomValues(bytes);
     let suffix = '';
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < CAMP_CODE_SUFFIX; i += 1) {
       suffix += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
     }
     return `${prefix}-${suffix}`;
@@ -121,7 +126,7 @@ export function generateSuggestedCampCode(template: CampTemplateId, seed?: strin
   }
 
   let suffix = '';
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < CAMP_CODE_SUFFIX; i += 1) {
     state ^= state << 13;
     state ^= state >>> 17;
     state ^= state << 5;
