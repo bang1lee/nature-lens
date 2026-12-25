@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, BookUser, Leaf, Settings2, Users, CircleHelp, RefreshCw, Link2, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, BookUser, Leaf, Settings2, Users, CircleHelp, RefreshCw, Link2, X } from 'lucide-react';
 import { parseInvite, type Community } from '@/lib/almanac';
 import { current, problem, BookError } from './network';
 import { readEntries, type Personal } from './library';
@@ -31,7 +31,12 @@ function keepClub(id?: string) {
   }
 }
 
-export default function Almanac() {
+/**
+ * `onExit` is set when the yearbook opens inside Lens: a back button returns
+ * to Lens. `groupsAvailable` is false where no yearbook server answers on the
+ * same address (the Lens static builds); personal records still work there.
+ */
+export default function Almanac({ onExit, groupsAvailable = true }: { onExit?: () => void; groupsAvailable?: boolean } = {}) {
   const [local, setLocal] = useState<Personal[]>([]);
   const [account, setAccount] = useState<Community>(empty);
   const [page, setPage] = useState<{ area: Area; date?: string; index: number }>({ area: 'group', index: 0 });
@@ -62,6 +67,8 @@ export default function Almanac() {
     }
   }, []);
   const refresh = useCallback(async (group?: string) => {
+    // Without a yearbook server on this address there is nothing to ask.
+    if (!groupsAvailable) return null;
     const ticket = ++version.current;
     setPending(true);
     try {
@@ -92,7 +99,7 @@ export default function Almanac() {
     } finally {
       if (ticket === version.current) setPending(false);
     }
-  }, []);
+  }, [groupsAvailable]);
   const visit = useCallback((next: Area, date?: string) => {
     notice('');
     setPage((old) => ({ area: next, date, index: old.index + 1 }));
@@ -127,7 +134,8 @@ export default function Almanac() {
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('pageshow', resumed);
     window.addEventListener('online', sync);
-    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
+    // Inside Lens, Lens keeps its own service worker.
+    if (!onExit && process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       void navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
     return () => {
@@ -137,7 +145,7 @@ export default function Almanac() {
       window.removeEventListener('pageshow', resumed);
       window.removeEventListener('online', sync);
     };
-  }, [refresh, reloadLocal]);
+  }, [refresh, reloadLocal, onExit]);
   // A same-tab invitation must not replace a draft or an ongoing upload.
   useEffect(() => {
     if (!ready || invite === null || sheet) return;
@@ -187,6 +195,12 @@ export default function Almanac() {
     <div className="yb-shell">
       <header className="yb-top">
         <div className="yb-width">
+          {onExit && (
+            <button type="button" className="yb-text" onClick={onExit}>
+              <ArrowLeft size={18} aria-hidden="true" />
+              렌즈로
+            </button>
+          )}
           <TitleMark />
           <nav aria-label="모임과 도움말">
             {room ? (
@@ -207,6 +221,11 @@ export default function Almanac() {
         </div>
       </header>
       <main id="main" className="yb-width">
+        {!groupsAvailable && (
+          <p role="note" className="yb-error">
+            이 주소에서는 내 관찰과 개인 도감만 쓸 수 있어요. 모임 만들기와 공동 도감은 한 해 도감 서버가 연결된 뒤에 열려요.
+          </p>
+        )}
         {localError && (
           <p role="alert" className="yb-error">
             브라우저 저장 공간을 열 수 없어요. 이 기기의 저장 설정을 확인해 주세요.

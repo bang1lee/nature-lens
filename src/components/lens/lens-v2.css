@@ -3853,3 +3853,4 @@ body:has(.nl2-root) > .skip-link {
 .nl2-legacy-results { width: 100%; text-align: start; overflow-wrap: anywhere; }
 .nl2-legacy-results ul { padding-inline-start: 1.4rem; }
 .nl2-legacy-results li { padding-block: .25rem; }
+.nl2-yearbook-entry > p { margin: 0; color: var(--nl2-muted, #a6c0b0); font-size: 14px; line-height: 1.6; }

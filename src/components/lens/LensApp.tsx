@@ -45,6 +45,7 @@ import {
 import { cloudConfig } from '@/lib/cloud/config';
 import { getSupabase } from '@/lib/cloud/client';
 import AccountSheet from './AccountSheet';
+import LensYearbook from './LensYearbook';
 import CameraFlow from './CameraFlow';
 import { mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
 import CampPreviewView from './CampPreviewView';
@@ -55,7 +56,7 @@ import VaultImage from './VaultImage';
 import VaultView from './VaultView';
 import './lens-v2.css';
 
-type Tab = 'home' | 'guides' | 'vault' | 'camp';
+type Tab = 'home' | 'guides' | 'vault' | 'camp' | 'yearbook';
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -208,7 +209,7 @@ export default function LensApp() {
     if (reqCamp) {
       setInitialCampCode(reqCamp);
     }
-    if (reqTab === 'camp' || reqTab === 'guides' || reqTab === 'vault' || reqTab === 'home') {
+    if (reqTab === 'camp' || reqTab === 'guides' || reqTab === 'vault' || reqTab === 'home' || reqTab === 'yearbook') {
       setTab(reqTab);
     }
   }, []);
@@ -427,6 +428,10 @@ export default function LensApp() {
   const showingResult = Boolean(activeRecord || draft);
   const fullScreenMode = capturing || showingResult;
 
+  if (tab === 'yearbook' && !fullScreenMode) {
+    return <LensYearbook onExit={() => setTab('home')} />;
+  }
+
   return (
     <div className="nl2-root">
       <a href="#main" className="nl2-skip-link">
@@ -629,6 +634,16 @@ export default function LensApp() {
                   </div>
                 </section>
               )}
+
+              <section className="nl2-home-section nl2-yearbook-entry" aria-labelledby="nl2-yearbook-heading">
+                <div className="nl2-section-head">
+                  <h2 id="nl2-yearbook-heading">한 해 도감</h2>
+                  <button type="button" className="nl2-link-btn" onClick={() => setTab('yearbook')}>
+                    열기
+                  </button>
+                </div>
+                <p>한 주에 한 장, 같은 나무를 다시 찍어 사계절을 엮어요. 사진은 이 브라우저에 먼저 저장돼요.</p>
+              </section>
 
               <section className="nl2-home-section" aria-labelledby="nl2-explore-heading">
                 <div className="nl2-section-head">
