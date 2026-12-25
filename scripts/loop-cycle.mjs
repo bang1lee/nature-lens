@@ -5,7 +5,8 @@
 //   node scripts/loop-cycle.mjs failures [--n 10] # newest failure traces + taxonomy counts + targeted-eval gaps
 //
 // Metric (single, fixed): rubric pass rate = passed / evaluated over the newest
-// ledger row of each ticket in the cycle. A cycle that changed the harness is
+// ledger row of each ticket in the cycle, counted only on checks both compared
+// cycles ran, so a --fast run is not scored against a full one. A cycle that changed the harness is
 // "keep" only if the metric did not drop and no row has a blocking failure;
 // otherwise "discard" (revert that cycle's harness change, keep product PRs).
 // The reviewer reads this; workers never edit the ledger or failures file.
@@ -24,7 +25,7 @@ function jsonl(path) {
  * @param {{cycle:string,ticket:string,at:string,passed:number,evaluated:number,blocking:string[]}[]} rows
  * @param {string} cycle
  */
-export function cycleMetric(rows, cycle) {
+export function cycleMetric(rows, cycle, onlyChecks = null) {
   /** @type {Map<string, any>} */
   const latest = new Map();
   for (const r of rows.filter((x) => x.cycle === cycle)) {
@@ -32,9 +33,18 @@ export function cycleMetric(rows, cycle) {
     if (!prev || prev.at < r.at) latest.set(r.ticket, r);
   }
   const picked = [...latest.values()];
-  const evaluated = picked.reduce((n, r) => n + r.evaluated, 0);
-  const passed = picked.reduce((n, r) => n + r.passed, 0);
-  return { cycle, tickets: picked.length, passed, evaluated, rate: evaluated ? passed / evaluated : null, blocking: picked.flatMap((r) => r.blocking || []) };
+  let evaluated = 0, passed = 0;
+  /** @type {Set<string>} */
+  const checks = new Set();
+  for (const r of picked) {
+    if (Array.isArray(r.results)) {
+      for (const x of r.results) {
+        if (x.status === 'skip' || x.status === 'skipped' || (onlyChecks && !onlyChecks.has(x.id))) continue;
+        checks.add(x.id); evaluated++; if (x.status === 'pass') passed++;
+      }
+    } else { evaluated += r.evaluated; passed += r.passed; }
+  }
+  return { cycle, tickets: picked.length, passed, evaluated, checks, rate: evaluated ? passed / evaluated : null, blocking: picked.flatMap((r) => r.blocking || []) };
 }
 
 /**
@@ -46,8 +56,12 @@ export function cycleVerdict(rows, cycle) {
   const order = [...new Set(rows.map((r) => r.cycle))];
   const i = order.indexOf(cycle);
   if (i < 0) throw new Error(`no ledger rows for ${cycle}`);
-  const now = cycleMetric(rows, cycle);
-  const before = i > 0 ? cycleMetric(rows, order[i - 1]) : null;
+  // Fixed budget: compare only the checks both cycles ran (a --fast run skips some).
+  const rawNow = cycleMetric(rows, cycle);
+  const rawBefore = i > 0 ? cycleMetric(rows, order[i - 1]) : null;
+  const common = rawBefore ? new Set([...rawNow.checks].filter((c) => rawBefore.checks.has(c))) : null;
+  const now = common && common.size ? cycleMetric(rows, cycle, common) : rawNow;
+  const before = rawBefore && common && common.size ? cycleMetric(rows, order[i - 1], common) : rawBefore;
   const dropped = before && before.rate !== null && now.rate !== null && now.rate < before.rate;
   const verdict = now.blocking.length || dropped ? 'discard' : 'keep';
   const why = now.blocking.length ? `blocking: ${[...new Set(now.blocking)].join(', ')}`

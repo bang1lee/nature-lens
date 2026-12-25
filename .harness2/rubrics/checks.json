@@ -89,8 +89,8 @@
       "layer": "lint",
       "required": true,
       "state": "probation",
-      "why": "공개 피드 경로를 바꾼 파일은 항목별 홈페이지 동의와 검토 표시를 함께 다뤄야 한다(ADR 0004).",
-      "check": "for f in $(git diff --name-only \"$NL_BASE\"...HEAD -- worker src | xargs -r grep -lE '/(stories|public-feed)' 2>/dev/null); do grep -q homepageConsent \"$f\" && grep -qiE 'moderat|reviewed' \"$f\" || { echo \"$f\"; exit 1; }; done"
+      "why": "공개 피드 경로를 바꾼 파일은 항목별 공개 여부와 내리기 경로를 함께 다뤄야 한다(ADR 0004, 공개 기본 허용 결정 반영).",
+      "check": "for f in $(git diff --name-only \"$NL_BASE\"...HEAD -- worker src | xargs -r grep -lE '/(stories|public-feed)' 2>/dev/null); do grep -qE 'visibility|homepageConsent' \"$f\" && grep -qiE 'hidden|takedown|moderat' \"$f\" || { echo \"$f\"; exit 1; }; done"
     }
   ]
 }

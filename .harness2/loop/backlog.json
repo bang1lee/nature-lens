@@ -176,6 +176,71 @@
       "addedAt": "2026-12-25T18:29:09.476Z",
       "updatedAt": "2026-12-25T18:29:09.476Z",
       "pr": null
+    },
+    {
+      "id": "IDEA-961a13ce",
+      "status": "candidate",
+      "source": "user",
+      "area": "identification",
+      "text": "종 글 캐시: 종마다 한 번 만드는 근거 있는 AI 초안(공공 DB·GBIF·위키백과 출처 표시, 검증 전 AI 초안 표시, 독성·식용은 사람만)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:31:04.627Z",
+      "updatedAt": "2026-12-25T18:31:04.627Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-666bc39b",
+      "status": "candidate",
+      "source": "user",
+      "area": "identification",
+      "text": "역할과 검증: 일반·주니어 연구자·선생님·연구자, 관찰 동의/다름/정정 기록, 결과 카드에 누가 썼나 줄과 검증 도장",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:31:04.679Z",
+      "updatedAt": "2026-12-25T18:31:04.679Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-23014827",
+      "status": "candidate",
+      "source": "user",
+      "area": "identification",
+      "text": "전문가 받은편지함과 내 기여 화면: 확인 요청 목록, 일치 검증 수, 주니어 연구자 승급 추천(승급은 연구자가)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:31:04.723Z",
+      "updatedAt": "2026-12-25T18:31:04.723Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-44ae02bc",
+      "status": "candidate",
+      "source": "user",
+      "area": "identification",
+      "text": "PictureThis 정보 구조(한눈에·알아보는 법·계절·돌보기·주의)를 뉴리프 디자인 그대로 결과 카드에 적용, 글·이미지·화면 복제 없음",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:31:04.773Z",
+      "updatedAt": "2026-12-25T18:31:04.773Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-b8db11d9",
+      "status": "candidate",
+      "source": "review",
+      "area": "camp",
+      "text": "미성년자 게시물의 정확한 위치를 공개 화면에서 동네 수준으로 거칠게 보여 주기 (권고, ADR 0004)",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:31:04.823Z",
+      "updatedAt": "2026-12-25T18:31:04.823Z",
+      "pr": null
     }
   ]
 }

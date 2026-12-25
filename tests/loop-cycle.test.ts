@@ -25,3 +25,14 @@ describe('failure sample',()=>{
   expect(r.gaps).toEqual(['env']);
  });
 });
+
+describe('fixed budget',()=>{
+ it('scores two cycles only on the checks both ran',()=>{
+  const r=(cycle:string,res:[string,string][])=>({cycle,ticket:'t',at:cycle,passed:0,evaluated:0,blocking:[],results:res.map(([id,status])=>({id,status}))});
+  const rows=[r('C1',[['A','pass'],['B','fail'],['SLOW','fail']]),r('C2',[['A','pass'],['B','fail']])];
+  const v=cycleVerdict(rows,'C2');
+  expect(v.before?.rate).toBe(0.5);
+  expect(v.now.rate).toBe(0.5);
+  expect(v.verdict).toBe('keep');
+ });
+});
