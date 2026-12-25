@@ -22,6 +22,7 @@ try{
  await page.getByRole('button',{name:'저널',exact:true}).click();await page.getByRole('button',{name:'9월호 미리 읽기'}).click();const journal=await page.pdf({path:'test-results/monthly-journal.pdf',format:'A4',printBackground:true,preferCSSPageSize:true});const journalPages=(journal.toString('latin1').match(/\/Type \/Page\b/g)||[]).length;if(journalPages!==6)throw new Error(`Expected 6 journal pages, got ${journalPages}`);
  // Open the annual guide for the first time while offline, with the static base path.
  await page.goto(`${origin}${base}/yearbook/`);
+ if (await page.getByRole('link',{name:'모임 도감 시작하기'}).getAttribute('href')!=='https://nature-lens-yearbook.light-one.workers.dev/') throw new Error('Missing the link to the separate collaborative yearbook');
  await page.getByRole('button',{name:/19일 주/}).click();
  await page.getByText(/관찰 기록이 없어요/).waitFor();
  if (!await page.locator('.annual-cover img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;})) throw new Error('Missing offline yearbook illustration');
