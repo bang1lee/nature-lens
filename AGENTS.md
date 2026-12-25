@@ -42,3 +42,17 @@ Review & boundary standards (`src/`/`server/` isolation, consent/privacy, exact 
 
 Matt Pocock flow (`/grill-with-docs` → `/to-spec` → `/to-tickets` → `/implement-spec` → `/code-review` → `/pr` → `/retro`) + safety gates. See `docs/agents/orchestration.md`.
 
+
+## 에이전트 재편과 행동 루브릭 (2026-12-26)
+
+역할: **Codex(GPT-6.3 Astra, Persistent)**는 총괄이다. 티켓을 쪼개고 파일 소유권(`owns`)을 정하고 결과를 통합한다. **Gemini 워커**는 `.harness2/`(Antigravity 구독, API 키 거부)로 한 티켓씩 구현한다. **Claude**는 검수·상황 보고·루브릭 관리를 맡는다. 같은 에이전트가 자기 결과를 승인하지 않는다.
+
+루프: 계획 → 워커 구현 → `node scripts/check-rubrics.mjs --base <대상 브랜치>` → 검수(CI + 독립 검수) → 교정 하강(고친 실수는 검사로). 동시 실행은 1개부터, 신뢰 원장이 쌓이면 늘린다. 자세한 규칙은 [ADR 0002](docs/adr/0002-behavioral-rubrics.md).
+
+규칙:
+- PR은 기능 하나씩 작게 낸다. `feat/orchestration-mvp-20261201`(PR #9)에 새 기능을 더 쌓지 않는다.
+- 커밋 끝에 작성 에이전트를 밝힌다: `Agent: Codex`, `Agent: Gemini`, `Co-Authored-By: Claude …`.
+- 사진·위치가 기기를 떠나는 호출은 사람이 켠 동의 값을 인자로 받는다(`src/lib/consent/transmission.ts`, INV-11).
+- AI 결과는 근거가 허락하는 만큼만 말한다. 종 이름 문턱은 `src/lib/lens/candidate-strength.ts`의 상수 하나다.
+- 워커는 `.harness2/guardrails/`, `.harness2/rubrics/`, `scripts/check-rubrics.mjs`, `docs/agents/rubrics.json`을 고치지 않는다.
+- 머지·공개 배포·홈페이지(Cloudflare) 출시는 사람이 고른다. 테스트 통과를 실행권으로 해석하지 않는다.
