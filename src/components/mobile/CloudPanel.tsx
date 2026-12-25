@@ -50,7 +50,7 @@ export default function CloudPanel({records,onEditRecord}:{records:Observation[]
  async function action(work:(c:SupabaseClient,t:number)=>Promise<void>){if(lock.current||!client.current)return;lock.current=true;setBusy(true);setError('');setMessage('');const t=epoch.current;
  try{await work(client.current,t);}catch(e){if(alive.current&&t===epoch.current)setError(e instanceof Error?e.message:cloudErrorMessage(e));}finally{lock.current=false;if(alive.current)setBusy(false);}}
  if(!cloudConfig.enabled)return <section className="m-settings-note"><h2>함께 관찰하기 · 연결 준비</h2><p>{CLOUD_DISABLED_TEXT[cloudConfig.reason]}</p><p>내 기록은 계속 이 기기에 보관됩니다. 홈의 이야기와 공감은 가상 예시이며 실제 커뮤니티와 별개입니다.</p></section>;
- const local=records.filter(r=>!r.demo);const selectedRecord=local.find(r=>r.id===selected);const readiness=selectedRecord?buildSubmissionPayload(selectedRecord,{uploadConsent:true,noPeople:true}):null;
+ const local=records.filter(r=>!r.demo);const selectedRecord=local.find(r=>r.id===selected);const readiness=selectedRecord?buildSubmissionPayload(selectedRecord,{uploadConsent:true,noPeople:true}):null; // consent-literal-ok: readiness preview only, nothing is sent here
  return <section className="m-settings-note m-cloud"><h2>함께 관찰하기</h2><p>내 기록은 자동 전송되지 않아요. 선택한 기록만 동의를 확인한 뒤 검수 대기열로 보냅니다.</p>
  {authError?<><p className="m-error" role="alert">{authError}</p><button className="m-secondary" onClick={()=>setAttempt(n=>n+1)}>로그인 상태 다시 확인</button></>:!ready?<p role="status">로그인 상태 확인 중…</p>:!uid?<EmailSignIn/>:<>
  <p>로그인되어 있어요.</p>

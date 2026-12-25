@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookmarkCheck, Camera, CloudUpload, Edit3, LoaderCircle, Trash2 } from 'lucide-react';
 import { fetchSpeciesGuide } from '@/lib/lens/client';
+import { matchExactGuide } from '@/lib/lens/species-catalog';
+import { closestCandidateLine, shouldHoldSpeciesName, UNCERTAIN_TITLE } from '@/lib/lens/candidate-strength';
 import type { LensCandidate, SpeciesGuide, VaultRecord } from '@/lib/lens/contract';
 import type { ActiveLensSession } from '@/lib/lens/session';
 import SpeciesDeepDive from './SpeciesDeepDive';
@@ -67,7 +69,9 @@ export default function PlantResultView({
   }
 
   const [selectedIdx, setSelectedIdx] = useState(resolveInitialIndex);
-  const [activeGuide, setActiveGuide] = useState<SpeciesGuide | null>(record?.guide ?? draft?.guide ?? null);
+  // True once the person taps a candidate: their choice is shown as-is.
+  const [pickedByPerson, setPickedByPerson] = useState(Boolean(draft && draft.selectedIndex !== 0));
+  const [storedGuide, setActiveGuide] = useState<SpeciesGuide | null>(record?.guide ?? draft?.guide ?? null);
   const [loadingGuide, setLoadingGuide] = useState(false);
   const [candError, setCandError] = useState('');
   const candGenRef = useRef(0);
@@ -79,6 +83,7 @@ export default function PlantResultView({
 
   useEffect(() => {
     setSelectedIdx(resolveInitialIndex());
+    setPickedByPerson(Boolean(draft && draft.selectedIndex !== 0));
     setActiveGuide(record?.guide ?? draft?.guide ?? null);
     setNoteText(record?.notes ?? '');
     setEditingNote(false);
@@ -92,22 +97,30 @@ export default function PlantResultView({
     score: record?.confidence ?? 0,
   };
 
+  const holdName = shouldHoldSpeciesName({
+    score: currentCandidate.score,
+    isAiDraft: !record && draft?.identificationReview === 'candidate',
+    pickedByPerson,
+  });
+  // A weak AI result gets no species guide, story or reference card.
+  const activeGuide = holdName ? null : matchExactGuide(currentCandidate.scientificName, storedGuide);
   const candidateName = currentCandidate.scientificName.trim().replace(/\s+/g, ' ');
   // Ask only for an exact binomial; never show a genus/related-species card as the result.
-  const exactName = draft?.identificationReview === 'candidate' && /^[A-Z][a-z-]+ [a-z][a-z-]+$/.test(candidateName) ? candidateName : null;
+  const exactName = !holdName && draft?.identificationReview === 'candidate' && /^[A-Z][a-z-]+ [a-z][a-z-]+$/.test(candidateName) ? candidateName : null;
   const lookup = useTaxonInfo(exactName);
   const info = lookup.info?.level === 'species' && lookup.info.matchedName.toLowerCase() === exactName?.toLowerCase()
     ? lookup.info : null;
   const safeInfo = info ? { ...info, description: info.description && !containsForbiddenClaim(info.description) ? info.description : null } : null;
   const profile = exactName ? getSpeciesProfile(exactName, 'species') : undefined;
-  const titleName =
+  const candidateLabel = currentCandidate.commonName || currentCandidate.scientificName;
+  const titleName = holdName ? UNCERTAIN_TITLE :
     activeGuide?.koreanName ||
     safeInfo?.koreanName ||
     currentCandidate.commonName ||
     record?.speciesKorean ||
     currentCandidate.scientificName;
-  const sciName = activeGuide?.scientificName || currentCandidate.scientificName;
-  const familyName = activeGuide?.familyKorean || '야외 식물';
+  const sciName = holdName ? closestCandidateLine(candidateLabel, currentCandidate.score) : activeGuide?.scientificName || currentCandidate.scientificName;
+  const familyName = holdName ? '이름 후보' : activeGuide?.familyKorean || '야외 식물';
   const photoSrc = record ? record.photoUrl : draft?.photoDataUrl || '';
   const isReadOnlyGuide = Boolean(!record && draft?.readOnlyGuide);
 
@@ -119,11 +132,13 @@ export default function PlantResultView({
     const myGen = ++candGenRef.current;
 
     setSelectedIdx(index);
+    setPickedByPerson(true);
     setActiveGuide(null);
     setCandError('');
     setLoadingGuide(true);
     try {
-      const nextGuide = await fetchSpeciesGuide(draft?.identificationReview ? null : endpoint, chosen.scientificName);
+      const nextGuide = matchExactGuide(chosen.scientificName,
+        await fetchSpeciesGuide(draft?.identificationReview ? null : endpoint, chosen.scientificName));
       if (candGenRef.current !== myGen) return;
       const updatedGuide =
         nextGuide ??
@@ -203,6 +218,7 @@ export default function PlantResultView({
         </div>
       </div>
 
+      {holdName && <p className="nl2-identification-warning" role="note">점수가 낮아 종 이름을 정하지 않았어요. 아래 후보를 사진과 비교해 직접 골라 주세요.</p>}
       {draft?.identificationReview === 'candidate' && <p className="nl2-identification-warning">AI가 사진에서 찾은 후보예요. 잎과 꽃을 비교하고 저장할 이름을 골라 주세요.</p>}
       {draft?.identificationReview === 'sample' && <p className="nl2-identification-warning">샘플 결과예요. 실제 사진을 분석한 결과는 아니에요.</p>}
 

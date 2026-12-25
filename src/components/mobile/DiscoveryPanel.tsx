@@ -47,7 +47,7 @@ export default function DiscoveryPanel({record,draft=false,onApplied,onBusyChang
     if(!consent||!noPeople||!prediction.trim())throw Error('예상 이름과 사진 전송 동의를 확인해 주세요.');
     const [prefix,encoded]=record.photo.split(',');const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
     const photo=await preparePhoto(new File([bytes],'observation',{type:prefix.slice(5).split(';')[0]}));
-    data={requestId:crypto.randomUUID(),observationId:record.id,photo,taxonGroup:'plant',prediction:prediction.trim(),reason:reason.trim(),noPeople:true,transmissionConsent:true};
+    data={requestId:crypto.randomUUID(),observationId:record.id,photo,taxonGroup:'plant',prediction:prediction.trim(),reason:reason.trim(),noPeople,transmissionConsent:consent};
    }
    const result=await call(action,data);if(!active.current)return;setRound(result);setPrediction(result.prediction);setReason(result.reason);
    if(result.state==='seen')return;

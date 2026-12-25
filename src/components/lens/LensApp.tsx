@@ -39,6 +39,7 @@ import {
 import {
   CURATED_SPECIES_CATALOG,
   HOME_SPOTLIGHT_SCIENTIFIC_NAMES,
+  matchExactGuide,
   type CuratedSpeciesGuide,
 } from '@/lib/lens/species-catalog';
 import { cloudConfig } from '@/lib/cloud/config';
@@ -60,8 +61,8 @@ type Tab = 'home' | 'guides' | 'vault' | 'camp' | 'yearbook';
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export default function LensApp() {
-  const [endpoint] = useState<string | null>(() => resolveLensEndpoint());
-  const isStaticDemo = !endpoint;
+  const [endpoint, setEndpoint] = useState<string | null>(null);
+  useEffect(() => { setEndpoint(resolveLensEndpoint()); }, []);
   const [tab, setTab] = useState<Tab>('home');
   const [initialCampCode, setInitialCampCode] = useState<string>('NL-KIDS-01');
   const [session, setSession] = useState<ActiveLensSession | null>(null);
@@ -220,24 +221,21 @@ export default function LensApp() {
     const expectedSessionGen = sessionGenRef.current;
     try {
       const chosen = targetDraft.candidates[targetDraft.selectedIndex] ?? targetDraft.candidates[0];
-      const useGuideNames =
-        targetDraft.guide &&
-        chosen &&
-        targetDraft.guide.scientificName.toLowerCase() === chosen.scientificName.toLowerCase();
+      const guide = chosen ? matchExactGuide(chosen.scientificName, targetDraft.guide) : null;
 
       const payload = {
         id: targetDraft.draftId,
         photo: targetDraft.photoDataUrl,
         speciesKorean:
-          (useGuideNames ? targetDraft.guide?.koreanName : '') ||
+          guide?.koreanName ||
           chosen?.commonName ||
           chosen?.scientificName ||
           '관찰 식물',
         scientificName:
-          (useGuideNames ? targetDraft.guide?.scientificName : '') || chosen?.scientificName || 'Plantae',
+          chosen?.scientificName || 'Plantae',
         confidence: chosen?.score ?? 0.5,
         candidates: targetDraft.candidates,
-        guide: targetDraft.guide,
+        guide,
         notes: '',
       };
       const saved = endpoint
@@ -261,8 +259,8 @@ export default function LensApp() {
     const draftId = createClientId();
     const chosen = payload.result.candidates[0];
     if (!chosen) return;
-    let guide = payload.result.guide;
-    if (!guide) guide = await fetchSpeciesGuide(null, chosen.scientificName);
+    const guide = matchExactGuide(chosen.scientificName, payload.result.guide) ??
+      matchExactGuide(chosen.scientificName, await fetchSpeciesGuide(null, chosen.scientificName));
     if (expectedCaptureGen !== captureGenRef.current) return;
 
     const nextDraft: DraftResult = {
@@ -295,7 +293,7 @@ export default function LensApp() {
     setSession(next);
     setAccountOpen(false);
 
-    if (pendingSaveAfterAuth && draft && !draft.readOnlyGuide) {
+    if (pendingSaveAfterAuth && draft && draftIdRef.current === draft.draftId && !draft.readOnlyGuide) {
       setPendingSaveAfterAuth(false);
       setSavingDraft(true);
       try {
@@ -313,21 +311,10 @@ export default function LensApp() {
   }
 
   async function handleSupabaseAuthenticated() {
-    // Clear any temporary guest session so real account login takes precedence.
+    // Login may complete after the sheet closes. Never turn that callback into a photo upload.
+    setPendingSaveAfterAuth(false);
     clearSavedGuestSession();
     const { active, gen } = await syncSessionAndVault();
-    if (active && pendingSaveAfterAuth && draft && !draft.readOnlyGuide) {
-      setPendingSaveAfterAuth(false);
-      setSavingDraft(true);
-      try {
-        await persistDraftWithSession(draft, active);
-        return;
-      } catch (e) {
-        showToast(e instanceof Error ? e.message : '사진을 보관함에 저장하지 못했어요.');
-      } finally {
-        setSavingDraft(false);
-      }
-    }
     await reloadVault(active, gen);
   }
 
@@ -355,25 +342,24 @@ export default function LensApp() {
   ) {
     if (!session) throw new Error('로그인이 필요해요.');
     try {
+      const exactGuide = candidate ? matchExactGuide(candidate.scientificName, guide) : guide;
       const patch = {
         notes,
         ...(candidate
           ? {
               speciesKorean:
-                (guide && guide.scientificName.toLowerCase() === candidate.scientificName.toLowerCase()
-                  ? guide.koreanName
-                  : '') ||
+                exactGuide?.koreanName ||
                 candidate.commonName ||
                 candidate.scientificName,
               scientificName: candidate.scientificName,
               confidence: candidate.score,
             }
           : {}),
-        ...(guide ? { guide } : {}),
+        ...(exactGuide ? { guide: exactGuide } : {}),
       };
       const updated = endpoint
         ? await updateVaultObservation(endpoint, session.token, id, patch)
-        : await updateLocalDemoVault(session.ownerId, id, patch);
+        : await updateLocalDemoVault(session.ownerId, id, candidate ? { ...patch, guide: exactGuide ?? null } : patch);
       setVault((prev) =>
         [updated, ...prev.filter((item) => item.id !== updated.id)].sort((a, b) =>
           b.updatedAt.localeCompare(a.updatedAt),
@@ -494,7 +480,7 @@ export default function LensApp() {
         )}
 
         <main id="main" className={`nl2-main ${fullScreenMode ? 'is-fullscreen' : ''}`} tabIndex={-1}>
-          {isStaticDemo && !mobilePlantIdentificationReady && !fullScreenMode ? (
+          {!mobilePlantIdentificationReady && !fullScreenMode ? (
             <div className="nl2-offline-bar" role="status">
               <Sparkles size={15} aria-hidden="true" />
               <span>샘플 사진 체험판 · 실제 사진 식별은 연결되지 않았어요.</span>
