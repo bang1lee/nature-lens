@@ -6,6 +6,8 @@ test('the camp board opens on a big screen and closes with Escape', async ({page
   await page.goto('/lens/');
   await page.getByRole('button', {name: '뉴리프 자연캠프'}).click();
   await expect(page.getByRole('heading', {name: '뉴리프 자연캠프 학급 보드'})).toBeVisible();
+  await page.getByRole('button', {name: 'NL-KIDS-01'}).click();
+  await expect(page.getByRole('heading', {name: 'NL-KIDS-01 실시간 공유 보드'})).toBeVisible({timeout: 15_000});
   await page.getByRole('button', {name: '큰 화면으로 띄우기'}).click();
   const screen = page.getByRole('dialog', {name: /큰 화면/});
   await expect(screen).toBeVisible();
@@ -15,6 +17,6 @@ test('the camp board opens on a big screen and closes with Escape', async ({page
 });
 
 test('a big screen can be opened by address', async ({page}) => {
-  await page.goto('/lens/?tab=camp&screen=1');
+  await page.goto('/lens/?tab=camp&camp=NL-KIDS-01&screen=1');
   await expect(page.getByRole('dialog', {name: /큰 화면/})).toBeVisible({timeout: 15_000});
 });
