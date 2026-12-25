@@ -88,12 +88,14 @@ export function proposeEvolution(checks, rows, rules = RULES) {
   for (const c of checks) {
     const runs = rows.map((r) => r.results?.find((x) => x.id === c.id)).filter((x) => x && x.status !== 'skipped');
     const flags = runs.filter((x) => x.status === 'fail');
-    const confirmed = flags.filter((x) => x.verdict === 'confirmed').length;
-    const overruled = flags.filter((x) => x.verdict === 'overruled').length;
+    // Count distinct findings: the same flag seen again on the next run is not new evidence.
+    const distinct = (list) => new Set(list.map((x) => (x.detail || '').trim() || `${x.id}`)).size;
+    const confirmed = distinct(flags.filter((x) => x.verdict === 'confirmed'));
+    const overruled = distinct(flags.filter((x) => x.verdict === 'overruled'));
     if (c.state !== 'retired' && overruled >= rules.retireOverruled) {
       changes.push({ id: c.id, from: c.state, to: 'retired', why: `${overruled} flags overruled by review` });
     } else if (c.state === 'probation' && runs.length >= rules.promoteMinRuns && confirmed >= rules.promoteMinConfirmed && overruled === 0) {
-      changes.push({ id: c.id, from: 'probation', to: 'active', why: `${runs.length} runs, ${confirmed} confirmed catch, 0 overruled` });
+      changes.push({ id: c.id, from: 'probation', to: 'active', why: `${runs.length} runs, ${confirmed} distinct confirmed finding(s), 0 overruled` });
     } else if (c.state === 'active' && runs.length >= rules.dormantAfterRuns && flags.length === 0 && c.layer !== 'type') {
       changes.push({ id: c.id, from: 'active', to: 'dormant', why: `${runs.length} runs without a flag` });
     }

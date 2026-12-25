@@ -21,7 +21,8 @@ describe('rubric check lifecycle',()=>{
  });
  it('proposes retiring a check that review overruled twice',()=>{
   const checks=[{id:'A',state:'active',layer:'lint'}];
-  expect(proposeEvolution(checks,[row('A','fail','overruled'),row('A','fail','overruled')])).toMatchObject([{id:'A',to:'retired'}]);
+  const flag=(detail:string)=>({results:[{id:'A',status:'fail',verdict:'overruled',detail}]});
+  expect(proposeEvolution(checks,[flag('case one'),flag('case two')])).toMatchObject([{id:'A',to:'retired'}]);
  });
  it('lets a quiet active check go dormant, but never the type check',()=>{
   const quiet=Array.from({length:RULES.dormantAfterRuns},()=>({results:[{id:'A',status:'pass'},{id:'T',status:'pass'}]}));
@@ -44,5 +45,14 @@ describe('blocking only on new failures',()=>{
   expect(classify({state:'active',required:true,status:'fail',spec:'s@1',baseStatus:'fail'},'s@1')).toBe('blocking');
   expect(classify({state:'probation',required:true,status:'fail',spec:'s@1',baseStatus:'pass'})).toBe('flag');
   expect(classify({state:'active',required:true,status:'pass',spec:'s@1'})).toBe('pass');
+ });
+});
+
+describe('evidence counting',()=>{
+ it('counts the same finding seen on many runs once',()=>{
+  const checks=[{id:'P',state:'probation',layer:'rule'}];
+  const same=Array.from({length:5},()=>({results:[{id:'P',status:'fail',verdict:'overruled',detail:'no trailer: abc'}]}));
+  // one distinct overruled finding is below the retire threshold of 2
+  expect(proposeEvolution(checks,same)).toEqual([]);
  });
 });
