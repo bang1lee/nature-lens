@@ -150,6 +150,32 @@
       "addedAt": "2026-12-25T18:23:34.958Z",
       "updatedAt": "2026-12-25T18:23:34.958Z",
       "pr": null
+    },
+    {
+      "id": "IDEA-e99ea2bf",
+      "status": "candidate",
+      "source": "review",
+      "area": "identification",
+      "text": "Pl@ntNet 비영리 요금제 신청(하루 최대 1만 건, 로고 표시) — 뉴리프 사단법인 명의, Banglee 결정 필요",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:38:58.859Z",
+      "updatedAt": "2026-12-25T18:38:58.859Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-f6d07342",
+      "status": "candidate",
+      "source": "review",
+      "area": "server",
+      "text": "도감 사진을 Durable Object 밖(R2)으로 옮기고 모임별로 객체 나누기 — Free 계정이면 객체당 1GB 한계",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:38:58.914Z",
+      "updatedAt": "2026-12-25T18:38:58.914Z",
+      "pr": null
     }
   ]
 }
