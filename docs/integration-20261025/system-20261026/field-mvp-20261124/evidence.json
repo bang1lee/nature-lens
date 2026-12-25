@@ -1,0 +1,328 @@
+{
+  "auditDate": "2026-11-24",
+  "method": "두 정적 빌드에 동일한 Chromium 시나리오를 재생. 한 번의 서버 준비 뒤 오프라인·복원은 별도의 서비스 워커 허용 검사. 단위는 CSS px 및 밀리초.",
+  "baseline": {
+    "testedAt": "2026-11-24T05:41:30.902Z",
+    "source": "033889b",
+    "routeHtml": {
+      "mobile": "a26e93bda45b3065f48aabccd38cc388f9b8d1b141f4c9dca45bcc3c54ee8b37",
+      "embed": "7d85f453df8b26a38abccce94ca2dc73a1fc3b4e6b0b92b61df54ef184bc7c4e",
+      "demo-tree": "dfe583b4947102c688edbcdf2f5fd2387e98de58d3c90592aa223e74e72fa736",
+      "species": "9b47e6f6529edeb45416402f8ca987211396f8e13486c4d3114becc2c0076d1e"
+    },
+    "methodology": {
+      "network": "All non-test-origin requests aborted; service workers disabled.",
+      "browser": "Chromium headless",
+      "viewportHeight": 844,
+      "deviceScaleFactor": 1,
+      "viewportMode": "320/390 use mobile viewport and touch, 768 uses desktop viewport; default Chromium user agent",
+      "throttling": "none",
+      "cache": "fresh context per timing sample",
+      "timingSamplesPerRoute": 5,
+      "timingNote": "DOMContentLoaded, load, paint and LCP are local lab samples, not field Core Web Vitals.",
+      "accessibility": "axe-core wcag2a, wcag2aa, wcag21aa; automated checks only",
+      "fixture": "public/icon-192.png uploaded locally; two synthetic candidate records seeded into isolated IndexedDB. No photo sent.",
+      "browserVersion": "153.0.8010.12"
+    },
+    "choices": {
+      "320": {
+        "additionalTaps": 0,
+        "secondApplied": true,
+        "controls": [
+          {
+            "name": "소나무 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 246,
+            "top": 224,
+            "bottom": 269
+          },
+          {
+            "name": "곰솔 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 246,
+            "top": 1041,
+            "bottom": 1086
+          }
+        ]
+      },
+      "390": {
+        "additionalTaps": 0,
+        "secondApplied": true,
+        "controls": [
+          {
+            "name": "소나무 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 316,
+            "top": 204,
+            "bottom": 249
+          },
+          {
+            "name": "곰솔 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 316,
+            "top": 913,
+            "bottom": 958
+          }
+        ]
+      }
+    },
+    "quality": {
+      "screens": 18,
+      "successfulInteractions": 16,
+      "errors": 0,
+      "errorCounts": {
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "httpErrors": 0,
+        "failures": 0,
+        "axe": 0,
+        "overflow": 0
+      }
+    },
+    "successfulActions": [
+      "camera choice",
+      "upload stays local and consent gates identify",
+      "photo saved without login",
+      "saved record opens",
+      "synthetic candidate fixture seeded",
+      "candidate result opens",
+      "alternative candidate visible",
+      "alternative candidate applies to unconfirmed record"
+    ],
+    "mobileLoadMedian": {
+      "domContentLoaded": 36.09999996423721,
+      "load": 77.30000001192093,
+      "fcp": 52,
+      "lcp": 52,
+      "cls": 0,
+      "resourceCount": 18,
+      "encodedBytes": 1087525
+    },
+    "staticOutput": {
+      "bytes": 3642422,
+      "count": 111
+    },
+    "offlineRun": {
+      "result": "PASS",
+      "route": "/mobile/",
+      "workerSha256": "bb48999f71e0f49bb43bab5c9d6d84543d46e14fa46b06179e9b23e895ecb016",
+      "htmlSha256": "a26e93bda45b3065f48aabccd38cc388f9b8d1b141f4c9dca45bcc3c54ee8b37",
+      "precache": [
+        {
+          "name": "nature-lens-shell-619583b904f0",
+          "hasMobile": true,
+          "entries": 71
+        }
+      ],
+      "syntheticPngBytes": 5324,
+      "backupBytes": 5442,
+      "restoredMeanPixelDifference": 0.01888888888888889,
+      "offlineServerRequests": 0,
+      "blockedNonlocalOrWriteRequests": 7,
+      "sequence": "online bootstrap → offline reload → photo/name/note save → browser restart → offline reopen → backup → clean context bootstrap → offline restore"
+    },
+    "checks": {
+      "capture": {
+        "passed": true,
+        "evidence": "reference-quality.mjs: photo saved without login + saved record opens at 320/390; mvp-offline.mjs 실제 사진 검사"
+      },
+      "offline": {
+        "passed": true,
+        "evidence": "mvp-offline.mjs 서버 종료와 Chromium 프로세스 재시작 후 같은 사진·이름·메모 확인. 아래 offlineRun 참조."
+      },
+      "backup": {
+        "passed": true,
+        "evidence": "mvp-offline.mjs 새 프로필에 다운로드 복원·픽셀 대조 + tests/e2e/integration.spec.ts 잘못된 파일 보존"
+      },
+      "correct": {
+        "passed": true,
+        "evidence": "tests/guest-identification.spec.ts 대안 후보 반영 → 국명 수정 → 재진입. 기준 커밋 실행 결과는 ../reference-quality-20261123/README.md"
+      },
+      "consent": {
+        "passed": true,
+        "evidence": "tests/public-species.spec.ts 철회 직후 재조회 + tests/local/expert-species-db.mjs PGlite, expert request and public species isolation: passed"
+      },
+      "privacy": {
+        "passed": true,
+        "evidence": "tests/e2e/community.spec.ts 정밀 GPS·내보내기 분리 + reference-quality.mjs 동의 전 요청 차단 검사"
+      }
+    }
+  },
+  "current": {
+    "testedAt": "2026-11-24T05:51:45.431Z",
+    "source": "이 파일을 포함한 커밋의 앱 소스",
+    "routeHtml": {
+      "mobile": "da52de23a3481aca904638e4d30b6422fcac8b92ca88d59a33a21e79c7e61de3",
+      "embed": "a308161db4e5f15c97e00d1761c7d114ac5d5c9c14a4adf85e2179e448c21c98",
+      "demo-tree": "a9bda2499920041270cc551775f5023be1214930b20dcad14fb2cec579fc4ba3",
+      "species": "706cb6f0d2b28add3099d1677f5d0a5704b5fad3c8fa0a3fff9ad3469eee0518"
+    },
+    "methodology": {
+      "network": "All non-test-origin requests aborted; service workers disabled.",
+      "browser": "Chromium headless",
+      "viewportHeight": 844,
+      "deviceScaleFactor": 1,
+      "viewportMode": "320/390 use mobile viewport and touch, 768 uses desktop viewport; default Chromium user agent",
+      "throttling": "none",
+      "cache": "fresh context per timing sample",
+      "timingSamplesPerRoute": 5,
+      "timingNote": "DOMContentLoaded, load, paint and LCP are local lab samples, not field Core Web Vitals.",
+      "accessibility": "axe-core wcag2a, wcag2aa, wcag21aa; automated checks only",
+      "fixture": "public/icon-192.png uploaded locally; two synthetic candidate records seeded into isolated IndexedDB. No photo sent.",
+      "browserVersion": "153.0.8010.12"
+    },
+    "choices": {
+      "320": {
+        "additionalTaps": 0,
+        "secondApplied": true,
+        "controls": [
+          {
+            "name": "소나무 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 246,
+            "top": 232,
+            "bottom": 277
+          },
+          {
+            "name": "곰솔 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 246,
+            "top": 448,
+            "bottom": 493
+          }
+        ]
+      },
+      "390": {
+        "additionalTaps": 0,
+        "secondApplied": true,
+        "controls": [
+          {
+            "name": "소나무 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 316,
+            "top": 232,
+            "bottom": 277
+          },
+          {
+            "name": "곰솔 이름을 미확정 초안에 반영",
+            "left": 74,
+            "right": 316,
+            "top": 448,
+            "bottom": 493
+          }
+        ]
+      }
+    },
+    "quality": {
+      "screens": 18,
+      "successfulInteractions": 16,
+      "errors": 0,
+      "errorCounts": {
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "httpErrors": 0,
+        "failures": 0,
+        "axe": 0,
+        "overflow": 0
+      }
+    },
+    "successfulActions": [
+      "camera choice",
+      "upload stays local and consent gates identify",
+      "photo saved without login",
+      "saved record opens",
+      "synthetic candidate fixture seeded",
+      "candidate result opens",
+      "alternative candidate visible",
+      "alternative candidate applies to unconfirmed record"
+    ],
+    "mobileLoadMedian": {
+      "domContentLoaded": 43,
+      "load": 102.80000001192093,
+      "fcp": 84,
+      "lcp": 84,
+      "cls": 0,
+      "resourceCount": 18,
+      "encodedBytes": 1087495
+    },
+    "staticOutput": {
+      "bytes": 3664120,
+      "count": 113
+    },
+    "offlineRun": {
+      "result": "PASS",
+      "route": "/mobile/",
+      "workerSha256": "dd050778d340d432bd08e6b2d010ea2733fb4c07b2c39374e79dc2be0e1a7a79",
+      "htmlSha256": "da52de23a3481aca904638e4d30b6422fcac8b92ca88d59a33a21e79c7e61de3",
+      "precache": [
+        {
+          "name": "nature-lens-shell-88550d489505",
+          "hasMobile": true,
+          "entries": 73
+        }
+      ],
+      "syntheticPngBytes": 5324,
+      "backupBytes": 5442,
+      "restoredMeanPixelDifference": 0.01888888888888889,
+      "offlineServerRequests": 0,
+      "blockedNonlocalOrWriteRequests": 7,
+      "sequence": "online bootstrap → offline reload → photo/name/note save → browser restart → offline reopen → backup → clean context bootstrap → offline restore"
+    },
+    "checks": {
+      "capture": {
+        "passed": true,
+        "evidence": "reference-quality.mjs: photo saved without login + saved record opens at 320/390; mvp-offline.mjs 실제 사진 검사"
+      },
+      "offline": {
+        "passed": true,
+        "evidence": "mvp-offline.mjs 서버 종료와 Chromium 프로세스 재시작 후 같은 사진·이름·메모 확인. 아래 offlineRun 참조."
+      },
+      "backup": {
+        "passed": true,
+        "evidence": "mvp-offline.mjs 새 프로필에 다운로드 복원·픽셀 대조 + tests/e2e/integration.spec.ts 잘못된 파일 보존"
+      },
+      "correct": {
+        "passed": true,
+        "evidence": "tests/guest-identification.spec.ts 대안 후보 반영 → 국명 수정 → 재진입. 기준 커밋 실행 결과는 ../reference-quality-20261123/README.md"
+      },
+      "consent": {
+        "passed": true,
+        "evidence": "tests/public-species.spec.ts 철회 직후 재조회 + tests/local/expert-species-db.mjs PGlite, expert request and public species isolation: passed"
+      },
+      "privacy": {
+        "passed": true,
+        "evidence": "tests/e2e/community.spec.ts 정밀 GPS·내보내기 분리 + reference-quality.mjs 동의 전 요청 차단 검사"
+      },
+      "guide": {
+        "passed": true,
+        "evidence": "node tests/field-guide-offline.mjs: 무설정 직접 방문 → 워커 준비 → 오프라인 새로고침 후 세 프로필·출처 링크 확인. tests/e2e/field-guide.spec.ts 홈 진입도 통과"
+      }
+    },
+    "suites": {
+      "vitest": 154,
+      "defaultPlaywright": 46,
+      "appPlaywright": 31,
+      "guestPlaywright": 11,
+      "nxTasks": 4,
+      "staticBuild": "passed",
+      "publicConsentPGlite": "passed",
+      "fieldGuideOffline": "passed",
+      "mvpOffline": "passed"
+    }
+  },
+  "productionReads": {
+    "origin": "https://nature-lens-mvp.pages.dev",
+    "mobile": 200,
+    "embed": 404,
+    "species": 404,
+    "gateway": "https://nature-lens-identify.onrender.com",
+    "healthStatus": 200,
+    "capabilitiesWithAppOrigin": {
+      "groups": [
+        "plant"
+      ],
+      "policyUrl": "https://nature-lens-mvp.pages.dev/identification-policy.html"
+    },
+    "newVersionDeployed": false
+  }
+}

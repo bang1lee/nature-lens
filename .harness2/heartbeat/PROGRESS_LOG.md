@@ -1,0 +1,84 @@
+# 하트비트 자율 개발 진행 로그
+
+- **2026-12-05T22:55+09:00 [Setup]**: 옵시디언 뉴리프 위키(`/Users/light_one/Documents/#Wiki/뉴리프`)의 자연캠프·어린이캠프·현장형캠프·패들렛 전략 문서를 분석하고 `.harness2/heartbeat/`(컨텍스트·로드맵 M1~M8·런북·리서치 로그·상태 관리) 초기화 완료. M1 구현 착수.
+- **2026-12-05T23:03+09:00 [M1 완료]**:
+  - 패들렛형 자연캠프 보드 1차 엔진 구현: `src/lib/lens/camp-contract.ts`, `server/camp-store.mjs`, `server/lens-routes.mjs`, `server/gateway.mjs`, `server/start.mjs`, `src/lib/lens/camp-demo-store.ts`, `src/lib/lens/camp-client.ts`, `src/components/lens/CampBoardView.tsx`, `src/components/lens/CampPreviewView.tsx`, `src/components/lens/LensApp.tsx`, `src/components/lens/lens-v2.css`.
+  - 주요 기능: 3종 위키 기반 체험 방(`NL-KIDS-01` 어린이, `NL-FIELD-01` 오흥리 숲길, `GREEN-07` 왜목마을 갯벌), `벽면/시간순/모둠별` 보기, 5종 오감 미션 필터, 직접 촬영·보관함 1탭 공유 + AI 이름 추천, 4종 이모지 반응, 댓글, 선생님 PIN(2026) 고정/숨김/삭제, QR 초대 + `?tab=camp&camp=` 딥링크, 개인정보·식용/약용/독성 차단, `IndexedDB`+`BroadcastChannel` & 실서버 SQLite 이중 지원.
+  - 검증 통과: `vitest` 39개 파일 215개 테스트, `test:boundary` 101개 파일, `typecheck` + `typecheck:worker`, `lens-v2.spec.ts` + `axe` WCAG(위반 0건, 360/390/1280px 넘침 0px), `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(82 assets) + `test:production`.
+  - Paseo 30분 자율 하트비트 등록 완료 (`id: ab759f26`, `*/30 * * * *`, maxRuns 16, expiresIn 12h). 다음 목표: **M2**.
+- **2026-12-05T23:37+09:00 [M2 완료]**:
+  - 옵시디언 위키 리서치(`🌿 초등 3·4학년 여름 자연캠프 디자인 가이드__9257cee2aa50.md`, `원본_뉴리프_자연캠프_회의록__8a50f2729626.md`, `01_자연캠프_2026-06-07_FINAL__300c9ac3dbbb.md`) 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 1 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/camp-contract.ts`: `CAMP_SESSION_MINUTES` (15분), `CAMP_TEAM_NAME_POOL` (8개 모둠), 캠프 유형별 기본 메타(`recommendedTeamCount`, `defaultLocation`, `codePrefix`, `guideHeadline`, `guideSteps`), `buildCampTeamNames()` (NFC 정규화·중복 제거·2~8모둠), `generateSuggestedCampCode()`.
+    - `src/lib/lens/camp-progress.ts`: 숨김 카드 제외 모둠×5대 오감 스티커 현황 집계 엔진 `computeCampMissionProgress()`.
+    - `src/components/lens/CampMissionDashboard.tsx`: 선택적 15분 집중 타이머(시작/일시정지/초기화), 활동 안내 접기/펼치기, 전체 달성률 바, 남은 미션 원탭 바로 찍기, 모둠×5감 스티커 슬롯 매트릭스(완료 카드 필터 + 미완료 슬롯 1탭 작성).
+    - `src/components/lens/CampCreateRoomModal.tsx`: 2단계 방 생성 마법사(캠프 유형·코드 자동 추천 → 모둠 수 2~6조·커스텀 모둠명·선생님 PIN → 생성 즉시 QR 초대장 자동 오픈).
+    - `src/components/lens/CampBoardView.tsx` & `src/components/lens/lens-v2.css`: 어린이 친화 `큰 글씨` 고대비·스티커 모드(`button[aria-pressed]`, 체크박스 0개, `#D8E972`/`#9ED4DD`/`#FFD96B`/`#A3FF5E`/`#00D255` 위 `#061A0E` 잉크), 대시보드·마법사 통합.
+  - 검증 통과: `vitest` 39개 파일 218개 테스트 PASS, `test:boundary` 104개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (브라우저 React 경고 0건, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, 19.7s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 82 assets `d11fb6732d12`) + `test:production` PASS.
+  - 다음 목표: **M3** ("사진 한 장 · 1분 발표" 슬라이드쇼 모드 + 캠프 도감·앨범 PDF 인쇄 & JSON 백업).
+- **2026-12-05T23:55+09:00 [M3 완료]**:
+  - 옵시디언 위키 리서치(`원본_뉴리프_자연캠프_회의록__8a50f2729626.md`, `사진 한 장이 대화가 되는 순간__5c6416df7280.md`, `결정사항__281209664f84.md`) 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 2 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/camp-export.ts`: `resolveSlideDeck()`(숨김 카드 원천 제외·고정 우선·최신순 정렬), `buildCampBackupPayload()`, `serializeCampBackup()`, `parseCampBackupJson()`(`zod` 엄격 검증 + 식용/약용/독성 및 개인정보 차단 + SVG/외부 URL 주입 차단), `prepareCampBackupPayloadWithPhotos()`(동일 오리진 `/lens/camp/photo/` 인라인 Data URL 변환), `importCampBackupCards()`(중복 건너뛰기 멱등 복원, 회당 최대 30장).
+    - `src/components/lens/CampPresentationModal.tsx`: 풀스크린 "사진 한 장 · 1분 발표 모드"(60초 발표 타이머 `1분 시작`/`일시정지`/`계속`/`다시 1분`, `ArrowLeft`/`ArrowRight`/`Space` 키보드 조작, 발표자·모둠·한 단어·받은 공감 큰 글씨 무대).
+    - `src/components/lens/CampAlbumModal.tsx` & `src/components/lens/lens-v2.css`: A4 캠프 도감·사진집 PDF 인쇄 뷰(`@media print` 표지 분리 + 카드 분할 방지 + 위치정보/식용·약용 미포함 각주) 및 JSON 백업 저장/불러오기 통합.
+    - `src/components/lens/CampBoardView.tsx`: 툴바(`1분 발표`, `도감 · 백업`) 및 공개 카드별 1탭 `발표` 버튼 연결.
+  - 검증 통과: `vitest` 39개 파일 221개 테스트 PASS, `test:boundary` 107개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (브라우저 React 경고 0건, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, 실제 JSON 다운로드 및 `FIELD-M2` 복원 검증, 23.6s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `3ffb838c2425`) + `test:production` PASS.
+  - 다음 목표: **M4** (야외 음영지역 오프라인 대기열 + 위키 현장 식물 도감 15→25종 확장).
+- **2026-12-06T00:08+09:00 [M4 완료]**:
+  - 옵시디언 위키 리서치(`V03_mlx__a093cc16c382.md`, `caption__65084087fb80.md`, `V02_mlx__823aa15e9b64.md`, `09-09 회의_ NURIF 하반기 일정 계획 — 갯벌 강좌, 자연 사진__a9d7d7e7470d.md`, `_별지_천년의숲- 굴업도__173dcd0dfdf3.md`) 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 3 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/contract.ts` & `src/lib/lens/species-catalog.ts`: `speciesFieldTagSchema` (`해안·갯벌`, `산림·숲길`, `들풀·길가`, `실내 화분`) 도입 및 현장 도감 15→25종 확장(해안·갯벌 칠면초·해홍나물·해당화·갯메꽃, 산림·숲길 뽕나무·굴참나무·곰솔, 들풀·습지 칡·제비꽃·갈대 추가 — 차용 사진 0장, 25종 전수 `containsForbiddenClaim === false` 및 `speciesGuideSchema` 검증 통과).
+    - `src/lib/lens/demo-fallback.ts` & `server/species-guide.mjs`: 신규 10종 현장 식물 힌트 프리셋 확장 및 25종 로컬 데모 다양화.
+    - `src/components/lens/GuideListView.tsx` & `LensApp.tsx`: `전체 25종`, `야외 자연`, `실내 화분`, `해안·갯벌`, `산림·숲길`, `들풀·길가` 서식 필터 칩과 카드 서식 배지 추가(체크박스 0개).
+    - `src/lib/lens/camp-client.ts` & `src/lib/lens/camp-offline-queue.ts`: `CampApiError`/`isRetryableCampNetworkError` 분리 및 IndexedDB 기반 `pendingSync` 큐(`enqueuePendingCampCard`, `listPendingCampCards`, `removePendingCampCard`, `flushPendingCampCards`) 구축(안전/개인정보 위반 4xx는 큐잉 원천 차단, 멱등 중복 키 및 보드×사용자 in-flight lock).
+    - `src/components/lens/CampBoardView.tsx` & `src/components/lens/lens-v2.css`: 오프라인 음영지역 안내 배너, 전송 대기 트레이(`전송 대기 N장`, `지금 동기화`, `취소`), 전파 복귀(`online`) 자동 동기화, 오프라인 사진 추천 로컬 도감 폴백 통합.
+  - 검증 통과: `vitest` 39개 파일 222개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (25종 도감·서식 필터 + 오프라인 대기열→온라인 복구 자동 동기화, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, pageerror 0건, 23.0s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `14594f2b3a77`) + `test:production` PASS.
+  - 다음 목표: **M5** (보안 감사 P2 해소 + AI 기본법 제31조 표기 + Supabase 캠프 패들렛 RLS 동기화).
+- **2026-12-06T00:36+09:00 [M5 완료]**:
+  - Round 4 `security-auditor` P2 2건 및 뉴리프 위키 AI 기본법 제31조(`결정사항__5c8d616d517b.md`, `보고서_조판_report.html_wiki__b2a043808e34.md`) 리서치 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 4 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/contract.ts`: `collapseSpacedLetters()` 출력 및 구두점 분리본에도 `EN_SAFETY_WORD_RE` 적용해 `"t.o.x.i.c.i.t.y"`, `"e-d-i-b-i-l-i-t-y"`, `"p o i s o n i n g"`, `"m_e_d_i_c_i_n_a_l"` 등 난독화+파생어 동시 우회 차단(일상 어휘 오탐 0건).
+    - `server/vault-store.mjs`, `server/camp-store.mjs`, `server/lens-routes.mjs`, `server/start.mjs`: Vault/Camp 사진 디스크 총량 상한(`photo_bytes` 추적, 기본 512MB, 초과 시 HTTP `507`), 캠프 방 총량 상한(`maxBoards`, 기본 500, 초과 시 HTTP `429`), `.guest-hmac-secret` 외부 경로 옵션(`guestSecretPath` / `LENS_GUEST_SECRET_PATH`), `Host` 헤더 정규식 검증 추가.
+    - `src/components/lens/SpeciesDeepDive.tsx`, `src/components/lens/lens-v2.css`: AI 도감 해설·Q&A 섹션·답변 카드에 `AI 안내 참고` / `AI 생성 해설` 배지 명확화 및 하단 인공지능 기본법 제31조 고지 추가.
+    - `supabase/migrations/20261206000000_camp_padlet_rls.sql`, `tests/lens-vault-rls.mjs`: 패들렛 방 템플릿/모둠/미션·카드 교사 모더레이션(`pinned`/`hidden`)·`camp_reactions`·`camp_comments` 스키마 및 비재귀 `SECURITY DEFINER` 헬퍼(`is_camp_teacher`, `can_access_camp_observation`), 학생 사칭·메타데이터 변조 방지 트리거 추가 + `PGlite` 실증 검증 통과.
+  - 검증 통과: `node tests/lens-vault-rls.mjs` PASS, `vitest` 39개 파일 224개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (AI 기본법 제31조 표시 + `axe` WCAG 위반 0건 + 360/390/1280px 넘침 0px + pageerror 0건, 27.3s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 81 assets `f3f338aab41d`) + `test:production` PASS.
+  - 다음 목표: **M6** (모바일 360/390px & 데스크톱 1280px UX 폴리싱 + 출판 작업실 `/` 연계).
+- **2026-12-06T01:09+09:00 [M6 완료]**:
+  - 옵시디언 뉴리프 위키(`결정사항__281209664f84.md`, `원본_뉴리프_자연캠프_회의록__8a50f2729626.md`, `뉴리프_프로젝트_로드맵_요약__b513bf5731d1.md`) 및 `Studio.tsx`·`Book.tsx`·`domain.ts`·`storage.ts`·`ObservationBoard.tsx` 코드 분석 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 5 기록 완료.
+  - 구현 내역:
+    - `src/lib/lens/camp-export.ts`: `buildStudioBackupFromCamp()`, `prepareStudioBackupFromCamp()`, `serializeStudioBackup()` 구현. 숨김 카드(`hidden: true`), 식용/약용/독성 금지어(난독화 포함), 전화번호/이메일 등 개인정보를 자동 제외하고 허용된 사진(`/lens-plants/*`, `/lens/camp/photo/*`, `data:image/*`)만 `preparePhoto`로 EXIF 재제거 후 `parseBackup` 통과 `Backup` v1 초안 컬렉션(`status: 'draft'`, `consent: false`, `noPeople: false`, `aiAssisted: true`, 결정적 ID `camp-{code}-{cardId}`)으로 안전 변환.
+    - `src/components/lens/CampAlbumModal.tsx`: 도감·백업 모달에 `출판 작업실로 보내기`(동일 브라우저 `restoreLibrary` 1탭 멱등 연계), `출판 작업실 JSON 저장`(`nature-lens-studio-camp-{CODE}-{DATE}.json`), `출판 작업실 열기`(`<a href="/...">`) 추가.
+    - `src/components/lens/LensApp.tsx`, `src/components/lens/useModalAccessibility.ts`, `src/components/lens/CampBoardView.tsx`, `src/components/lens/lens-v2.css`: 최상단 `본문으로 바로가기` 스킵 링크(`.nl2-skip-link`), 데스크톱 가이드 역할별 바로가기(`/`, `/board/`, `/mobile/`), `select:focus-visible` 포커스 링, 모달 종료 시 `isConnected` 검증 포커스 복귀(`#main` 폴백), 카드 작성 폼 열림 시 자동 포커스, 주요 인터랙티브 버튼 전면 44px×44px 이상 상향 및 360px 좁은 화면 줄바꿈·여백 폴리싱.
+    - `tests/camp-board.test.ts` & `tests/lens-v2.spec.ts`: M6 단위/통합 테스트 3종 + E2E(360px 44px+ 터치 타겟 측정, 스킵 링크, Escape 포커스 복귀, 출판 작업실 JSON/직접 전송/`/` 검수 후 `.book-page` 수록) 추가.
+  - 검증 통과: `vitest` 39개 파일 227개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `tests/lens-v2.spec.ts` (24.9s, `axe` WCAG 위반 0건, 360/390/1280px 넘침 0px, 44px+ 터치 타겟, 출판 작업실 수록) PASS, `npm run test:e2e` (46 passed, 27.5s) PASS, `npm run test:app` (31 passed, 53.1s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 83 assets `f7bd2e10491c`) + `npm run test:production` PASS.
+  - 다음 목표: **M7** (실서비스 백엔드 연결 프리플라이트 & 운영 진단 고도화).
+- **2026-12-06T01:39+09:00 [M7 완료]**:
+  - 옵시디언 뉴리프 위키(`AI 생물 판별 연결 설계 — 이전 설계 기록__b44a0d818a20.md`, `결정사항__281209664f84.md`) 및 `scripts/identify-preflight.mjs`, `server/start.mjs`, `server/gateway.mjs`, `server/lens-routes.mjs`, `worker/*`, `wrangler*.jsonc`, `docs/WEB-LAUNCH.md` 점검 기반 `.harness2/heartbeat/RESEARCH_LOG.md` Round 6 기록 완료.
+  - 구현 내역:
+    - `scripts/identify-preflight.mjs`: `evaluatePreflight(env, options)` 및 `--scope=all|core|lens|pages|worker` 도입(비밀 비노출·유료 호출 0건 유지). 기존 10개 `core` 항목 외 `/lens/`·`/lens/camp/*` 8개(`lens-web-endpoint`, `lens-vault-dir`, `lens-demo-disabled`, `lens-guest-auth-config`, `lens-storage-quotas`, `lens-trust-proxy`, `lens-supabase-rls-migrations`, `lens-ai-guide-key`), Static Pages 3개(`pages-base-path`, `pages-embed-origin`, `pages-no-secret-in-public`), Worker 3개(`worker-ip-hash-secret`, `worker-transfer-limits`, `worker-wrangler-config`) 스코프 검증.
+    - `server/start.mjs`: `IDENTIFY_ALLOWED_ORIGINS` 파싱에 `.filter(Boolean)` 추가해 끝 쉼표/공백 빈 오리진 등록 방지.
+    - `tests/preflight-ops.test.ts` (신규 7개 테스트): 프리플라이트 모든 실패·성공 분기, 비밀 비노출 단언, CLI `--scope` 종료코드, Node 게이트웨이 `/lens/camp/*` CORS·미허용 오리진 `403`·비활성 `503` fail-closed, `resolveLensEndpoint()` URL 차단, Wrangler/`public/_headers`/`build-embed-headers.mjs` 드라이런 검증.
+    - `tests/worker-smoke.mjs`: `/api/lens/capabilities` 404, `/lens/` 404, 외래 `Origin` `access-control-allow-origin: null`, 공백 전용 `IP_HASH_SECRET` `503 transfer-disabled` 실런타임(Wrangler + D1) 검증 보강.
+    - `docs/WEB-LAUNCH.md`: `/lens/` & `/lens/camp/*` 서버/빌드 환경변수 체크표, 스코프별 `identify:preflight` 드라이런, Supabase RLS 적용·PGlite 검증, Worker/Static Pages 정합성, 현장 장애 대응 및 G5 롤백 안전장치 추가.
+  - 검증 통과: `vitest` 40개 파일 234개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `npm run test:worker` PASS, `node tests/lens-vault-rls.mjs` PASS, `npm run identify:preflight` (exit 1 드라이런) & `--scope=pages` (exit 0) PASS, `tests/lens-v2.spec.ts` (25.9s) PASS, `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10 페이지, 83 assets `582c11ae18e2`) + `npm run test:production` PASS.
+  - 다음 목표: **M8** (최종 Harness² 전체 수렴 + 3종 독립 감사 `APPROVE` + 하트비트 자동 종료).
+- **2026-12-06T02:42+09:00 [M8 완료 & M1~M8 로드맵 종료]**:
+  - `.harness2/heartbeat/RESEARCH_LOG.md` Round 7 리서치·수렴 기록 완료.
+  - Round 5 3종 적대적 감사(`design-ux` P0=1/P1=3, `security` P1=5, `code` P1=5) 및 Round 6 재감사(남은 PIN URL 우회 P1=1, P2=2, Nit=4) 전 항목을 Round 7에서 완전 해소:
+    - **보안·백엔드**: `server/camp-store.mjs` (`#buildCardsBatch` N+1 해소, `readPhoto` `hidden=0`, `boardExists()`, `verifyTeacherPinAsync`, `actor.displayName`/`missionId` 검증), `server/vault-store.mjs` (`issueGuestNameSessionAsync`, `scrubStoredGuide`), `server/species-guide.mjs` (Gemini 예산 실호출 시 차감), `server/lens-routes.mjs` (`resolveClientIp` `trustProxyMode`, 교사 PIN 단일 버킷 + 8회 보드 잠금 + `decodeURIComponent`/`CAMP_CODE_RE`/`normalizeCampCode`/`!camp.boardExists` 403 조기 차단, `/lens/camp/photo/` `no-store` + CORP), `supabase/migrations/20261206000000_camp_padlet_rls.sql` (`enforce_camp_member_immutable` 트리거), `scripts/identify-preflight.mjs` (`isValidPublicSupabaseKey`).
+    - **계약·프론트·오프라인**: `src/lib/lens/contract.ts` & `camp-contract.ts` (`\p{Cf}` 제로폭 제거, 호환 자모 결합, 유효날짜 주민번호/전화 차단 강화), `camp-offline-queue.ts` (`permanentError` 분리·재시도), `camp-export.ts` (NFC 중복 키·`createImageBitmap` 가드·EXIF 재제거), `camp-demo-store.ts` (댓글 NFC 정규화 + 스키마 검증), `CampBoardView.tsx` (`activeCodeRef` 경합 가드, 닫기 시 `photoReqGenRef` 무효화, `draftPayload.teamName` 토스트, `hidden` 플레이스홀더, `boardReqGenRef`·중복 클릭 가드), `CampPresentationModal.tsx` (`nl2-btn-compact` 버튼 대칭), `useModalAccessibility.ts` (`Tab` 트랩 + `restoreRafRef`), `lens-v2.css` (placeholder 6.10:1+, `@media print` A4/고대비, 44px+ 터치 타겟), `public/sw.js` (오프라인 네비게이션 캐시 우선).
+    - **회귀 테스트**: `tests/camp-board.test.ts`, `tests/lens-v2.test.ts`, `tests/lens-vault-rls.mjs`, `tests/lens-v2.spec.ts` 보강 완료.
+  - Round 7 전체 검증 통과: `vitest` 40개 파일 234개 테스트 PASS, `test:boundary` 108개 파일 PASS, `typecheck` + `typecheck:worker` PASS, `node tests/lens-vault-rls.mjs` PASS, `npm run test:worker` PASS, Playwright `lens-v2` (25.4s) PASS, `probe_harness.mjs --round 7` **10/10** (`axeViolations: 0`, `maxOverflowPx: 0`), `NEXT_PUBLIC_BASE_PATH=/nature-lens` 정적 빌드(10/10페이지, 83 assets `bb6333ec7460`) + `npm run test:production` PASS.
+  - 3종 독립 최종 감사(Round 7) 전원 **APPROVE**: `design-ux-auditor` (`P0=0, P1=0, P2=3`), `code-reviewer` (`P0=0, P1=0, P2=0, Nit=2`), `security-auditor` (`P0=0, P1=0, P2=3`).
+  - 아티팩트 `lens-v2-harness2-report.md` & Round 7 스크린샷 6종 동기화, `STATE.json` 완료(`completedMilestones: ["M1".."M8"]`, `nextMilestone: null`), `feat/orchestration-mvp-20261201` 커밋·푸시 및 Paseo 자율 하트비트 `ab759f26` 종료 완료.
+
+### 2026-12-07 · M8 이후 캠프 복원 및 전체 앱 검수
+
+- M2 배포와 M8 배포 이력을 기존 관제 실행에 연결했다. 과거 M8 기준선은 `7ffee89`다.
+- 설명이 같은 서로 다른 사진을 보존하도록 복원 대상을 원본 방·카드 ID와 대상 방으로 식별한다. IndexedDB와 SQLite에서 재시도 시 이미 복원한 카드를 건너뛴다. 이전 버전이 새 ID로만 저장한 카드는 출처 확인이 어려워 첫 재수입 때 중복될 수 있다.
+- 실제 브라우저에서 사진 4장을 담은 A4 앨범 두 쪽, 발표 60초 만료와 키보드 이동, 숨김 카드 제외를 확인했다. 빈 방에 같은 JSON을 두 번 불러온 뒤 4장이 유지됐고 같은 설명의 다른 두 사진은 복원 후 픽셀로 대조했다.
+- 출판·모바일 등 10개 컴포넌트의 체크박스 21곳을 토글 버튼으로 교체했다. 3종 화면 폭에서 키보드·포커스·동의 철회를 검수했다. 검수 대기 버튼의 색 전환을 조정한 뒤 뷰포트별 48프레임의 최소 명암비는 10.10:1이었다.
+- 프런트엔드 경계 검사에 네이티브 체크박스 검사를 추가했다. 전체 단위 검사 238건, 관련 브라우저 회귀 128건, 정적 빌드와 운영 경로 스모크 검사가 통과했다. 운영용 식별 서버는 로컬 모의 검증 범위다.
+- 복원할 카드의 출처를 첫 전송 전에 검사하고, 사진의 위치정보를 제거할 수 없는 브라우저에서는 원본 사진 복원을 중단한다. 서버는 응답 카드 구성까지 성공한 후 카드와 사진을 확정한다. 오류 후 재시도, 개인정보 사전 차단에 대한 회귀 검사가 통과했다.
+- 첫 공개 배포 직후 기존 브라우저에서 일반 주소와 새 주소의 HTML 버전이 다른 현상을 확인했다. 새 서비스 워커는 설치 시 브라우저 HTTP 캐시를 건너뛰고, 온라인 페이지 이동은 서버에 최신 여부를 확인한다. 오프라인 재진입과 비공개 전달 경로 제외를 검수했고 전체 단위 검사 240건이 통과했다.

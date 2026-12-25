@@ -1,0 +1,65 @@
+.nl-decision{padding:18px;border:1px solid #c7d2bd;border-radius:20px;background:#f8f5ec;color:#263e30;margin:16px 0;overflow-wrap:anywhere}.nl-decision-label{font-size:12px;font-weight:700;letter-spacing:.03em;color:#4a604c}.nl-decision h3{font-size:19px;margin:12px 0 8px}.nl-decision p{font-size:14px;line-height:1.65}.nl-decision ul{list-style:none;padding:0;display:grid;gap:12px}.nl-decision li{display:grid;gap:6px;padding:14px;background:#fffdf7;border-radius:12px}.nl-decision small{font-size:12px;color:#50604e}.nl-decision button{min-height:44px;padding:10px 14px;border:1px solid #718769;border-radius:12px;background:#e9efdf;color:#233c2a;text-align:left}.nl-decision button:focus-visible{outline:3px solid #376a4a;outline-offset:3px}.nl-decision button:disabled{opacity:.55}.nl-decision .nl-decision-note{border-top:1px solid #d8ddcd;padding-top:12px;font-size:13px}.nl-decision-demo{margin-top:18px;padding-top:14px;border-top:1px solid #d8ddcd}.nl-decision-demo select{min-height:44px;width:100%}
+.nl-candidate-comparison h4{font-size:16px;margin:20px 0 4px}.nl-decision .nl-comparison-list{margin:8px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.nl-comparison-candidate p{margin:4px 0}.nl-comparison-candidate dl{display:grid;gap:4px;margin:4px 0}.nl-comparison-candidate dl div{display:grid;grid-template-columns:5.5em 1fr;gap:8px}.nl-comparison-candidate dt{font-weight:700}.nl-comparison-candidate dd{margin:0}.nl-comparison-sources{font-size:12px;line-height:1.6}.nl-comparison-sources a{display:inline-block;margin-right:8px}.nl-candidate-comparison a{color:#285b3c;text-decoration:underline}.nl-decision .nl-comparison-absence{font-size:12px;color:#50604e}.nl-name-correction{margin:16px 0}.nl-name-correction summary{cursor:pointer;font-weight:700}.nl-name-correction form{display:grid;gap:10px;margin-top:12px}.nl-name-correction label{display:grid;gap:5px;font-size:14px;font-weight:700}.nl-name-correction input{width:100%;min-height:44px;padding:8px 10px;border:1px solid #718769;border-radius:8px;background:#fff;color:#263e30}.nl-name-correction p{margin:0;font-size:12px}
+
+.nl-comparison-sources a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+}
+
+.nl-comparison-sources summary { padding:12px 0; min-height:44px; box-sizing:border-box; cursor:pointer; }
+
+.nl-candidate-evidence > summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;font-weight:700;color:#285b3c}
+.nl-candidate-evidence > summary::before{content:'▸';display:inline-block}
+.nl-candidate-evidence[open] > summary::before{transform:rotate(90deg)}
+.nl-candidate-evidence > summary:focus-visible{outline:3px solid #376a4a;outline-offset:3px}
+
+.nl-decision .nl-field-clue{margin:2px 0;font-size:13px;line-height:1.45;color:#284633}
+.nl-decision .nl-field-clue strong{color:#1f3d2b;margin-right:4px}
+
+.nl-more-insights{margin:10px 0;border:1px solid #d5dfcd;border-radius:12px;background:#f4f7ef;padding:4px 12px}
+.nl-more-insights > summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;font-weight:700;color:#254f3b}
+.nl-more-insights > summary:focus-visible,.nl-insight-category > summary:focus-visible{outline:3px solid #376a4a;outline-offset:3px}
+.nl-more-insights-body{display:grid;gap:10px;padding-bottom:10px}
+.nl-insights-notice{font-size:12px;color:#4a5d48;margin:0}
+
+.nl-insight-category{border-top:1px solid #d8e0d0;padding-top:6px}
+.nl-insight-category > summary{min-height:44px;cursor:pointer;display:grid;gap:2px;padding:6px 0;color:#203b2b}
+.nl-insight-category > summary strong{font-size:14px}
+.nl-insight-category > summary span{font-size:12px;color:#4a5d48;font-weight:400}
+
+.nl-insight-facts{display:grid;gap:8px;margin:6px 0}
+.nl-insight-facts > div{display:grid;grid-template-columns:minmax(5em,6.5em) 1fr;gap:8px;padding:6px 8px;background:#fffdf7;border-radius:8px}
+.nl-insight-facts dt{font-size:12px;font-weight:700;color:#263e30}
+.nl-insight-facts dd{margin:0;display:grid;gap:4px;font-size:13px;min-width:0}
+.nl-insight-facts small,.nl-insight-taxonomy small{font-size:11px;line-height:1.5;color:#4a5d48}
+.nl-insight-facts a,.nl-insight-taxonomy a{color:#254f3b;text-decoration:underline;display:inline-flex;align-items:center;min-height:44px}
+
+.nl-insight-taxonomy{display:grid;gap:8px;padding:8px 0}
+.nl-insight-taxonomy ol{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.nl-decision .nl-insight-taxonomy li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;padding:8px 10px;background:#fffdf7;border-radius:8px;font-size:13px}
+
+.nl-next-observation{border-top:1px solid #d5dfcd;padding-top:10px;display:grid;gap:8px}
+.nl-next-observation button[aria-pressed='true']{background:#254f3b;color:#fff;border-color:#254f3b}
+
+.nl-species-insights-summary{margin:12px 0;padding:10px 12px;background:#fffdf7;border:1px solid #d5dfcd;border-radius:10px}
+.nl-species-insights-summary h5{margin:0 0 6px;font-size:13px}
+.nl-species-insights-summary dl{display:grid;gap:4px;margin:0}
+.nl-species-insights-summary dl > div{display:grid;grid-template-columns:5.5em 1fr;gap:8px;font-size:12px}
+.nl-species-insights-summary dt{font-weight:700;color:#263e30}
+.nl-species-insights-summary dd{margin:0;color:#34503c}
+
+.m-saved-prompts{margin:20px 0;padding:18px;border:1px solid #d4dec8;border-radius:16px;background:#f8f6ee;display:grid;gap:12px}
+.m-saved-prompts h2{margin:0;font-size:18px;color:#203b2b}
+.m-saved-prompts h3{margin:8px 0 4px;font-size:14px;color:#263e30}
+.m-prompt-suggestion{display:grid;gap:8px;padding:12px;background:#fffdf7;border:1px solid #d7dfcc;border-radius:12px}
+.m-prompt-suggestion p{margin:0;font-size:14px;line-height:1.6}
+.m-prompt-suggestion button[aria-pressed='true']{background:#254f3b;color:#fff;border-color:#254f3b}
+.m-prompt-list,.m-inherited-prompts ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.m-prompt-list li,.m-inherited-prompts li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 12px;background:#fffdf7;border-radius:10px;border:1px solid #e0e7d6}
+.m-inherited-prompts li{display:grid;gap:4px}
+.m-prompt-list p,.m-inherited-prompts p{margin:4px 0 0;font-size:13px;line-height:1.5}
+.m-prompt-list strong{font-size:13px;color:#254f3b}
+.m-inherited-prompts small{font-size:11px;color:#4d5f4a}
+.m-success-prompts{width:100%;text-align:left;margin:12px 0 0}
+.m-success-prompts p{margin:6px 0 0;font-size:13px}

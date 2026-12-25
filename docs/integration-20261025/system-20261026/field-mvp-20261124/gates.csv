@@ -1,0 +1,18 @@
+id,points,milestone,entry,acceptance,evidence_type,scope,baseline,current,next
+capture,7,M1,/mobile/ → 촬영 → 내 기록,게스트가 사진과 이름을 기기에 저장하고 같은 기록을 다시 연다.,browser,로컬,capture,capture,
+backup,7,M1,설정 → 파일 백업·복원,빈 브라우저에 실제 다운로드를 복원하고 사진·메모가 살아 있다. 실패한 파일은 기존 자료를 손상시키지 않는다.,browser,로컬,backup,backup,
+offline,11,M1,온라인 1회 준비 → 오프라인 /mobile/,서비스 워커 준비 후 서버를 끄고 재방문한다. 사진 저장과 창 재개방 뒤 같은 기록을 확인한다.,browser,로컬 정적 빌드,offline,offline,
+choices,8,M2,식별 결과 → 후보 선택,"320px와 390px 폭에서 첫 두 후보의 선택 버튼 전체가 결과 상단 844px 안에 있고, 펼침 없이 2순위를 초안에 반영한다.",geometry,모의 후보·실제 렌더링,geometry,geometry,
+correct,5,M2,식별 결과 → 이름 직접 수정,후보 적용 후 국명 수정 시 옛 학명을 지우고 원본 분석·사진은 유지한다.,browser,모의 식별,correct,correct,
+guide,6,M2,/species/ → 현장 도감,공개 서버 설정이나 네트워크 없이 기존 출처 프로필 3종을 열 수 있다. 공개 검수 기록과 구별되고 출처까지 접근할 수 있다.,browser,로컬,missing,guide,
+consent,5,M2,공개 종 목록 → 상세 → 철회,검수·동의가 모두 있어야 공개되고 철회 후 상세가 사라진다. 모의 브라우저와 로컬 DB 양쪽에서 확인한다.,db_browser,모의 API·로컬 DB,consent,consent,
+access,6,M2,홈·촬영·후보·종 목록,기존 18개 화면 검사에서 가로 넘침·axe 위반·페이지 오류가 없고 16개 조작이 통과한다.,browser,Chromium,access,access,
+privacy,5,M1,촬영 → 위치·식별 동의,정밀 좌표는 내보내는 관찰 데이터와 분리되고 동의 전 사진 외부 전송은 발생하지 않는다.,browser,모의 네트워크,privacy,privacy,
+release,7,M3,운영 /mobile/ · /embed/ · /species/,세 경로가 배포한 릴리스 자산을 반환하고 실서버에서 촬영 화면과 도감이 열린다.,live,운영,unreleased,unreleased,승인된 배포에서 버전별 정적 자산을 대조하고 각 경로를 재검사한다.
+provider,7,M3,운영 익명 식별 → 저장 → 회원 복귀,"운영 버전에서 동의한 시험 사진의 실제 식별, 회원 인증 복귀, 같은 기록 재열기를 증빙한다.",live,운영,unverified,unverified,운영 테스트 계정과 사용 가능한 시험 사진·서비스로 전체 왕복을 기록한다.
+expert,7,M3,회원 기록 → 전문가 검토 → 응답·철회,운영 심사자가 수락한 요청에 답하고 사용자에게 실제로 보이며 철회 후 사라진다.,live,운영,unverified,unverified,운영 담당자 및 검토 대상을 확정해 요청·응답·철회 왕복을 확인한다.
+device,6,M3,실물 휴대전화 → 촬영·오프라인 복구,"iOS Safari와 Android Chrome 각각에서 카메라 권한 허용/거절 대안, 재실행과 기록 복구를 확인한다.",field,실기기,unverified,unverified,"두 기종에서 실물 카메라와 파일 선택, 네트워크 중단을 재현한다."
+model,4,M4,현장 사진 → 후보·판단 유보,"배포 식별기로 독립 라벨 한국 식물 ≥50장을 평가한다. Top3 ≥85%, 실패·기권 포함 전체 분모와 종별 오류를 기록한다.",field,독립 평가,unverified,unverified,허용된 평가용 사진과 라벨을 확보해 배포 버전에 고정된 평가를 수행한다.
+pilot,4,M4,현장 산책 → 관찰 → 재열기,파일럿 10명·100건 이상에서 도움 없이 저장·재열기 성공률 ≥90%와 복구 불가 데이터 손실 0건을 확인한다.,field,사용자 파일럿,unverified,unverified,참여 동의를 받은 현장 시험에서 분모와 실패 사례를 남긴다.
+light,3,M3,내 기록 → 관찰 상태 → 기기 조도,지원 실기기에서 사용자가 요청한 센서 lux를 읽고 지원하지 않는 기기에서는 사진 추정으로 계속할 수 있다.,field,실기기,missing,unverified,구현 분기와 별도로 조도 센서가 노출되는 실물 기기에서 읽기·취소·미지원 대안을 확인한다.
+coverage,2,M4,현장·공개 도감 → 종별 형태와 분포,"파일럿 대상 30종 각각에 정확한 학명, 식별 특징, 광역 자생 범위, 생육 환경, 근거가 있고 전문가가 검토한다.",field,콘텐츠 검수,unverified,unverified,현장 대상 목록을 확정하고 3종의 기초 프로필을 확장해 출처·동정 검수를 받는다.

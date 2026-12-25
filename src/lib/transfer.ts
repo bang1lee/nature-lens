@@ -49,7 +49,7 @@ export async function encryptTransferText(text:string):Promise<{envelope:Uint8Ar
   return {envelope,keyB64u:toB64(new Uint8Array(await crypto.subtle.exportKey('raw',key)))};
 }
 export async function buildTransferEnvelope() {
-  const backup=await createBackup();if(backup.blob.size>TRANSFER_DECOMPRESSED_MAX_BYTES)throw new TransferError('too-large',backup.blob.size);
+  const backup=await createBackup(new Date(), 'transfer');if(backup.blob.size>TRANSFER_DECOMPRESSED_MAX_BYTES)throw new TransferError('too-large',backup.blob.size);
   const text=await backup.blob.text();const data=parseBackup(text);return {...await encryptTransferText(text),observations:backup.observations,collections:data.collections.length};
 }
 export async function decryptTransfer(envelope:Uint8Array,keyB64u:string):Promise<string> {
@@ -67,7 +67,7 @@ export function previewTransfer(text:string) {
   try { const data=parseBackup(text);return {observations:data.observations.length,collections:data.collections.length,items:data.observations.slice(0,6).map(o=>({id:o.id,title:o.title,photo:o.photo})),titles:data.observations.map(o=>o.title)}; }
   catch {throw new TransferError('invalid-backup');}
 }
-export async function restoreTransfer(text:string):Promise<number> { previewTransfer(text);return restoreBackupFile(new File([text],'transfer.json',{type:'application/json'})); }
+export async function restoreTransfer(text:string):Promise<number> { previewTransfer(text);return restoreBackupFile(new File([text],'transfer.json',{type:'application/json'}), undefined, 'transfer'); }
 export function parseTransferLink(hash:string):TransferLink {
   const parts=hash.replace(/^#/,'').split('.');
   if(parts.length!==4||parts[0]!=='v1'||!TRANSFER_ID_PATTERN.test(parts[1])||!TRANSFER_SECRET_PATTERN.test(parts[2])||!TRANSFER_SECRET_PATTERN.test(parts[3]))throw new TransferError('link-invalid');

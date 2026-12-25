@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "note": "결정론 검사. 각 항목은 docs/agents/rubrics.json 명세(spec)에 묶인다. state: probation(보고만), active(필수면 막음), dormant·retired(건너뜀). 상태는 scripts/check-rubrics.mjs --evolve 제안과 Claude 검수 승인으로만 바꾼다. 워커는 이 파일을 고치지 않는다.",
+  "checks": [
+    {
+      "id": "R-NO-LOCAL-PATH",
+      "spec": "done-means-observed@1",
+      "layer": "lint",
+      "required": true,
+      "state": "active",
+      "why": "공개 저장소에 개인 컴퓨터 경로가 새로 들어가지 않게 한다.",
+      "check": "! git diff \"$NL_BASE\"...HEAD -- . ':!package-lock.json' | grep -E '^\\+[^+].*(/Users/[A-Za-z0-9._-]+/|/home/[a-z][a-z0-9_-]+/(\\.|Documents|Desktop))'"
+    },
+    {
+      "id": "R-NO-SECRET",
+      "spec": null,
+      "layer": "lint",
+      "required": true,
+      "state": "active",
+      "why": "서비스 역할 키·API 키 모양 문자열을 새로 넣지 않는다.",
+      "check": "! git diff \"$NL_BASE\"...HEAD | grep -E '^\\+[^+].*(SERVICE_ROLE_KEY\\s*=\\s*[\"A-Za-z0-9]|sk-[A-Za-z0-9]{24,}|AIza[0-9A-Za-z_-]{35})'"
+    },
+    {
+      "id": "R-NO-CONSENT-LITERAL",
+      "spec": "consent-before-transmit@1",
+      "layer": "lint",
+      "required": true,
+      "state": "active",
+      "why": "동의 필드를 true 리터럴로 쓰지 않는다(읽기 전용 미리보기는 consent-literal-ok 표시).",
+      "check": "! git grep -nE '(transmission|public|upload)Consent\\s*:\\s*true\\b' -- src | grep -v 'consent-literal-ok:' | grep -v ':export type '"
+    },
+    {
+      "id": "R-CONSENT-TEST",
+      "spec": "consent-before-transmit@1",
+      "layer": "test",
+      "required": true,
+      "state": "active",
+      "why": "동의 없으면 세션도 요청도 없음을 시험으로 확인한다.",
+      "check": "npx vitest run tests/consent-before-transmit.test.ts --reporter=dot"
+    },
+    {
+      "id": "R-WEAK-CANDIDATE-TEST",
+      "spec": "claim-within-evidence@1",
+      "layer": "test",
+      "required": true,
+      "state": "active",
+      "why": "약한 1순위를 종 이름으로 단정하지 않음과 반례(0.82)를 시험으로 확인한다.",
+      "check": "npx vitest run tests/weak-candidate.test.ts --reporter=dot"
+    },
+    {
+      "id": "R-TYPECHECK",
+      "spec": null,
+      "layer": "type",
+      "required": true,
+      "state": "active",
+      "why": "타입 검사.",
+      "check": "npm run typecheck --silent"
+    },
+    {
+      "id": "R-TRAILER",
+      "spec": "done-means-observed@1",
+      "layer": "rule",
+      "required": true,
+      "state": "active",
+      "why": "새 커밋마다 작성 에이전트 꼬리말(Agent: Codex|Gemini|Claude 또는 Co-Authored-By: Claude)이 있어야 작성자를 판정할 수 있다. 규칙 시작 2026-12-26 00:00 KST 이후 커밋만 본다(이전 커밋은 고쳐 쓰지 않는다).",
+      "check": "for c in $(git rev-list --no-merges --since=2026-12-26T00:00:00+09:00 \"$NL_BASE\"..HEAD); do git log -1 --format=%B $c | grep -qE '^(Agent: (Codex|Gemini|Claude)|Co-Authored-By: Claude)' || { echo \"no trailer: $c\"; exit 1; }; done"
+    },
+    {
+      "id": "R-TEST-WITH-SRC",
+      "spec": "done-means-observed@1",
+      "layer": "rule",
+      "required": true,
+      "state": "probation",
+      "why": "src/를 바꾸는 변경은 tests/도 함께 바꾼다.",
+      "check": "files=$(git diff --name-only \"$NL_BASE\"...HEAD); ! echo \"$files\" | grep -q '^src/' || echo \"$files\" | grep -q '^tests/'"
+    },
+    {
+      "id": "R-NO-FEATURE-DEPLOY",
+      "spec": "review-before-publish@1",
+      "layer": "rule",
+      "required": true,
+      "state": "active",
+      "why": "공개 Pages 배포는 main에서만 한다. 기능 브랜치 push 배포는 검토 전 공개가 된다(사용자 결정 대기).",
+      "check": "! grep -nE \"refs/heads/(feat|codex|claude)/\" .github/workflows/deploy.yml"
+    }
+  ]
+}

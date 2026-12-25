@@ -1,0 +1,11 @@
+.nl-species-facts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0}
+.nl-species-facts div{padding:8px 11px;border:1px solid #d2ddcc;border-radius:12px;background:#fffdf7}
+.nl-species-facts dt{font-size:12px;font-weight:700;color:#52654e}
+.nl-species-facts dd{margin:2px 0 0;color:#263e30;font-size:14px}
+.nl-species-profile p{line-height:1.65}
+.nl-species-profile p small,.nl-profile-sources li small{display:block;color:#52654e;font-size:12px}
+.nl-species-profile a{color:#285b3c;text-decoration:underline}
+.nl-profile-sources summary{cursor:pointer}
+.nl-profile-sources summary:focus-visible,.nl-species-profile a:focus-visible{outline:3px solid #376a4a;outline-offset:3px}
+.nl-species-profile-anchor{scroll-margin-top:1rem}
+.nl-profile-sources a{display:inline-flex;align-items:center;min-height:44px}

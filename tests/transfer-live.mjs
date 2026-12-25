@@ -23,7 +23,7 @@ try {
   const prepare = a.getByRole('button', { name: '전달 준비', exact: true });
   await prepare.waitFor();
   await prepare.click();
-  await a.getByLabel('전달 링크의 접근과 보관 기간을 확인했습니다').check();
+  await a.getByRole('button', { name: '전달 링크의 접근과 보관 기간을 확인했습니다', exact: true }).click();
   await a.getByRole('button', { name: '암호화 링크 만들기', exact: true }).click();
   const linkField = a.getByLabel('전달 링크', { exact: true });
   await linkField.waitFor();
@@ -44,7 +44,7 @@ try {
     });
   });
   assert.equal(before, 0, 'preview does not restore');
-  await b.getByLabel('초안으로 추가하고 다시 검수해야 함을 확인했습니다').check();
+  await b.getByRole('button', { name: '초안으로 추가하고 다시 검수해야 함을 확인했습니다', exact: true }).click();
   await b.getByRole('button', { name: '이 브라우저에 추가하기' }).click();
   await b.getByRole('heading', { name: '3건을 초안으로 추가했어요' }).waitFor();
   summary.stages.push('independent-browser-preview-and-restore');
@@ -58,7 +58,7 @@ try {
   await mkdir('test-results', { recursive: true });
   await b.screenshot({ path: 'test-results/live-board-mobile.png', fullPage: true });
   await b.goto(link);
-  await b.getByLabel('초안으로 추가하고 다시 검수해야 함을 확인했습니다').check();
+  await b.getByRole('button', { name: '초안으로 추가하고 다시 검수해야 함을 확인했습니다', exact: true }).click();
   await b.getByRole('button', { name: '이 브라우저에 추가하기' }).click();
   await b.getByRole('heading', { name: '0건을 초안으로 추가했어요' }).waitFor();
   summary.stages.push('duplicate-restore-preserves-existing-records');

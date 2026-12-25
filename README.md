@@ -6,6 +6,8 @@
 
 **Live:** https://bang1lee.github.io/nature-lens/
 
+[**한 해 도감 웹앱**](https://nature-lens-yearbook.light-one.workers.dev/)에서 매주 같은 대상을 관찰하고, 초대받은 모임과 사진을 나눌 수 있습니다. 월간 도감과 연감 수록은 사진마다 따로 선택합니다. [사용 방법과 운영 범위](docs/yearbook-web.md)
+
 ## 지금 되는 것
 사진 등록 → 수동 관찰 카드 → 동의 확인·사람 검수 → 기록집 → 인쇄/PDF 저장.
 검색, 컬렉션, JSON 백업/복원, 오프라인 PWA를 포함합니다. 첫 화면의 예제 불러오기는 가상 식물 삽화 3건을 생성합니다. 실제 생물 관찰/종 판별 데이터가 아닙니다.
@@ -24,6 +26,8 @@
 
 ## 개발
 Node.js 22 이상.
+
+앱 작업 그래프, 로컬 검증과 Python 연구 환경의 경계는 [작업 그래프 1단계](docs/integration-20261025/system-20261026/monorepo-20261102/README.md)를 참고하세요.
 
 ```sh
 npm ci

@@ -1,0 +1,46 @@
+.annual-book {
+  max-width: 850px; margin: auto; padding: 16px clamp(18px, 5vw, 44px) 56px;
+  color: #193c2b; font-size: 16px; word-break: keep-all; overflow-wrap: anywhere;
+}
+.annual-book header, .annual-line, .annual-cover {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 16px;
+}
+.annual-book header, .annual-line { flex-wrap: wrap; }
+.annual-book header { border-bottom: 1px solid #b5c3b4; }
+.annual-book header, .annual-book b, .annual-book small, .annual-line span, .annual-imprint {
+  color: #45614e; font-size: 14px; font-weight: 500;
+}
+.annual-book a { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 600; }
+.annual-book .annual-start { color: #174b38; gap: 6px; text-decoration: underline; text-underline-offset: 5px; }
+.annual-cover { padding: 36px 0; }
+.annual-cover img { width: 30%; height: auto; }
+.annual-book :is(h1,h2,h3) { font-family: var(--serif); letter-spacing: -.045em; text-wrap: balance; }
+.annual-cover h1 { font-size: clamp(27px, 5vw, 44px); margin: 10px 0 16px; line-height: 1.35; }
+.annual-book p { margin: 6px 0 0; line-height: 1.8; }
+.annual-line h2, .annual-after h2 { margin: 0; font-size: 22px; }
+.annual-weeks { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin: 12px 0; }
+.annual-weeks button {
+  transition: none; /* Keep the foreground in sync with the selected background. */
+  padding: 10px 0; background: #fcfcf7; border: 1px solid #9dac99;
+  border-radius: 8px; font-weight: 600; font-size: 15px;
+}
+.annual-weeks button span { display: block; font-size: 13px; font-weight: 400; }
+.annual-weeks button[aria-pressed=true], .annual-after a { color: #fff; background: #254f3b; }
+.annual-book :is(a,button):focus-visible { outline: 3px solid #2d634a; outline-offset: 3px; }
+.annual-book article { padding: clamp(18px, 4vw, 36px); background: #eaf0e5; border-radius: 10px; }
+.annual-book article h3 { max-width: 22em; font-size: clamp(21px, 3.4vw, 28px); line-height: 1.55; margin: 0 0 20px; }
+.annual-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,230px),1fr)); gap: 18px; }
+.annual-book aside { border-top: 1px solid #adc0ad; padding-top: 16px; margin-top: 22px; }
+.annual-book aside p { font-weight: 600; }
+.annual-after { margin-top: 32px; }
+.annual-after a { border-radius: 8px; margin: 20px 0 10px; padding: 10px 18px; }
+.annual-book small { display: block; }
+@media (max-width: 550px) {
+  .annual-cover { position: relative; padding: 24px 0; }
+  .annual-cover img { position: absolute; top: 18px; right: 0; width: 23%; max-width: 90px; }
+  .annual-cover h1 { font-size: clamp(24px, 6.9vw, 32px); }
+  .annual-imprint { max-width: 73%; font-size: 13px; }
+  .annual-book header { font-size: 13px; }
+  .annual-book header span { padding: 4px 0; }
+  .annual-book, .annual-weeks button { font-size: 15px; }
+}

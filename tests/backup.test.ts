@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { createBackup, restoreBackupFile, backupErrorMessage } from '../src/lib/backup';
 import { saveObservation, readLibrary } from '../src/lib/storage';
 import type { Observation } from '../src/lib/domain';
@@ -40,4 +40,33 @@ it('keeps duplicate ids and shows a safe message for schema errors', async () =>
   const schemaError = await restoreBackupFile(fileOf('{"version":2}'), passthroughPrepare).catch(e => e);
   expect(backupErrorMessage(schemaError)).toContain('올바른 Nature Lens 백업');
   expect(backupErrorMessage(new Error('한도 초과'))).toBe('한도 초과');
+});
+
+it('restores legacy and linked seasonal missions from files, preserves local progress on retry, and omits missions in transfer', async () => {
+  const items = new Map<string, string>();
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => items.set(key, value),
+  });
+  const key = 'nature-lens-seasonal-wishes-v1';
+  const missions = [
+    { id: 'legacy', name: '봄꽃', season: '봄', done: false },
+    { id: 'linked', name: '관찰한 잎', season: '가을', done: true, recordId: base.id },
+  ];
+  try {
+    items.set(key, JSON.stringify(missions));
+    const text = await (await createBackup()).blob.text();
+    expect(JSON.parse(text).seasonalWishes).toEqual(missions);
+    expect(JSON.parse(await (await createBackup(new Date(), 'transfer')).blob.text())).not.toHaveProperty('seasonalWishes');
+    items.delete(key);
+    await restoreBackupFile(fileOf(text), passthroughPrepare, 'transfer');
+    expect(items.has(key)).toBe(false);
+    await restoreBackupFile(fileOf(text), passthroughPrepare);
+    expect(JSON.parse(items.get(key)!)).toEqual(missions);
+    const edited = [{ ...missions[0], done: true }, missions[1]];
+    items.set(key, JSON.stringify(edited));
+    await restoreBackupFile(fileOf(text), passthroughPrepare);
+    expect(JSON.parse(items.get(key)!)).toEqual(edited);
+  } finally { vi.unstubAllGlobals(); }
 });

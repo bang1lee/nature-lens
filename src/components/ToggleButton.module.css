@@ -1,0 +1,47 @@
+button.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.mark {
+  display: inline-flex;
+  flex: 0 0 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  color: #355641;
+}
+
+.toggle[aria-pressed="true"] .mark {
+  border-color: #254f3b;
+  background: #254f3b;
+  color: white;
+}
+
+.toggle:focus-visible {
+  outline: 3px solid #254f3b;
+  outline-offset: 2px;
+}
+
+.toggle:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}

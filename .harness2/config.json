@@ -1,0 +1,45 @@
+{
+  "harnessVersion": "2.0",
+  "framework": "google-research/harness2 (Propose-Probe-Compose Recursive Optimization)",
+  "mode": "sequential",
+  "k": 3,
+  "project": "nature-lens-v2",
+  "targetRoute": "/lens/",
+  "brandReference": {
+    "website": "https://newleaf.or.kr/",
+    "uxReferences": ["PictureThis", "Google Lens"],
+    "keyColors": {
+      "bg": "#0B1912",
+      "surface": "#13281E",
+      "surfaceElevated": "#1B3829",
+      "key": "#00D255",
+      "glow": "#A3FF5E",
+      "ink": "#F2F7F3",
+      "muted": "#A6C0B0",
+      "danger": "#FF6B5E"
+    }
+  },
+  "qualityGates": {
+    "maxP0": 0,
+    "maxP1": 0,
+    "minInvariantsPassed": 10,
+    "totalInvariants": 10,
+    "maxAxeViolations": 0,
+    "maxHorizontalOverflowPx": 0,
+    "viewports": [
+      { "name": "mobile-360", "width": 360, "height": 780 },
+      { "name": "mobile-390", "width": 390, "height": 844 },
+      { "name": "desktop-1280", "width": 1280, "height": 820 }
+    ]
+  },
+  "components": {
+    "systemPrompt": ".harness2/prompts/system-brief.md",
+    "guardrails": ".harness2/guardrails/invariants.json",
+    "memory": ".harness2/memory/lessons.jsonl",
+    "skills": ".harness2/skills/lens-v2-playbook.md",
+    "subagents": ".harness2/subagents/roles.md",
+    "scripts": ".harness2/scripts/probe_harness.mjs",
+    "plugins": ".harness2/plugins/hooks.md",
+    "toolGuidance": ".harness2/skills/lens-v2-playbook.md"
+  }
+}

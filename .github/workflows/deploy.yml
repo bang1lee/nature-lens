@@ -1,7 +1,7 @@
 name: Verify and deploy Nature Lens
 on:
   push:
-    branches: [main]
+    branches: [main, feat/orchestration-mvp-20261201]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -21,18 +21,37 @@ jobs:
       - run: npm ci
       - run: npm run test
       - run: npm run typecheck
-      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck:worker
+      - run: npm run test:boundary
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - run: npm run test:app
+      - run: npm run test:cloud-auth
+      - run: npx playwright test -c lens-mobile.playwright.config.ts --browser=chromium
+      - run: npx playwright test -c lens-mobile.playwright.config.ts --browser=webkit
+      - run: npm run test:guest
+      - run: npm run test:beta
+      - run: npm run test:otp
+      - run: npm run test:member
+      - run: npm run test:map
+      - run: npm run test:yearbook:api
+      - run: npm run build:yearbook
+      - run: npm run test:yearbook:web
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /nature-lens
-      - run: npm run test:production
+      - name: Verify static preview (not live plant identification)
+        run: npm run test:production
+      - name: Record release evidence boundary
+        run: |
+          echo '### GitHub Pages review build' >> "$GITHUB_STEP_SUMMARY"
+          echo "Source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Static demo + mocked gateway checks only. This is not a Cloudflare release or a live plant identification test.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/orchestration-mvp-20261201' || github.event_name == 'workflow_dispatch')
     needs: verify
     runs-on: ubuntu-latest
     permissions:

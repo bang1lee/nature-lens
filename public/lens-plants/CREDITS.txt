@@ -1,0 +1,2 @@
+- dandelion.jpg: CC0-1.0 public domain photograph (LorelMan / Wikimedia Commons, converted & EXIF-stripped from cc0-dandelion.jpg).
+- maple.jpg, pine.jpg, cherry.jpg, monstera.jpg: AI-generated botanical illustration/sample photographs for field-guide preview and local demo testing only (no real plant voucher claims).

@@ -1,0 +1,1974 @@
+{
+  "before": {
+    "generatedAt": "2026-11-23T12:27:44.511Z",
+    "methodology": {
+      "network": "All non-test-origin requests aborted; service workers disabled.",
+      "browser": "Chromium headless",
+      "viewportHeight": 844,
+      "deviceScaleFactor": 1,
+      "viewportMode": "320/390 use mobile viewport and touch, 768 uses desktop viewport; default Chromium user agent",
+      "throttling": "none",
+      "cache": "fresh context per timing sample",
+      "timingSamplesPerRoute": 5,
+      "timingNote": "DOMContentLoaded, load, paint and LCP are local lab samples, not field Core Web Vitals.",
+      "accessibility": "axe-core wcag2a, wcag2aa, wcag21aa; automated checks only",
+      "fixture": "public/icon-192.png uploaded locally; two synthetic candidate records seeded into isolated IndexedDB. No photo sent.",
+      "browserVersion": "153.0.8010.12"
+    },
+    "files": {
+      "total": {
+        "bytes": 3441027,
+        "count": 102
+      },
+      "staticAssets": {
+        "bytes": 2906729,
+        "count": 45
+      },
+      "mobile": {
+        "bytes": 25624,
+        "sha256": "78c3e269b74dd907d3e3691cb538e3e80d0f55cff6974552abe37755f9b560e7"
+      },
+      "embed": {
+        "bytes": 27332,
+        "sha256": "012af0c9e9d4b8b54622952082fc9c61c48e46be652535bfc6a553e8c4781cc0"
+      },
+      "demo-tree": {
+        "bytes": 13862,
+        "sha256": "2f2de920583440fe4b58376e0fb8b6ffab3d0428deb40d0d7027085d84f5c884"
+      },
+      "species": {
+        "bytes": 7230,
+        "sha256": "09eab5aa1bae109dce57e69b1f5076837d8f52cd2bf7593dd8f1c82d72df5b1f"
+      }
+    },
+    "timing": {
+      "mobile": {
+        "samples": [
+          {
+            "domContentLoaded": 38.19999998807907,
+            "load": 79,
+            "fcp": 52,
+            "lcp": 52,
+            "cls": 0,
+            "resourceCount": 17,
+            "encodedBytes": 1206570
+          },
+          {
+            "domContentLoaded": 33.30000001192093,
+            "load": 77.5,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 17,
+            "encodedBytes": 1206570
+          },
+          {
+            "domContentLoaded": 31,
+            "load": 71.30000001192093,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 17,
+            "encodedBytes": 1206570
+          },
+          {
+            "domContentLoaded": 32,
+            "load": 72.30000001192093,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 17,
+            "encodedBytes": 1206570
+          },
+          {
+            "domContentLoaded": 30.600000023841858,
+            "load": 72.10000002384186,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 17,
+            "encodedBytes": 1206570
+          }
+        ],
+        "median": {
+          "domContentLoaded": 32,
+          "load": 72.30000001192093,
+          "fcp": 44,
+          "lcp": 44,
+          "cls": 0,
+          "resourceCount": 17,
+          "encodedBytes": 1206570
+        }
+      },
+      "embed": {
+        "samples": [
+          {
+            "domContentLoaded": 34.19999998807907,
+            "load": 76.39999997615814,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1209658
+          },
+          {
+            "domContentLoaded": 33,
+            "load": 73,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1209658
+          },
+          {
+            "domContentLoaded": 30.899999976158142,
+            "load": 71.39999997615814,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1209658
+          },
+          {
+            "domContentLoaded": 33.10000002384186,
+            "load": 74.69999998807907,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1209658
+          },
+          {
+            "domContentLoaded": 31.299999952316284,
+            "load": 72.09999996423721,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1209658
+          }
+        ],
+        "median": {
+          "domContentLoaded": 33,
+          "load": 73,
+          "fcp": 48,
+          "lcp": 48,
+          "cls": 0,
+          "resourceCount": 18,
+          "encodedBytes": 1209658
+        }
+      },
+      "demo-tree": {
+        "samples": [
+          {
+            "domContentLoaded": 27.19999998807907,
+            "load": 51.30000001192093,
+            "fcp": 40,
+            "lcp": 40,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 29.400000035762787,
+            "load": 53,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 30.600000023841858,
+            "load": 54.60000002384186,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 57.89999997615814,
+            "load": 57.89999997615814,
+            "fcp": 64,
+            "lcp": 64,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 28.69999998807907,
+            "load": 51.5,
+            "fcp": 40,
+            "lcp": 40,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          }
+        ],
+        "median": {
+          "domContentLoaded": 29.400000035762787,
+          "load": 53,
+          "fcp": 44,
+          "lcp": 44,
+          "cls": 0,
+          "resourceCount": 10,
+          "encodedBytes": 671356
+        }
+      },
+      "species": {
+        "samples": [
+          {
+            "domContentLoaded": 19.900000035762787,
+            "load": 44.200000047683716,
+            "fcp": 24,
+            "lcp": 24,
+            "cls": 0,
+            "resourceCount": 8,
+            "encodedBytes": 490180
+          },
+          {
+            "domContentLoaded": 19.19999998807907,
+            "load": 42.69999998807907,
+            "fcp": 24,
+            "lcp": 24,
+            "cls": 0,
+            "resourceCount": 8,
+            "encodedBytes": 490180
+          },
+          {
+            "domContentLoaded": 44.5,
+            "load": 44.5,
+            "fcp": 24,
+            "lcp": 24,
+            "cls": 0,
+            "resourceCount": 8,
+            "encodedBytes": 490180
+          },
+          {
+            "domContentLoaded": 39.80000001192093,
+            "load": 39.90000003576279,
+            "fcp": 24,
+            "lcp": 24,
+            "cls": 0,
+            "resourceCount": 8,
+            "encodedBytes": 490180
+          },
+          {
+            "domContentLoaded": 19.599999964237213,
+            "load": 45,
+            "fcp": 24,
+            "lcp": 24,
+            "cls": 0,
+            "resourceCount": 8,
+            "encodedBytes": 490180
+          }
+        ],
+        "median": {
+          "domContentLoaded": 19.900000035762787,
+          "load": 44.200000047683716,
+          "fcp": 24,
+          "lcp": 24,
+          "cls": 0,
+          "resourceCount": 8,
+          "encodedBytes": 490180
+        }
+      }
+    },
+    "screens": [
+      {
+        "name": "mobile",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "좋아하는 마음이생명을 돌보는 기록으로.",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 276,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "embed",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "가까이 볼수록,새로운 세계",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사단법인 뉴리프 홈페이지",
+              "width": 148,
+              "height": 36
+            },
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 276,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "demo-tree",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "이름을 알면,다시 만나고 싶어져요.",
+          "statusMessages": [],
+          "smallTargets": []
+        },
+        "violations": []
+      },
+      {
+        "name": "species",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "함께 확인한 종",
+          "statusMessages": [
+            "목록을 불러올 수 없어요. 연결과 서비스 준비 상태를 확인해 주세요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "← 관찰실로",
+              "width": 69,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "mobile",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "좋아하는 마음이생명을 돌보는 기록으로.",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 346,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "embed",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "가까이 볼수록,새로운 세계",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사단법인 뉴리프 홈페이지",
+              "width": 148,
+              "height": 36
+            },
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 346,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "demo-tree",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "이름을 알면,다시 만나고 싶어져요.",
+          "statusMessages": [],
+          "smallTargets": []
+        },
+        "violations": []
+      },
+      {
+        "name": "species",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "함께 확인한 종",
+          "statusMessages": [
+            "목록을 불러올 수 없어요. 연결과 서비스 준비 상태를 확인해 주세요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "← 관찰실로",
+              "width": 69,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "mobile",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "좋아하는 마음이생명을 돌보는 기록으로.",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 436,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "embed",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "가까이 볼수록,새로운 세계",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사단법인 뉴리프 홈페이지",
+              "width": 148,
+              "height": 36
+            },
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 724,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "demo-tree",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "이름을 알면,다시 만나고 싶어져요.",
+          "statusMessages": [],
+          "smallTargets": []
+        },
+        "violations": []
+      },
+      {
+        "name": "species",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "함께 확인한 종",
+          "statusMessages": [
+            "목록을 불러올 수 없어요. 연결과 서비스 준비 상태를 확인해 주세요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "← 관찰실로",
+              "width": 69,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "photo-review",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "어떻게 알아볼까요?",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사진 처리 안내",
+              "width": 73,
+              "height": 17
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 230,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 180,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate-expanded",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 230,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 180,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "photo-review",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "어떻게 알아볼까요?",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사진 처리 안내",
+              "width": 73,
+              "height": 17
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 300,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "다른 각도 사진으로 이어서 관찰하기",
+              "width": 235,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 238,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate-expanded",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 300,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "다른 각도 사진으로 이어서 관찰하기",
+              "width": 235,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 238,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      }
+    ],
+    "interactions": [
+      {
+        "width": 320,
+        "name": "camera choice",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "upload stays local and consent gates identify",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "photo saved without login",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "saved record opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "synthetic candidate fixture seeded",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "candidate result opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "alternative candidate visible",
+        "passed": true,
+        "detail": "additional taps to reveal: 1"
+      },
+      {
+        "width": 320,
+        "name": "alternative candidate applies to unconfirmed record",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "camera choice",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "upload stays local and consent gates identify",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "photo saved without login",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "saved record opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "synthetic candidate fixture seeded",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "candidate result opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "alternative candidate visible",
+        "passed": true,
+        "detail": "additional taps to reveal: 1"
+      },
+      {
+        "width": 390,
+        "name": "alternative candidate applies to unconfirmed record",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "blockedExternal": {
+      "https://fonts.googleapis.com": 54,
+      "https://www.wikidata.org": 4,
+      "http://127.0.0.1:8788": 2,
+      "https://query.wikidata.org": 4
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "failures": []
+  },
+  "after": {
+    "generatedAt": "2026-11-23T12:36:14.691Z",
+    "methodology": {
+      "network": "All non-test-origin requests aborted; service workers disabled.",
+      "browser": "Chromium headless",
+      "viewportHeight": 844,
+      "deviceScaleFactor": 1,
+      "viewportMode": "320/390 use mobile viewport and touch, 768 uses desktop viewport; default Chromium user agent",
+      "throttling": "none",
+      "cache": "fresh context per timing sample",
+      "timingSamplesPerRoute": 5,
+      "timingNote": "DOMContentLoaded, load, paint and LCP are local lab samples, not field Core Web Vitals.",
+      "accessibility": "axe-core wcag2a, wcag2aa, wcag21aa; automated checks only",
+      "fixture": "public/icon-192.png uploaded locally; two synthetic candidate records seeded into isolated IndexedDB. No photo sent.",
+      "browserVersion": "153.0.8010.12"
+    },
+    "files": {
+      "total": {
+        "bytes": 3642422,
+        "count": 111
+      },
+      "staticAssets": {
+        "bytes": 3031670,
+        "count": 53
+      },
+      "mobile": {
+        "bytes": 25917,
+        "sha256": "af42aa449a125c30264d0f928ae16e5809ccd7fddb3de0ff8fe64d1ba81c815b"
+      },
+      "embed": {
+        "bytes": 27625,
+        "sha256": "b8c6fc8b596300c129f5cb1ccb2c1f5c2e67085582fa25ddc8f96562075942a2"
+      },
+      "demo-tree": {
+        "bytes": 13862,
+        "sha256": "619dac6ef120aed7585323bf2c1ad4e0386b0cbf12c38b3d4a42ea2ce7882c0f"
+      },
+      "species": {
+        "bytes": 7562,
+        "sha256": "849a87d7cd4e31b936611514e4486e3ad5c87df0273e87cc8bd0137d6e6231af"
+      }
+    },
+    "timing": {
+      "mobile": {
+        "samples": [
+          {
+            "domContentLoaded": 42.5,
+            "load": 84.30000001192093,
+            "fcp": 56,
+            "lcp": 56,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1087525
+          },
+          {
+            "domContentLoaded": 33.30000001192093,
+            "load": 74.90000003576279,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1087525
+          },
+          {
+            "domContentLoaded": 33,
+            "load": 75.59999996423721,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1087525
+          },
+          {
+            "domContentLoaded": 31.30000001192093,
+            "load": 73.69999998807907,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1087525
+          },
+          {
+            "domContentLoaded": 34.69999998807907,
+            "load": 76.69999998807907,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 18,
+            "encodedBytes": 1087525
+          }
+        ],
+        "median": {
+          "domContentLoaded": 33.30000001192093,
+          "load": 75.59999996423721,
+          "fcp": 48,
+          "lcp": 48,
+          "cls": 0,
+          "resourceCount": 18,
+          "encodedBytes": 1087525
+        }
+      },
+      "embed": {
+        "samples": [
+          {
+            "domContentLoaded": 78.89999997615814,
+            "load": 78.89999997615814,
+            "fcp": 68,
+            "lcp": 68,
+            "cls": 0,
+            "resourceCount": 19,
+            "encodedBytes": 1090613
+          },
+          {
+            "domContentLoaded": 78.10000002384186,
+            "load": 78.20000004768372,
+            "fcp": 68,
+            "lcp": 68,
+            "cls": 0,
+            "resourceCount": 19,
+            "encodedBytes": 1090613
+          },
+          {
+            "domContentLoaded": 38.5,
+            "load": 79.79999995231628,
+            "fcp": 52,
+            "lcp": 52,
+            "cls": 0,
+            "resourceCount": 19,
+            "encodedBytes": 1090613
+          },
+          {
+            "domContentLoaded": 33.89999997615814,
+            "load": 76.30000001192093,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 19,
+            "encodedBytes": 1090613
+          },
+          {
+            "domContentLoaded": 33.5,
+            "load": 75.10000002384186,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 19,
+            "encodedBytes": 1090613
+          }
+        ],
+        "median": {
+          "domContentLoaded": 38.5,
+          "load": 78.20000004768372,
+          "fcp": 52,
+          "lcp": 52,
+          "cls": 0,
+          "resourceCount": 19,
+          "encodedBytes": 1090613
+        }
+      },
+      "demo-tree": {
+        "samples": [
+          {
+            "domContentLoaded": 32,
+            "load": 57.5,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 30,
+            "load": 55,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 34.40000003576279,
+            "load": 58.69999998807907,
+            "fcp": 48,
+            "lcp": 48,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 29.600000023841858,
+            "load": 54.60000002384186,
+            "fcp": 44,
+            "lcp": 44,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          },
+          {
+            "domContentLoaded": 60.89999997615814,
+            "load": 60.89999997615814,
+            "fcp": 68,
+            "lcp": 68,
+            "cls": 0,
+            "resourceCount": 10,
+            "encodedBytes": 671356
+          }
+        ],
+        "median": {
+          "domContentLoaded": 32,
+          "load": 57.5,
+          "fcp": 48,
+          "lcp": 48,
+          "cls": 0,
+          "resourceCount": 10,
+          "encodedBytes": 671356
+        }
+      },
+      "species": {
+        "samples": [
+          {
+            "domContentLoaded": 24.5,
+            "load": 49.10000002384186,
+            "fcp": 28,
+            "lcp": 28,
+            "cls": 0,
+            "resourceCount": 9,
+            "encodedBytes": 495035
+          },
+          {
+            "domContentLoaded": 27.19999998807907,
+            "load": 51.69999998807907,
+            "fcp": 32,
+            "lcp": 32,
+            "cls": 0,
+            "resourceCount": 9,
+            "encodedBytes": 495035
+          },
+          {
+            "domContentLoaded": 24.900000035762787,
+            "load": 50.60000002384186,
+            "fcp": 32,
+            "lcp": 32,
+            "cls": 0,
+            "resourceCount": 9,
+            "encodedBytes": 495035
+          },
+          {
+            "domContentLoaded": 21.69999998807907,
+            "load": 46.39999997615814,
+            "fcp": 28,
+            "lcp": 28,
+            "cls": 0,
+            "resourceCount": 9,
+            "encodedBytes": 495035
+          },
+          {
+            "domContentLoaded": 24.69999998807907,
+            "load": 49.59999996423721,
+            "fcp": 32,
+            "lcp": 32,
+            "cls": 0,
+            "resourceCount": 9,
+            "encodedBytes": 495035
+          }
+        ],
+        "median": {
+          "domContentLoaded": 24.69999998807907,
+          "load": 49.59999996423721,
+          "fcp": 32,
+          "lcp": 32,
+          "cls": 0,
+          "resourceCount": 9,
+          "encodedBytes": 495035
+        }
+      }
+    },
+    "screens": [
+      {
+        "name": "mobile",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "좋아하는 마음이생명을 돌보는 기록으로.",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 276,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "embed",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "가까이 볼수록,새로운 세계",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사단법인 뉴리프 홈페이지",
+              "width": 148,
+              "height": 36
+            },
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 276,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "demo-tree",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "이름을 알면,다시 만나고 싶어져요.",
+          "statusMessages": [],
+          "smallTargets": []
+        },
+        "violations": []
+      },
+      {
+        "name": "species",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "함께 확인한 종",
+          "statusMessages": [
+            "목록을 불러올 수 없어요. 연결과 서비스 준비 상태를 확인해 주세요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "← 관찰실로",
+              "width": 69,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "mobile",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "좋아하는 마음이생명을 돌보는 기록으로.",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 346,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "embed",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "가까이 볼수록,새로운 세계",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사단법인 뉴리프 홈페이지",
+              "width": 148,
+              "height": 36
+            },
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 346,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "demo-tree",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "이름을 알면,다시 만나고 싶어져요.",
+          "statusMessages": [],
+          "smallTargets": []
+        },
+        "violations": []
+      },
+      {
+        "name": "species",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "함께 확인한 종",
+          "statusMessages": [
+            "목록을 불러올 수 없어요. 연결과 서비스 준비 상태를 확인해 주세요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "← 관찰실로",
+              "width": 69,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "mobile",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "좋아하는 마음이생명을 돌보는 기록으로.",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 436,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "embed",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "가까이 볼수록,새로운 세계",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사단법인 뉴리프 홈페이지",
+              "width": 148,
+              "height": 36
+            },
+            {
+              "tag": "a",
+              "label": "nature lens",
+              "width": 147,
+              "height": 41
+            },
+            {
+              "tag": "a",
+              "label": "공개 종 목록 보기",
+              "width": 102,
+              "height": 20
+            },
+            {
+              "tag": "summary",
+              "label": "숲의 이야기 둘러보기 · 예시",
+              "width": 724,
+              "height": 23
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "demo-tree",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "이름을 알면,다시 만나고 싶어져요.",
+          "statusMessages": [],
+          "smallTargets": []
+        },
+        "violations": []
+      },
+      {
+        "name": "species",
+        "width": 768,
+        "geometry": {
+          "viewport": 768,
+          "documentWidth": 768,
+          "bodyWidth": 768,
+          "primaryHeading": "함께 확인한 종",
+          "statusMessages": [
+            "목록을 불러올 수 없어요. 연결과 서비스 준비 상태를 확인해 주세요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "← 관찰실로",
+              "width": 69,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "photo-review",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "어떻게 알아볼까요?",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사진 처리 안내",
+              "width": 73,
+              "height": 17
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 230,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 180,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate-expanded",
+        "width": 320,
+        "geometry": {
+          "viewport": 320,
+          "documentWidth": 320,
+          "bodyWidth": 320,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 230,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 179,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 180,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "photo-review",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "어떻게 알아볼까요?",
+          "statusMessages": [],
+          "smallTargets": [
+            {
+              "tag": "a",
+              "label": "사진 처리 안내",
+              "width": 73,
+              "height": 17
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 300,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "다른 각도 사진으로 이어서 관찰하기",
+              "width": 235,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 238,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      },
+      {
+        "name": "candidate-expanded",
+        "width": 390,
+        "geometry": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "bodyWidth": 390,
+          "primaryHeading": "오늘 만난 자연",
+          "statusMessages": [
+            "공개 저장을 사용할 수 없어요. 사진은 이 기기에 그대로 있어요."
+          ],
+          "smallTargets": [
+            {
+              "tag": "summary",
+              "label": "공개 범위",
+              "width": 300,
+              "height": 21
+            },
+            {
+              "tag": "select",
+              "label": "기록하지 않음꽃봉오리꽃열매",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택해 메모에 추가잎이 노랗게 변함잎에 반점잎이 시듦잎 가장자리가 마름",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "select",
+              "label": "선택하지 않음그늘반그늘양지",
+              "width": 237,
+              "height": 41
+            },
+            {
+              "tag": "button",
+              "label": "사진으로 추정하기",
+              "width": 133,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "관찰 내용 저장",
+              "width": 111,
+              "height": 43
+            },
+            {
+              "tag": "button",
+              "label": "다른 각도 사진으로 이어서 관찰하기",
+              "width": 235,
+              "height": 43
+            },
+            {
+              "tag": "summary",
+              "label": "전문가 확인 요청",
+              "width": 238,
+              "height": 20
+            }
+          ]
+        },
+        "violations": []
+      }
+    ],
+    "interactions": [
+      {
+        "width": 320,
+        "name": "camera choice",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "upload stays local and consent gates identify",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "photo saved without login",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "saved record opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "synthetic candidate fixture seeded",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "candidate result opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 320,
+        "name": "alternative candidate visible",
+        "passed": true,
+        "detail": "additional taps to reveal: 0; candidate name bottom from result top: 870px; viewport height: 844px"
+      },
+      {
+        "width": 320,
+        "name": "alternative candidate applies to unconfirmed record",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "camera choice",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "upload stays local and consent gates identify",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "photo saved without login",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "saved record opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "synthetic candidate fixture seeded",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "candidate result opens",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "width": 390,
+        "name": "alternative candidate visible",
+        "passed": true,
+        "detail": "additional taps to reveal: 0; candidate name bottom from result top: 762px; viewport height: 844px"
+      },
+      {
+        "width": 390,
+        "name": "alternative candidate applies to unconfirmed record",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "blockedExternal": {
+      "https://fonts.googleapis.com": 54,
+      "http://127.0.0.1:8788": 4,
+      "https://www.wikidata.org": 4,
+      "https://query.wikidata.org": 4
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "failures": []
+  }
+}
