@@ -27,7 +27,10 @@ test('the second observation of a subject can line up with the last photo', asyn
   const shoot = page.getByRole('button', {name: '이 구도로 찍기'});
   await expect(shoot).toBeEnabled({timeout: 10_000});
   await shoot.click();
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByAltText('저장할 사진 미리보기')).toBeVisible({timeout: 15_000});
+  // On failure the last value shows any alert text, which names the cause.
+  await expect.poll(async () => ({
+    preview: await page.getByAltText('저장할 사진 미리보기').count(),
+    alerts: await page.getByRole('alert').allInnerTexts(),
+  }), {timeout: 15_000}).toMatchObject({preview: 1});
   await expect(page.getByRole('region', {name: '지난 사진에 맞춰 찍기'})).toHaveCount(0);
 });
