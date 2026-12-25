@@ -1187,3 +1187,6 @@ body:has(.yb-dialog[open]) {
 .yb-ghost-view img { pointer-events: none; mix-blend-mode: normal; }
 .yb-ghost-slider { display: grid; gap: 6px; font-size: 14px; }
 .yb-ghost-slider input { width: 100%; }
+
+/* Same tree picked by itself from the photo's place (device only). */
+.yb-near { display: flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.9rem; color: var(--fern); }

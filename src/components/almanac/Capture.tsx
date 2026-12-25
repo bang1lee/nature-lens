@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Images, LockKeyhole, Check, Users, ArrowRight, ScanLine } from 'lucide-react';
+import { Camera, Images, LockKeyhole, Check, Users, ArrowRight, ScanLine, MapPin } from 'lucide-react';
+import { autoPick, readPlaces, rememberPlace } from '@/lib/yearbook/subject-places';
+import type { Place, Suggestion } from '@/lib/yearbook/same-tree';
 import { GhostCamera } from './GhostCamera';
 import { isoKorea, validDay, phases, type Phase, type Moment } from '@/lib/almanac';
 import { change, identity } from './network';
@@ -26,6 +28,22 @@ import {
   type Controls,
 } from './common';
 
+/** One location fix for this capture, or null. Stays on the device. */
+function locateOnce(timeoutMs = 8000): Promise<Place | null> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs + 500);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { clearTimeout(timer); resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracyM: p.coords.accuracy }); },
+      () => { clearTimeout(timer); resolve(null); },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
+    );
+  });
+}
+function localStore() {
+  try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
+}
+
 export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?: string }) {
   // A phone may go offline while its native camera is open. Keep the selected target.
   const [initialRoom] = useState(group ? c.room : null);
@@ -34,6 +52,10 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
     active?.subjects ||
     Array.from(new Map(c.local.map((r) => [r.tree, { id: r.tree, name: r.label, hint: '' }])).values());
   const [selected, setSelected] = useState(tree || choices[0]?.id || '');
+  // Same tree, picked by itself from where this photo was taken (plan Y3). The person can still change it.
+  const touched = useRef(Boolean(tree));
+  const [here, setHere] = useState<Place | null>(null);
+  const [near, setNear] = useState<Suggestion | null>(null);
   const chosen = choices.find((t) => t.id === selected);
   const [newName, setNewName] = useState('');
   const [date, setDate] = useState(isoKorea());
@@ -71,6 +93,14 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
     try {
       const next = await compressed(file);
       if (ticket === index.current) setPhoto(next);
+      if (ticket === index.current && choices.length) {
+        void locateOnce().then((place) => {
+          if (ticket !== index.current || !place) return;
+          setHere(place);
+          const top = autoPick(place, choices, readPlaces(localStore()));
+          if (top && !touched.current) { setSelected(top.id); setNear(top); }
+        });
+      }
     } catch (e) {
       if (ticket === index.current)
         task.setError(
@@ -107,6 +137,7 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
       ...(active ? { origin: active.info.id } : {}),
     };
     await saveHere(row, photo);
+    if (here) rememberPlace(localStore(), row.tree, here);
     await c.reloadLocal();
     c.visit('mine', date);
     c.show({ kind: 'saved', entry: row });
@@ -170,7 +201,7 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
         {choices.length > 0 && (
           <label>
             관찰 대상
-            <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+            <select value={selected} onChange={(e) => { touched.current = true; setNear(null); setSelected(e.target.value); }}>
               {choices.map((t, i) => (
                 <option key={t.id} value={t.id}>
                   {i + 1}. {t.name}
@@ -179,6 +210,12 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
               {!active && <option value="">새로운 대상 추가</option>}
             </select>
           </label>
+        )}
+        {near && near.id === selected && (
+          <p className="yb-near" role="status">
+            <MapPin aria-hidden="true" size={16} />
+            지난번 그 자리예요{near.distanceM !== null ? ` · 약 ${Math.round(near.distanceM)}m` : ''}
+          </p>
         )}
         {!selected && (
           <label>
