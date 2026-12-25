@@ -91,6 +91,15 @@
       "state": "probation",
       "why": "공개 피드 경로를 바꾼 파일은 항목별 공개 여부와 내리기 경로를 함께 다뤄야 한다(ADR 0004, 공개 기본 허용 결정 반영).",
       "check": "for f in $(git diff --name-only \"$NL_BASE\"...HEAD -- worker src | xargs -r grep -lE '/(stories|public-feed)' 2>/dev/null); do grep -qE 'visibility|homepageConsent' \"$f\" && grep -qiE 'hidden|takedown|moderat' \"$f\" || { echo \"$f\"; exit 1; }; done"
+    },
+    {
+      "id": "R-NO-NEW-TOGGLE",
+      "spec": "simple-by-default@1",
+      "layer": "lint",
+      "required": true,
+      "state": "probation",
+      "why": "이용자 화면에 새 토글·체크박스·선택 상자를 더하면 표시한다. 꼭 필요하면 PR 본문에 이유를 쓰고 검수자가 판정한다.",
+      "check": "! git diff \"$NL_BASE\"...HEAD -- 'src/components/lens' 'src/components/almanac' | grep -E '^\\+[^+].*(<ToggleButton|aria-pressed=|type=\"checkbox\"|<select)'"
     }
   ]
 }

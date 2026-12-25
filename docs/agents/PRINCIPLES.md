@@ -14,6 +14,7 @@ Banglee의 "하네스 인물 지도"를 네이처 렌즈 루프에 옮긴 것. �
 | 정렬 인터뷰, CONTEXT와 ADR, 수직 슬라이스, TDD | Matt Pocock | `docs/adr/`, PR 하나 = 화면부터 시험까지 한 조각, 시험 없는 src 변경은 R-TEST-WITH-SRC가 표시 | 적용(정렬 인터뷰는 대화에서) |
 | 장기 하네스: initializer, progress 파일, feature list, 한 번에 한 기능 | Anthropic | 루트 `PROGRESS.md`, `FEATURES.json`, 티켓 하나씩 | 적용 |
 | lethal trifecta: 사적 데이터·신뢰 불가 콘텐츠·외부 통신 중 하나를 끊는다 | Simon Willison | [ADR 0004](../adr/0004-lethal-trifecta-split.md), 명세 `trifecta-split@1` | 적용(probation) |
+| 이용자는 고르지 않는다: 선택지·글 최소, 이미지·다이어그램·아이콘 | Banglee (2026-12-26) | 명세 `simple-by-default@1`(최상위 화면 기준), 검사 `R-NO-NEW-TOGGLE`(probation) | 적용 |
 | 프로젝트별 verify 스킬 고정 | 약한 지점 | `.claude/skills/verify/SKILL.md` | 적용 |
 | 유지보수 routines 정기화 | 약한 지점 | 07:17 리서치 하트비트. 주 1회 `--evolve`·실패 분류 점검은 루틴으로 제안(설정은 메인 채팅) | 일부 |
 

@@ -241,6 +241,45 @@
       "addedAt": "2026-12-25T18:31:04.823Z",
       "updatedAt": "2026-12-25T18:31:04.823Z",
       "pr": null
+    },
+    {
+      "id": "IDEA-19233773",
+      "status": "candidate",
+      "source": "user",
+      "area": "camp",
+      "text": "캠프 보드는 캠프 참여자와 관리자만 보게: 서버가 참여 토큰 없는 보드 조회를 거절, 공개 프리셋 보드 목록은 검수본에서만",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:35:47.306Z",
+      "updatedAt": "2026-12-25T18:35:47.306Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-143df2c9",
+      "status": "candidate",
+      "source": "review",
+      "area": "lens",
+      "text": "첫 사용 동의 기록을 서버에도 남기고(버전·시각·본인/보호자), 계정 창에 동의 철회 버튼 하나",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:35:47.371Z",
+      "updatedAt": "2026-12-25T18:35:47.371Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-017e98d0",
+      "status": "candidate",
+      "source": "user",
+      "area": "lens",
+      "text": "화면 단순화 점검: 렌즈·도감·캠프 화면의 선택지와 글을 줄이고 아이콘·이미지·다이어그램으로 바꿀 곳 목록(simple-by-default)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:35:47.437Z",
+      "updatedAt": "2026-12-25T18:35:47.437Z",
+      "pr": null
     }
   ]
 }

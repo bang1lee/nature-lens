@@ -23,3 +23,8 @@
 - 추가: 단일 지표·회차 유지/폐기(`scripts/loop-cycle.mjs verdict`), 실패 표본·분류·targeted eval 후보(`failures`), `PROGRESS.md`·`FEATURES.json`, ADR 0003·0004, 저장소 고정 verify 스킬, 원칙 문서, 명세 `trifecta-split@1`과 검사 `R-PUBLIC-FEED-CONSENT`(probation).
 - 첫 실패 분석 결과: env-mismatch 2건이 가드 없이 반복 → targeted eval 티켓 접수. timing 1건(WebKit 대기)은 재시도로 덮었을 뿐 원인 미관측.
 - 첫 판정: C1 폐기(내 시험의 타입 오류로 R-TYPECHECK가 막음), C2 유지(77.8%→77.8%), C3 유지(→88.9%), C4 유지(88.9%).
+
+## C8 (2026-12-26 03:55 KST) — 화면 단순화를 최상위 화면 기준으로
+- 출처: Banglee 결정(동의는 처음 한 번, 공개 여부 버튼 없음, 캠프 보드는 참여자·관리자만, 선택지와 글은 최소로).
+- 추가: 명세 `simple-by-default@1`을 명세 목록 맨 앞에, 검사 `R-NO-NEW-TOGGLE`(probation, 렌즈·도감 화면에 새 토글·체크박스·선택 상자가 생기면 표시).
+- 가드레일 INV-01·INV-11을 첫 사용 동의 한 번에 맞게 고침(PR #26).

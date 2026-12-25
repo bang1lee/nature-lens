@@ -55,24 +55,25 @@
     {
       "id": "loop-intake-and-main-only-deploy",
       "area": "harness",
-      "status": "in-review",
+      "status": "passing",
       "verify": "tests/loop-intake.test.ts",
       "pr": 23
     },
     {
       "id": "research-lane-digest",
       "area": "harness",
-      "status": "in-review",
+      "status": "passing",
       "verify": "tests/loop-intake.test.ts",
       "pr": 23
     },
     {
       "id": "shared-yearbook-server",
       "area": "server",
-      "status": "in-review",
+      "status": "passing",
       "verify": "tests/shared-yearbook-server.test.ts",
       "pr": 24,
-      "deploy": "needs Cloudflare deploy by a person"
+      "deploy": "needs Cloudflare deploy by a person",
+      "note": "merged #24; Cloudflare deploy by a person"
     },
     {
       "id": "loop-cycle-verdict-and-failures",
@@ -119,6 +120,24 @@
       "area": "community",
       "status": "planned",
       "doc": "docs/plant-info-and-experts-plan.md"
+    },
+    {
+      "id": "start-consent-once",
+      "area": "lens",
+      "status": "in-review",
+      "verify": "tests/start-consent.test.ts",
+      "pr": 26
+    },
+    {
+      "id": "camp-board-participants-only",
+      "area": "camp",
+      "status": "planned"
+    },
+    {
+      "id": "simple-ui-pass",
+      "area": "lens",
+      "status": "planned",
+      "spec": "simple-by-default@1"
     }
   ]
 }
