@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookmarkCheck, Camera, CloudUpload, Edit3, LoaderCircle, Trash2 } from 'lucide-react';
 import { fetchSpeciesGuide } from '@/lib/lens/client';
+import { matchExactGuide } from '@/lib/lens/species-catalog';
 import type { LensCandidate, SpeciesGuide, VaultRecord } from '@/lib/lens/contract';
 import type { ActiveLensSession } from '@/lib/lens/session';
 import SpeciesDeepDive from './SpeciesDeepDive';
@@ -67,7 +68,7 @@ export default function PlantResultView({
   }
 
   const [selectedIdx, setSelectedIdx] = useState(resolveInitialIndex);
-  const [activeGuide, setActiveGuide] = useState<SpeciesGuide | null>(record?.guide ?? draft?.guide ?? null);
+  const [storedGuide, setActiveGuide] = useState<SpeciesGuide | null>(record?.guide ?? draft?.guide ?? null);
   const [loadingGuide, setLoadingGuide] = useState(false);
   const [candError, setCandError] = useState('');
   const candGenRef = useRef(0);
@@ -92,6 +93,7 @@ export default function PlantResultView({
     score: record?.confidence ?? 0,
   };
 
+  const activeGuide = matchExactGuide(currentCandidate.scientificName, storedGuide);
   const candidateName = currentCandidate.scientificName.trim().replace(/\s+/g, ' ');
   // Ask only for an exact binomial; never show a genus/related-species card as the result.
   const exactName = draft?.identificationReview === 'candidate' && /^[A-Z][a-z-]+ [a-z][a-z-]+$/.test(candidateName) ? candidateName : null;
@@ -123,7 +125,8 @@ export default function PlantResultView({
     setCandError('');
     setLoadingGuide(true);
     try {
-      const nextGuide = await fetchSpeciesGuide(draft?.identificationReview ? null : endpoint, chosen.scientificName);
+      const nextGuide = matchExactGuide(chosen.scientificName,
+        await fetchSpeciesGuide(draft?.identificationReview ? null : endpoint, chosen.scientificName));
       if (candGenRef.current !== myGen) return;
       const updatedGuide =
         nextGuide ??

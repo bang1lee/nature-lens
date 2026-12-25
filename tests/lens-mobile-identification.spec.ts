@@ -13,6 +13,16 @@ for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as cons
     if(route.request().method()!=='GET')otherWrites++;
     return route.fulfill({json:{}});
   });
+  if(outcome==='fresh-guest')await page.addInitScript(()=>{
+    const any = Object.getOwnPropertyDescriptor(AbortSignal,'any');
+    const timeout = Object.getOwnPropertyDescriptor(AbortSignal,'timeout');
+    Object.defineProperty(AbortSignal, 'any', {value:undefined, configurable:true});
+    Object.defineProperty(AbortSignal, 'timeout', {value:undefined, configurable:true});
+    Object.assign(window,{restoreAbortFixture:() => {
+      if(any) Object.defineProperty(AbortSignal,'any',any);
+      if(timeout) Object.defineProperty(AbortSignal,'timeout',timeout);
+    }});
+  });
   if(outcome!=='fresh-guest')await page.addInitScript(()=>{
     const now=Math.floor(Date.now()/1000),token=`${btoa('{"alg":"none"}')}.${btoa(JSON.stringify({sub:'fictional-user',exp:now+3600}))}.test`;
     localStorage.setItem('sb-mock-auth-token',JSON.stringify({access_token:token,refresh_token:'test',expires_at:now+3600,token_type:'bearer',user:{id:'fictional-user',aud:'authenticated',role:'authenticated',is_anonymous:false,app_metadata:{},user_metadata:{}}}));
@@ -26,6 +36,7 @@ for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as cons
     return route.fulfill({json:{state:positive?'candidates':outcome,provider:'plantnet',modelVersion:'fixture',needsHumanReview:true,candidates:positive?[
       {scientificName:'Monstera deliciosa',commonName:'몬스테라',score:0.85},
       {scientificName:'Poa pratensis',commonName:'왕포아풀',score:0.11},
+      {scientificName:'Acer amoenum',commonName:'가상 별칭 후보',score:0.03},
     ]:[]}});
   });
   await page.goto('/lens/');
@@ -43,8 +54,40 @@ for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as cons
     await expect(page.getByText(/AI가 사진에서 찾은 후보/)).toBeVisible();
     await expect(page.getByText('한눈에 알아보는 핵심 단서')).toBeVisible();
     await expect(page.getByText('미보관 · 저장하기')).toBeVisible();
+    if (outcome==='fresh-guest') {
+      await page.evaluate(() => (window as unknown as {restoreAbortFixture():void}).restoreAbortFixture());
+      let guestRequests = 0, saves = 0;
+      let finish!: () => void;
+      const hold = new Promise<void>((resolve) => { finish = resolve; });
+      await page.route(/^https:\/\/mock\.lens\.test\/lens\/vault(?:\b|\/)/, route => {
+        if(route.request().method() !== 'GET') saves++;
+        return route.fulfill({json:{records:[]}});
+      });
+      await page.route('https://mock.lens.test/lens/session/guest', async route => {
+        guestRequests++;
+        await hold;
+        await route.fulfill({json:{mode:'guest-name',ownerId:'fictional-lens-guest',displayName:'가상 관찰자',token:'fictional-lens-token',issuedAt:new Date().toISOString()}});
+      });
+      try {
+        await page.getByText('미보관 · 저장하기').click();
+        await page.getByLabel('별명 또는 캠프 이름 (2~24자)').fill('가상 관찰자');
+        await page.getByRole('button',{name:'아이디 만들고 바로 저장하기'}).click();
+        await expect.poll(() => guestRequests).toBe(1);
+        await page.getByRole('button',{name:'계정 창 닫기'}).click();
+        const reply = page.waitForResponse(response => response.url().endsWith('/lens/session/guest'));
+        finish();
+        await (await reply).finished();
+        await expect(page.getByText('미보관 · 저장하기')).toBeVisible();
+        expect(await page.evaluate(() => localStorage.getItem('nature-lens:v2-guest-session'))).toBeNull();
+        expect(saves).toBe(0);
+      } finally { finish(); }
+    }
     await page.getByRole('button',{name:/왕포아풀/}).click();
     await expect(page.getByRole('heading',{name:'왕포아풀',exact:true})).toBeVisible();
+    await expect(page.getByText('이 종과 정확히 일치하는 도감 자료를 찾지 못했어요.')).toBeVisible();
+    await expect(page.getByText('한눈에 알아보는 핵심 단서')).toHaveCount(0);
+    await page.getByRole('button',{name:/가상 별칭 후보/}).click();
+    await expect(page.getByRole('heading',{name:'가상 별칭 후보',exact:true})).toBeVisible();
     await expect(page.getByText('이 종과 정확히 일치하는 도감 자료를 찾지 못했어요.')).toBeVisible();
     await expect(page.getByText('한눈에 알아보는 핵심 단서')).toHaveCount(0);
   }else{
@@ -94,4 +137,128 @@ test('the renewal reads same-origin old records without creating or rewriting a 
   };
  }));
  expect(original).toEqual([[observation],[{id:'fixture-c1',name:'가상 컬렉션'}],[location]]);
+});
+
+test('an album preview stops live camera and a late hidden camera request does not linger', async ({page}) => {
+ await page.addInitScript(() => {
+  let visibility: DocumentVisibilityState = 'visible';
+  const events = { requests: 0, stopped: 0 };
+  const pending: Array<() => void> = [];
+  Object.defineProperty(document, 'visibilityState', { get: () => visibility });
+  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: () => {
+   events.requests++;
+   return new Promise<MediaStream>((resolve) => pending.push(() => {
+    const stream = new MediaStream();
+    Object.defineProperty(stream, 'getTracks', { value: () => [{ stop: () => { events.stopped++; } }] });
+    resolve(stream);
+   }));
+  }}});
+  Object.assign(window, { cameraFixture: {
+   events, resolve: () => pending.splice(0).forEach((done) => done()),
+   hide: () => { visibility = 'hidden'; document.dispatchEvent(new Event('visibilitychange')); },
+   show: () => { visibility = 'visible'; document.dispatchEvent(new Event('visibilitychange')); },
+  } });
+ });
+ type Fixture = { events: { requests: number; stopped: number }; resolve(): void; hide(): void; show(): void };
+ const camera = (action: 'report' | 'hide-resolve' | 'show' | 'resolve' = 'report') => page.evaluate((command) => {
+  const fixture = (window as unknown as { cameraFixture: Fixture }).cameraFixture;
+  if (command === 'hide-resolve') { fixture.hide(); fixture.resolve(); }
+  if (command === 'show') fixture.show();
+  if (command === 'resolve') fixture.resolve();
+  return fixture.events;
+ }, action);
+ await page.goto('/lens/');
+ const open = () => page.getByRole('button',{name:'사진 찍고 바로 알아보기',exact:true}).first().click();
+ await open();
+ await expect.poll(() => camera().then((f) => f.requests)).toBeGreaterThan(0);
+ await camera('hide-resolve');
+ await expect.poll(() => camera().then((f) => f.stopped)).toBeGreaterThan(0);
+ await expect(page.locator('video')).toHaveCount(0);
+ const requests = await camera().then((f) => f.requests);
+ await camera('show');
+ await expect.poll(() => camera().then((f) => f.requests)).toBeGreaterThan(requests);
+ await camera('resolve');
+ await expect(page.locator('video')).toHaveCount(1);
+ const before = await camera().then((f) => f.stopped);
+ await page.getByLabel('앨범에서 사진 고르기').setInputFiles('public/icon-192.png');
+ await expect(page.getByAltText('확인할 식물 사진')).toBeVisible();
+ await expect.poll(() => camera().then((f) => f.stopped)).toBeGreaterThan(before);
+ await expect(page.locator('video')).toHaveCount(0);
+});
+
+for (const action of ['close', 'timeout'] as const) {
+ test(`a pending guest connection can ${action} without a late photo upload`, async ({page}) => {
+  let signups = 0, sent = 0;
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => { release = resolve; });
+  const expires = Math.floor(Date.now()/1000)+3600;
+  const token = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify({sub:'fictional-guest',exp:expires})).toString('base64url')}.test`;
+  await page.route('**/*', route => new URL(route.request().url()).hostname==='127.0.0.1' ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+   const timeout = window.setTimeout.bind(window);
+   Object.defineProperty(window, 'setTimeout', {value: (fn: TimerHandler, ms?: number, ...args: unknown[]) => timeout(fn, ms === 12_000 ? 1_500 : ms, ...args)});
+  });
+  await page.route('https://mock.identify.test/identify', route => { sent++; return route.abort(); });
+  await page.route('https://mock.supabase.co/**', async route => {
+   if(new URL(route.request().url()).pathname !== '/auth/v1/signup') return route.fulfill({json:{}});
+   signups++;
+   await delayed;
+   await route.fulfill({json:{access_token:token,refresh_token:'fictional',expires_in:3600,expires_at:expires,token_type:'bearer',user:{id:'fictional-guest',aud:'authenticated',role:'authenticated',is_anonymous:true,app_metadata:{},user_metadata:{},created_at:new Date().toISOString()}}});
+  });
+  try {
+   await page.goto('/lens/');
+   await page.getByRole('button',{name:'사진 찍고 바로 알아보기',exact:true}).first().click();
+   await page.getByLabel('앨범에서 사진 고르기').setInputFiles('public/icon-192.png');
+   await page.getByRole('button',{name:/식별을 위해 사진/}).click();
+   await page.getByRole('button',{name:/사람과 개인정보/}).click();
+   await page.getByRole('button',{name:'식물 이름 후보 찾기'}).click();
+   await expect.poll(() => signups).toBe(1);
+   if(action==='close'){
+    await page.getByRole('button',{name:'촬영 화면 닫기'}).click();
+    await expect(page.getByRole('region',{name:'식물 바로 촬영 및 식별'})).toHaveCount(0);
+   }else{
+    await expect(page.getByRole('region',{name:'식물 바로 촬영 및 식별'}).getByRole('alert')).toContainText('연결 시간이 초과됐어요');
+    await expect(page.getByAltText('확인할 식물 사진')).toBeVisible();
+    await expect(page.getByRole('button',{name:'식물 이름 후보 찾기'})).toBeEnabled();
+   }
+   const reply = page.waitForResponse(r => r.url().includes('/auth/v1/signup'));
+   release();
+   await reply;
+   // Ensure the shared auth actually finished storing the session after the abandoned attempt.
+   await expect.poll(() => page.evaluate(() => !!localStorage.getItem('nature-lens:guest-session:v1'))).toBe(true);
+   expect(sent).toBe(0);
+  } finally { release(); }
+ });
+}
+
+test('Camp photo selection and replacement stay local and clear stale species', async ({page}) => {
+ const date = new Date().toISOString();
+ let transmitted = 0;
+ await page.addInitScript((issuedAt) => {
+  localStorage.setItem('nature-lens:v2-guest-session', JSON.stringify({
+   mode:'guest-name',ownerId:'camp-fixture',displayName:'가상 관찰자',token:'lens-guest.fixture',issuedAt,
+  }));
+ },date);
+ await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+ await page.route('https://mock.identify.test/**',route=>{transmitted++;return route.abort();});
+ await page.route('https://mock.lens.test/**',route=>{
+  const pathname = new URL(route.request().url()).pathname;
+  if(route.request().method()!=='GET'){transmitted++;return route.abort();}
+  if(pathname==='/lens/camp/boards/NL-KIDS-01') return route.fulfill({json:{board:{
+   classCode:'NL-KIDS-01',title:'가상 보드',location:'가상 장소',template:'children-play',teams:['가상 모둠'],
+   missions:[{id:'leaf-shape',emoji:'🌿',title:'잎 관찰',prompt:'잎을 살펴보세요.',sense:'시각'}],
+   createdAt:date,updatedAt:date,
+  },cards:[]}});
+  return route.fulfill({json:{}});
+ });
+ await page.goto('/lens/?tab=camp');
+ await page.getByRole('button',{name:'카드 올리기',exact:true}).click();
+ await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/pine.jpg');
+ await expect(page.getByAltText('올릴 식물 사진 미리보기')).toBeVisible();
+ const name = page.getByLabel('식물 또는 발견 이름');
+ await expect(name).toHaveValue('');
+ await name.fill('가상의 이름');
+ await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/maple.jpg');
+ await expect(name).toHaveValue('');
+ expect(transmitted).toBe(0);
 });

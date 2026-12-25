@@ -267,7 +267,9 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   // Compose & publish a new camp card
   await page.getByRole('button', { name: '카드 올리기' }).click();
   await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/pine.jpg');
-  await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue(/소나무/, { timeout: 10_000 });
+  await expect(page.getByAltText('올릴 식물 사진 미리보기')).toBeVisible();
+  await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue('');
+  await page.getByLabel('식물 또는 발견 이름').fill('소나무');
   await page.getByLabel('모둠 선택', { exact: true }).selectOption('1조 소나무');
   await page.getByLabel('오감 미션', { exact: true }).selectOption('forest-scent');
   await page.getByLabel('왜 찍었나요? 관찰 한 줄 소감').fill('오흥리 숲길에서 솔방울과 두 가닥 솔잎을 찾았어요.');
@@ -343,7 +345,8 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
   const sharedNote = '오흥리 숲길에서 솔방울과 두 가닥 솔잎을 찾았어요.';
   await page.getByRole('button', { name: '카드 올리기' }).click();
   await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/maple.jpg');
-  await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue(/단풍나무/);
+  await expect(page.getByAltText('올릴 식물 사진 미리보기')).toBeVisible();
+  await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue('');
   await page.getByLabel('식물 또는 발견 이름').fill('소나무');
   await page.getByLabel('모둠 선택', { exact: true }).selectOption('1조 소나무');
   await page.getByLabel('오감 미션', { exact: true }).selectOption('forest-scent');
@@ -473,7 +476,9 @@ test('Nature Lens V2 Round 2 full real-gateway E2E: real plant photos, 5-slot do
       await expect(page.getByText(/산·갯벌 음영지역\(오프라인\)이에요/)).toBeVisible({ timeout: 5_000 });
       await page.getByRole('button', { name: '카드 올리기' }).click();
       await page.getByLabel('캠프 사진 고르기').setInputFiles('public/lens-plants/maple.jpg');
-      await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue(/단풍나무/, { timeout: 10_000 });
+      await expect(page.getByAltText('올릴 식물 사진 미리보기')).toBeVisible();
+      await expect(page.getByLabel('식물 또는 발견 이름')).toHaveValue('');
+      await page.getByLabel('식물 또는 발견 이름').fill('단풍나무');
       await page.getByLabel('왜 찍었나요? 관찰 한 줄 소감').fill('안성 뒷산 음영지역에서 오프라인 기록 테스트');
       await page.getByLabel('오늘의 한 단어').fill('#오프라인테스트');
       await page.getByRole('button', { name: '오프라인 임시 보관하기' }).click();

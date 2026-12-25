@@ -40,5 +40,18 @@ try{
  const manifest=await page.evaluate(async()=>{const link=document.querySelector('link[rel=manifest]');return fetch(link.href).then(r=>r.json());});
  if(manifest.start_url!=='./board/')throw new Error('Wrong board install start URL');
  await page.goto(`${origin}${base}/plants/demo-tree-001/`);await page.getByRole('link',{name:'내 관찰 시작하기'}).click();await page.getByRole('button',{name:'오늘의 자연 기록하기'}).waitFor();
- if(errors.length)throw new Error(errors.join('\n'));console.log('PASS: production basePath, first-visit precache, offline reload and yearbook, local review, PDF rendering, offline board camera and persistence, board manifest, zero page errors');
+ // GitHub Pages is shipped as an unconfigured review build; verify that the exported route says so.
+ await context.setOffline(false);
+ const lensPreview = await context.newPage();
+ diagnosticPage = lensPreview;
+ lensPreview.on('pageerror', e => errors.push(e.message));
+ const lensResponse = await lensPreview.goto(`${origin}${base}/lens/`);
+ if (!lensResponse?.ok()) throw new Error('Lens review route missing from static export');
+ await lensPreview.getByText('샘플 사진 체험판 · 실제 사진 식별은 연결되지 않았어요.', {exact:true}).waitFor();
+ await lensPreview.getByRole('button',{name:'사진 찍고 바로 알아보기',exact:true}).first().click();
+ await lensPreview.getByLabel('앨범에서 사진 고르기').setInputFiles('public/icon-192.png');
+ await lensPreview.getByText(/이 주소에서는 실제 사진 식별이 연결되지 않았어요/).waitFor();
+ if (await lensPreview.getByRole('button',{name:'식물 이름 후보 찾기',exact:true}).count()) throw new Error('Review export unexpectedly offers actual photo identification');
+ await lensPreview.getByRole('link',{name:'실제 식별이 연결된 모바일판 열기'}).waitFor();
+ if(errors.length)throw new Error(errors.join('\n'));console.log('PASS: production basePath, first-visit precache, offline reload and yearbook, local review, PDF rendering, offline board camera and persistence, board manifest, Lens demo-only export, zero page errors');
 }catch(error){await mkdir('test-results',{recursive:true});if(diagnosticPage){await diagnosticPage.screenshot({path:'test-results/production-failure.png',fullPage:true});console.error('PAGE:',await diagnosticPage.locator('body').innerText());}throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
