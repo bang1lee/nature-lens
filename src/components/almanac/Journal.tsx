@@ -111,7 +111,7 @@ export function Journal({
         )}
       </div>
       <div className="yb-tools">
-        <div className="yb-pickers">
+        <div className={isBook ? 'yb-pickers yb-edition-pickers' : 'yb-pickers'}>
           {isBook && c.room && (
             <select
               aria-label="도감 범위"
@@ -398,8 +398,13 @@ function Edition({
     <div className="yb-edition">
       <div className="yb-print-tools">
         <label>
-          도감 종류
-          <select value={month} onChange={(e) => changeMonth(e.target.value)} disabled={task.busy}>
+          <span>도감 종류</span>
+          <select
+            aria-label="도감 종류"
+            value={month}
+            onChange={(e) => changeMonth(e.target.value)}
+            disabled={task.busy}
+          >
             <option value="">한 해 도감</option>
             {months.map((m) => (
               <option key={m} value={m}>

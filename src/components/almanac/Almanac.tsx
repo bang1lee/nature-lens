@@ -94,6 +94,7 @@ export default function Almanac() {
     }
   }, []);
   const visit = useCallback((next: Area, date?: string) => {
+    notice('');
     setPage((old) => ({ area: next, date, index: old.index + 1 }));
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);

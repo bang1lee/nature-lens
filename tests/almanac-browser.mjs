@@ -261,6 +261,21 @@ try {
   await click(guest, '공동 도감');
   await expect(guest.locator('.yb-paper article')).toHaveCount(1);
   await inspect(guest, 'mobile yearbook');
+  await expect(guest.locator('.yb-toast')).toHaveCount(0);
+  for (const width of [320, 360, 390]) {
+    await guest.setViewportSize({ width, height: 830 });
+    await inspect(guest, 'edition at ' + width, false);
+    const readable = await label(guest, '도감 종류').evaluate((select) => {
+      const style = getComputedStyle(select);
+      const text = document.createElement('canvas').getContext('2d');
+      text.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+      const width = text.measureText(select.selectedOptions[0].textContent).width;
+      return (
+        select.clientWidth >= width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 24
+      );
+    });
+    assert.ok(readable, 'allow room for the full edition title and native arrow at ' + width);
+  }
   await label(guest, '도감 범위').selectOption('mine');
   await expect(guest.locator('.yb-paper')).toContainText('비공개 개인용');
   await expect(guest.locator('.yb-paper')).toContainText('아래쪽');
