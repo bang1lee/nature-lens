@@ -10,7 +10,7 @@
 | 출처 | 넣는 법 |
 |---|---|
 | Banglee의 아이디어 | `node scripts/loop-intake.mjs add --source user --text "…"` (Claude가 대화에서 옮김) |
-| 일일 리서치(07:17 KST 루틴, Jetpost 노트의 "아이디어 후보:" 줄) | 노트를 파일로 받아 `node scripts/loop-intake.mjs from-note 노트.md --source research` |
+| 일일 리서치(07:17 KST 루틴, Jetpost 노트의 "아이디어 후보:"·"따라 쓰기:" 줄) | Gemini 리서치 레인이 `digest`로 묶고 점수를 낸 뒤 상위만 `add`. 절차는 [리서치 레인](research-lane.md) |
 | 뮤즈 피드·인스타그램·스레드 | 뮤즈 답장의 제안을 `--source muse`로 |
 | 검수·CI에서 나온 고칠 점 | `--source review` |
 

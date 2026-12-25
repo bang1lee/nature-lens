@@ -137,6 +137,19 @@
       "addedAt": "2026-12-25T18:13:34.765Z",
       "updatedAt": "2026-12-25T18:13:43.688Z",
       "pr": null
+    },
+    {
+      "id": "IDEA-bd5c8cec",
+      "status": "candidate",
+      "source": "user",
+      "area": "harness",
+      "text": "뮤즈와 협업해 비슷한 앱의 문화 트렌드 성장 가능성, 마케팅·광고 방향, 하네스 설계 인물 팔로업을 매일 모아 따라 쓸 수 있게 하는 리서치 레인",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:23:34.958Z",
+      "updatedAt": "2026-12-25T18:23:34.958Z",
+      "pr": null
     }
   ]
 }

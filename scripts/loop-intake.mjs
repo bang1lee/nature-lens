@@ -2,7 +2,8 @@
 // Idea intake for the agent loop (no dependencies).
 //
 //   node scripts/loop-intake.mjs add --source user|research|muse|review --text "..." [--spec ID] [--area lens|yearbook|camp|homepage|harness|server]
-//   node scripts/loop-intake.mjs from-note FILE --source research     # pulls lines starting "아이디어 후보:"
+//   node scripts/loop-intake.mjs from-note FILE --source research     # pulls "아이디어 후보:" and "따라 쓰기:" lines
+//   node scripts/loop-intake.mjs digest FILE [--top 5] [--json]        # clusters and pre-scores a research note (research lane)
 //   node scripts/loop-intake.mjs triage ID --status ready|parked|rejected [--why "..."] [--owns "glob,glob"] [--spec ID]
 //   node scripts/loop-intake.mjs next          # the ready ticket the loop takes next
 //   node scripts/loop-intake.mjs list [--status S]
@@ -58,6 +59,89 @@ export function ideasFromNote(markdown) {
 }
 
 /**
+ * Pure: every candidate line in a research note, with the date of the
+ * section it sits under ("## 리서치 2026-12-27"). "따라 쓰기:" lines are
+ * harness-playbook ideas (how someone else runs their agent loop).
+ * @param {string} markdown
+ * @returns {{kind:'idea'|'follow',text:string,day:string|null}[]}
+ */
+export function noteLines(markdown) {
+  /** @type {{kind:'idea'|'follow',text:string,day:string|null}[]} */
+  const out = [];
+  let day = null;
+  for (const raw of markdown.split('\n')) {
+    const heading = raw.match(/^#{1,6}\s.*?(\d{4}-\d{2}-\d{2})/);
+    if (heading) { day = heading[1]; continue; }
+    const l = raw.replace(/^\s*[-*]\s*/, '').trim();
+    for (const [prefix, kind] of /** @type {const} */ ([['아이디어 후보:', 'idea'], ['따라 쓰기:', 'follow']])) {
+      if (l.startsWith(prefix)) {
+        const text = l.slice(prefix.length).trim().replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+        if (text) out.push({ kind, text, day });
+      }
+    }
+  }
+  return out;
+}
+
+/** @param {string} s */
+function bigrams(s) {
+  const t = s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const set = new Set();
+  for (let i = 0; i < t.length - 1; i++) set.add(t.slice(i, i + 2));
+  return set;
+}
+/** Pure: character-bigram overlap, 0..1. Works for Korean without a tokenizer. */
+export function similarity(a, b) {
+  const A = bigrams(a), B = bigrams(b);
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+const AREA_WORDS = {
+  lens: /렌즈|식별|카메라|촬영/, yearbook: /도감|연감|계절|같은 나무|수피/, camp: /캠프|보드|아이|청소년|큰 화면/,
+  homepage: /홈페이지|뉴리프|소개|커뮤니티/, harness: /하네스|루프|에이전트|루브릭|평가|eval|harness|agent/i,
+  server: /서버|worker|durable|저장|동기화/i, identification: /식별 ?api|pl@?ntnet|정확도|보정|모델/i,
+};
+const SPEC_WORDS = {
+  'consent-before-transmit@1': /사진|위치|gps|좌표|얼굴|photo|location/i,
+  'claim-within-evidence@1': /식별|정확도|확신|종 이름|confidence/i,
+  'review-before-publish@1': /배포|공개|게시|홍보|광고|publish|deploy/i,
+};
+
+/**
+ * Pure: the research lane's deterministic first pass. Groups near-duplicate
+ * lines, then ranks groups. The score only orders the reading list for the
+ * reviewer; it never makes a ticket ready.
+ *   +2 per extra day the idea came back, +1 per extra line,
+ *   +1 if it fits a product area, +1 for a harness "따라 쓰기" line,
+ *   flags (no score): spec it must target, cost (paid/subscription), people (names a person).
+ * @param {{kind:'idea'|'follow',text:string,day:string|null}[]} lines
+ * @param {{threshold?:number}} [opts]
+ */
+export function digest(lines, { threshold = 0.45 } = {}) {
+  /** @type {{lines:typeof lines}[]} */
+  const groups = [];
+  for (const line of lines) {
+    const g = groups.find((x) => x.lines.some((y) => y.kind === line.kind && similarity(y.text, line.text) >= threshold));
+    if (g) g.lines.push(line); else groups.push({ lines: [line] });
+  }
+  return groups.map(({ lines: ls }) => {
+    const head = ls[ls.length - 1];
+    const all = ls.map((l) => l.text).join(' ');
+    const days = new Set(ls.map((l) => l.day).filter(Boolean));
+    const areas = Object.entries(AREA_WORDS).filter(([, re]) => re.test(all)).map(([a]) => a);
+    const specs = Object.entries(SPEC_WORDS).filter(([, re]) => re.test(all)).map(([s]) => s);
+    const flags = [];
+    if (/유료|구독|결제|과금|paid|pricing/i.test(all)) flags.push('cost');
+    if (head.kind === 'follow') flags.push('playbook');
+    const score = 2 * Math.max(0, days.size - 1) + (ls.length - 1) + (areas.some((a) => a !== 'harness') ? 1 : 0) + (head.kind === 'follow' ? 1 : 0);
+    return { id: ideaId(head.text), kind: head.kind, text: head.text, seen: ls.length, days: [...days].sort(), areas, specs, flags, score };
+  }).sort((a, b) => b.score - a.score || (b.days.at(-1) || '').localeCompare(a.days.at(-1) || ''));
+}
+
+/**
  * Pure: reviewer decision. "ready" needs owned files.
  * @param {{version:number,tickets:any[]}} data
  * @param {string} id
@@ -97,8 +181,15 @@ function main() {
   } else if (cmd === 'from-note') {
     const source = arg('--source') || 'research';
     let n = 0;
-    for (const text of ideasFromNote(readFileSync(first, 'utf8'))) if (addIdea(data, { source, text }).added) n++;
+    for (const l of noteLines(readFileSync(first, 'utf8'))) {
+      if (addIdea(data, { source, text: l.kind === 'follow' ? `[따라 쓰기] ${l.text}` : l.text, area: l.kind === 'follow' ? 'harness' : null }).added) n++;
+    }
     save(data); console.log(`added ${n} candidate(s)`);
+  } else if (cmd === 'digest') {
+    const top = Number(arg('--top') || 5);
+    const ranked = digest(noteLines(readFileSync(first, 'utf8'))).slice(0, top);
+    if (process.argv.includes('--json')) console.log(JSON.stringify(ranked, null, 2));
+    else for (const r of ranked) console.log(`${String(r.score).padStart(2)} ${r.kind.padEnd(6)} ×${r.seen} ${r.text}${r.specs.length ? `  [${r.specs.join(',')}]` : ''}${r.flags.length ? `  {${r.flags.join(',')}}` : ''}`);
   } else if (cmd === 'triage') {
     triage(data, first, { status: arg('--status'), why: arg('--why') || '', owns: arg('--owns')?.split(',').map((s) => s.trim()).filter(Boolean) || null, spec: arg('--spec') });
     save(data); console.log(`${first} → ${arg('--status')}`);
@@ -108,7 +199,7 @@ function main() {
     const s = arg('--status');
     for (const t of data.tickets.filter((x) => !s || x.status === s)) console.log(`${t.id} ${t.status.padEnd(11)} ${t.source.padEnd(8)} ${t.text}`);
   } else {
-    console.log('usage: add | from-note FILE | triage ID | next | list');
+    console.log('usage: add | from-note FILE | digest FILE | triage ID | next | list');
     process.exitCode = 1;
   }
 }
