@@ -1,6 +1,7 @@
 'use client';
-import { useRef, useState } from 'react';
-import { Camera, Images, LockKeyhole, Check, Users, ArrowRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Camera, Images, LockKeyhole, Check, Users, ArrowRight, ScanLine } from 'lucide-react';
+import { GhostCamera } from './GhostCamera';
 import { isoKorea, validDay, phases, type Phase, type Moment } from '@/lib/almanac';
 import { change, identity } from './network';
 import {
@@ -47,10 +48,23 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
   const task = useTask();
   const busy = task.busy || reading;
   const previous = (active?.entries || c.local).find((r) => r.tree === selected && r.date <= date);
+  // The last personal photo of this subject, for lining up the same angle.
+  const [ghost, setGhost] = useState('');
+  const [aligning, setAligning] = useState(false);
+  const previousId = previous && personal(previous) ? previous.id : '';
+  useEffect(() => {
+    let live = true;
+    setGhost('');
+    if (previousId) void openImage(previousId).then((src) => { if (live) setGhost(src); }).catch(() => {});
+    return () => { live = false; };
+  }, [previousId]);
   async function pick(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    await takePhoto(file);
+  }
+  async function takePhoto(file: File) {
     const ticket = ++index.current;
     setReading(true);
     task.setError('');
@@ -122,6 +136,16 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
           aria-label="관찰 사진 파일"
           onChange={(e) => void pick(e.currentTarget)}
         />
+        {aligning && ghost ? (
+          <GhostCamera
+            ghost={ghost}
+            onClose={() => setAligning(false)}
+            onCapture={(file) => {
+              setAligning(false);
+              void takePhoto(file);
+            }}
+          />
+        ) : null}
         {photo ? <img className="yb-chosen" src={photo} alt="저장할 사진 미리보기" /> : null}
         <div className={'yb-uploads' + (photo ? ' has-photo' : '')}>
           <button type="button" onClick={() => camera.current?.click()} disabled={busy}>
@@ -132,6 +156,12 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
             <Images aria-hidden="true" />
             {photo ? '사진 바꾸기' : '사진 고르기'}
           </button>
+          {ghost && !aligning && (
+            <button type="button" onClick={() => setAligning(true)} disabled={busy}>
+              <ScanLine aria-hidden="true" />
+              지난 사진에 맞춰 찍기
+            </button>
+          )}
         </div>
         {reading && <p role="status">저장할 사진을 준비하고 있어요…</p>}
         {!photo && (
