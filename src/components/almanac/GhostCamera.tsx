@@ -40,7 +40,7 @@ export function GhostCamera({ ghost, onCapture, onClose }: { ghost: string; onCa
             video.current.srcObject = media;
             void video.current.play().catch(() => {});
           }
-          setReady(true);
+          // Ready only once the frame size is known (loadedmetadata), see below.
           setError('');
         })
         .catch(() => {
@@ -84,7 +84,13 @@ export function GhostCamera({ ghost, onCapture, onClose }: { ghost: string; onCa
   return (
     <section className="yb-ghost" aria-label="지난 사진에 맞춰 찍기">
       <div className="yb-ghost-view">
-        <video ref={video} playsInline muted aria-label="카메라 화면" />
+        <video
+          ref={video}
+          playsInline
+          muted
+          aria-label="카메라 화면"
+          onLoadedMetadata={(e) => setReady(e.currentTarget.videoWidth > 0 && e.currentTarget.videoHeight > 0)}
+        />
         <img src={ghost} alt="" aria-hidden="true" style={{ opacity: ghostOpacity(opacity) }} />
       </div>
       {error && <p role="alert" className="yb-error">{error}</p>}
