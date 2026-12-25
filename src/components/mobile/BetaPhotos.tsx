@@ -136,7 +136,7 @@ export function BetaPublish({record,disabled=false,onBusyChange}:{record:Observa
         if(ticket!==initialEpoch+1||auth.identity.current?.id!==session.user.id)throw new Error('연결 상태가 바뀌었어요. 다시 확인해 주세요.');
         userId=session.user.id;c=selected.client;
       }
-      const result=await bounded(publishBetaObservation(c,userId,record,{publicConsent:true,noPeople:true},current));
+      const result=await bounded(publishBetaObservation(c,userId,record,{publicConsent:consent,noPeople},current));
       if(!current())return;
       setPublished(true);
       setMessage(result.alreadyPublished?'이미 공개 베타에 저장된 사진이에요.':'공개 베타에 저장했어요.');

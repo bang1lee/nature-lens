@@ -130,7 +130,7 @@ export default function CameraFlow({
     setScanning(true);
     setError('');
     try {
-      const result = await identifyWithMobilePlantService(previewPhoto, attempt.signal);
+      const result = await identifyWithMobilePlantService(previewPhoto, attempt.signal, { transmission: consent, noPeople });
       if (attempt.signal.aborted) return;
       if (result.state !== 'candidates') {
         setError('뚜렷한 후보를 찾지 못했어요. 잎이나 꽃이 선명한 다른 각도의 사진으로 다시 확인해 주세요.');

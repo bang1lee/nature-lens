@@ -1,5 +1,6 @@
 import { throwIfRequestAborted, withAbortDeadline } from '../ai/abort-deadline';
 import { identificationEndpoint, requestIdentification } from '../ai/client';
+import { assertPhotoTransmissionConsent, type PhotoTransmissionConsent } from '../consent/transmission';
 import type { IdentificationResult } from '../ai/contract';
 import { getSupabase } from '../cloud/client';
 import { cloudConfig } from '../cloud/config';
@@ -28,8 +29,13 @@ function waitForAuth<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-/** The /mobile and /lens surfaces share the same authenticated plant gateway. */
-export async function identifyWithMobilePlantService(photo: string, signal: AbortSignal): Promise<LensIdentifyResponse> {
+/**
+ * The /mobile and /lens surfaces share the same authenticated plant gateway.
+ * `consent` is what the person chose for this photo; without both choices
+ * nothing is sent and no guest session is created.
+ */
+export async function identifyWithMobilePlantService(photo: string, signal: AbortSignal, consent: PhotoTransmissionConsent): Promise<LensIdentifyResponse> {
+  assertPhotoTransmissionConsent(consent);
   if (!mobilePlantIdentificationReady || !identificationEndpoint) throw new Error('실제 식별 서버가 설정되지 않았어요.');
   throwIfRequestAborted(signal);
   const auth = withAbortDeadline(signal, 12_000);
@@ -50,7 +56,7 @@ export async function identifyWithMobilePlantService(photo: string, signal: Abor
     observationId: crypto.randomUUID(),
     photo,
     taxonGroup: 'plant',
-    transmissionConsent: true,
-    noPeople: true,
+    transmissionConsent: consent.transmission,
+    noPeople: consent.noPeople,
   }, signal));
 }
