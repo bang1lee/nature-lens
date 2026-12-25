@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 test('Lens opens the yearbook, asks no group server, and returns', async ({page}) => {
   const groupCalls:string[] = [];
   // Only the same-address health probe may go out; no group API call.
-  page.on('request', r => { const p = new URL(r.url()).pathname; if (p.startsWith('/api/book') && p !== '/api/book/health') groupCalls.push(r.url()); });
+  page.on('request', r => { const p = new URL(r.url()).pathname; if (p.startsWith('/api/book') && !/^\/api\/book\/health\/?$/.test(p)) groupCalls.push(r.url()); });
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/lens/');
   await page.getByRole('heading', {name: '한 해 도감'}).scrollIntoViewIfNeeded();
