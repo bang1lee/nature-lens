@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Behavioral rubric checks for Nature Lens agent work (no dependencies).
 //
-//   node scripts/check-rubrics.mjs [--base REF] [--target SPEC] [--no-baseline] [--fast] [--json]
+//   node scripts/check-rubrics.mjs [--base REF] [--target SPEC] [--no-baseline] [--strict-base] [--fast] [--json]
 //        [--record --cycle ID --ticket ID [--verdict CHECK=confirmed|overruled ...]]
 //   node scripts/check-rubrics.mjs --evolve [--write]
 //
@@ -149,8 +149,12 @@ function main() {
   const report = results.filter((r) => r.outcome === 'flag');
   const preexisting = results.filter((r) => r.outcome === 'preexisting');
   const head = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+  const baseSha = spawnSync('git', ['rev-parse', '--short', base], { encoding: 'utf8' }).stdout.trim();
+  // A branch that lacks commits of --base is judged against code it does not
+  // contain: "preexisting" can then hide a real regression. Report it.
+  const behind = Number(spawnSync('git', ['rev-list', '--count', `HEAD..${base}`], { encoding: 'utf8' }).stdout.trim() || 0);
   const summary = {
-    at: new Date().toISOString(), head, base,
+    at: new Date().toISOString(), head, base, baseSha, behindBase: behind,
     cycle: arg('--cycle'), ticket: arg('--ticket'),
     passed: results.filter((r) => r.status === 'pass').length,
     evaluated: results.filter((r) => r.status !== 'skipped').length,
@@ -161,9 +165,10 @@ function main() {
   if (has('--json')) console.log(JSON.stringify(summary, null, 2));
   else {
     for (const r of results) console.log(`${(r.outcome || r.status).padEnd(11)} ${r.state.padEnd(9)} ${r.id}${r.detail ? `\n         ${r.detail.replace(/\n/g, '\n         ')}` : ''}`);
+    if (behind) console.log(`\nWARNING: HEAD is ${behind} commit(s) behind ${base} (${baseSha}). Merge ${base} first; results below may be wrong.`);
     console.log(`\n${summary.passed}/${summary.evaluated} passed · blocking: ${summary.blocking.join(', ') || 'none'} · preexisting: ${summary.preexisting.join(', ') || 'none'} · probation flags: ${summary.probationFlags.join(', ') || 'none'}`);
   }
-  process.exitCode = blocking.length ? 1 : 0;
+  process.exitCode = blocking.length || (behind && has('--strict-base')) ? 1 : 0;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
