@@ -38,7 +38,8 @@ export default function CampCreateRoomModal({
 }: Props) {
   const [step, setStep] = useState<1 | 2>(1);
   const [template, setTemplate] = useState<CampTemplateId>('children-play');
-  const [classCode, setClassCode] = useState('');
+  // Start with a random, hard-to-guess code so the person does not have to invent one.
+  const [classCode, setClassCode] = useState(() => generateSuggestedCampCode('children-play'));
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState<string>(CAMP_TEMPLATES['children-play'].defaultLocation);
   const [locationEdited, setLocationEdited] = useState(false);
