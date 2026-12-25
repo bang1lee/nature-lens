@@ -163,7 +163,7 @@ function ImmediateIdentification({
    const photo=await preparePhoto(new File([bytes],'observation',{type:prefix.slice(5).split(';')[0]}));
    if(!attempt.isFlightValid())return;
    attempt.advanceStage('request');
-   const input={requestId:crypto.randomUUID(),observationId:record.id,photo,taxonGroup:group,transmissionConsent:true,noPeople:true};
+   const input={requestId:crypto.randomUUID(),observationId:record.id,photo,taxonGroup:group,transmissionConsent:consent,noPeople};
    const started=performance.now();
    const local=mode==='local'?await requestLocalIdentification(input,attempt.signal):null;
    const answer=local?null:await requestIdentification(identificationEndpoint!,token,input,attempt.signal);
