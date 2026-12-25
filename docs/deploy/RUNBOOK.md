@@ -15,7 +15,7 @@
 2. `npm ci && npm run verify:local -- --skip-nx-cache --output-style=static`가 0 failed인지 본다.
 3. 지금 Cloudflare에 올라가 있는 커밋을 기록하고, 되돌릴 배포 ID를 적는다(대시보드 Deployments).
 4. 실제 식별 환경 변수(`NEXT_PUBLIC_IDENTIFY_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, 필요하면 `NEXT_PUBLIC_LENS_API_URL`)를 맥의 기존 설정대로 둔 채 `npm run deploy:pages`.
-5. 깨끗한 브라우저로 `/embed/`와 `/lens/`를 연다. 공개 시험 사진 1장으로 **동의 두 개를 켜야 식별 버튼이 열리는지 → 후보 수신 → 학명 일치 도감**을 확인한다. 점수가 낮은 사진은 "확실하지 않은 식물"로 나오는지 본다. 기존 `/mobile/` 기록이 열리는지도 본다.
+5. 깨끗한 브라우저로 `/embed/`와 `/lens/`를 연다. 공개 시험 사진 1장으로 **처음 한 번 시작 카드(만 14세 이상 / 보호자와 함께)가 나오고 → 한 번 누르면 바로 후보 수신 → 학명 일치 도감**, 두 번째 사진부터는 버튼 하나만 나오는지 확인한다. 점수가 낮은 사진은 "확실하지 않은 식물"로 나오는지 본다. 기존 `/mobile/` 기록이 열리는지도 본다.
 6. 보고 한 줄: 커밋 / 확인한 것 / 확인 못 한 것 / 되돌릴 배포 ID. 실패하면 3의 배포로 되돌린다.
 
 ## 서버 공유를 켤 때 (공유 서버 PR이 main에 들어간 뒤)
