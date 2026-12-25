@@ -4,7 +4,7 @@
     {
       "id": "INV-01",
       "name": "Zero-Option Capture Flow",
-      "description": "/lens/ 촬영 및 식별 화면에는 input 체크박스나 다단계 옵션 폼이 0개여야 한다. 단, 사진 전송 동의와 '사람 없음' 확인은 눌림 버튼(aria-pressed)으로 반드시 남긴다. 이 불변식을 이유로 동의 단계를 없애거나 동의 값을 true로 고정하지 않는다(INV-11).",
+      "description": "/lens/ 촬영 및 식별 화면에는 input 체크박스나 다단계 옵션 폼이 0개여야 한다. 동의는 첫 사용 때 한 번만 받는다(src/lib/consent/start.ts, 2026-12-26 Banglee 결정). 그 뒤 사진마다 다시 묻거나 공개 여부 토글을 두지 않는다. 동의 값을 true로 고정하지 않는다(INV-11).",
       "verification": "Playwright check: input[type='checkbox'] count === 0 inside .nl2-camera and .nl2-result"
     },
     {
@@ -64,7 +64,7 @@
     {
       "id": "INV-11",
       "name": "Consent Before Transmit",
-      "description": "사진이 기기를 떠나는 모든 호출(식별·발견 예측·공개 베타·클라우드 제출)은 사람이 이번에 켠 동의 값을 인자로 받아 그대로 보낸다. 동의가 없으면 서버 세션도 만들지 않고 아무것도 보내지 않는다. 앱 코드에 동의 필드를 true 리터럴로 쓰지 않는다.",
+      "description": "사진이 기기를 떠나는 모든 호출은 사람이 준 동의에서 나온 값을 인자로 받는다. /lens/는 첫 사용 때 한 번 받은 동의 기록(버전·시각·본인/보호자)에서 값을 만든다. 동의 기록이 없으면 서버 세션도 만들지 않고 아무것도 보내지 않는다. 앱 코드에 동의 필드를 true 리터럴로 쓰지 않는다.",
       "verification": "vitest tests/consent-before-transmit.test.ts (CI npm run test). probe_harness.mjs는 아직 이 항목을 채점하지 않는다.",
       "spec": "consent-before-transmit@1"
     }

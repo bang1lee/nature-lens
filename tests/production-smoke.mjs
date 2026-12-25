@@ -53,6 +53,7 @@ try{
  await lensPreview.getByLabel('앨범에서 사진 고르기').setInputFiles('public/icon-192.png');
  await lensPreview.getByText(/이 주소에서는 실제 사진 식별이 연결되지 않았어요/).waitFor();
  if (await lensPreview.getByRole('button',{name:'식물 이름 후보 찾기',exact:true}).count()) throw new Error('Review export unexpectedly offers actual photo identification');
+ if (await lensPreview.getByRole('button',{name:/시작하고 식물 찾기/}).count()) throw new Error('Review export unexpectedly asks for the start consent');
  await lensPreview.getByRole('link',{name:'실제 식별이 연결된 모바일판 열기'}).waitFor();
  if(errors.length)throw new Error(errors.join('\n'));console.log('PASS: production basePath, first-visit precache, offline reload and yearbook, local review, PDF rendering, offline board camera and persistence, board manifest, Lens demo-only export, zero page errors');
 }catch(error){await mkdir('test-results',{recursive:true});if(diagnosticPage){await diagnosticPage.screenshot({path:'test-results/production-failure.png',fullPage:true});console.error('PAGE:',await diagnosticPage.locator('body').innerText());}throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

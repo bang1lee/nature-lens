@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Aperture, Camera, ImagePlus, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { Aperture, Camera, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } from 'lucide-react';
+import { browserStore, readStartConsent, saveStartConsent, transmissionFromStart, type StartConsent, type StartConsentWho } from '@/lib/consent/start';
 import { preparePhoto } from '@/lib/image';
 import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
 import type { LensIdentifyResponse } from '@/lib/lens/contract';
@@ -37,15 +38,14 @@ export default function CameraFlow({
   const [scanning, setScanning] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState('');
   const [error, setError] = useState('');
-  const [consent, setConsent] = useState(false);
-  const [noPeople, setNoPeople] = useState(false);
+  // One consent at first use, then identification stays on (src/lib/consent/start.ts).
+  const [startConsent, setStartConsent] = useState<StartConsent | null>(null);
+  useEffect(() => { setStartConsent(readStartConsent(browserStore())); }, []);
   const attemptRef = useRef<AbortController | null>(null);
   useEffect(() => () => attemptRef.current?.abort(), []);
 
   function queuePhoto(photo: string) {
     setPreviewPhoto(photo);
-    setConsent(false);
-    setNoPeople(false);
     setError('');
   }
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState(false);
@@ -122,15 +122,21 @@ export default function CameraFlow({
     }
   }, [liveStream, previewPhoto]);
 
-  async function submitPhoto() {
-    if (!previewPhoto || !consent || !noPeople || !mobilePlantIdentificationReady || lockRef.current) return;
+  function startAndFind(who: StartConsentWho) {
+    const record = saveStartConsent(browserStore(), who);
+    setStartConsent(record);
+    void submitPhoto(record);
+  }
+
+  async function submitPhoto(record: StartConsent | null = startConsent) {
+    if (!previewPhoto || !record || !mobilePlantIdentificationReady || lockRef.current) return;
     lockRef.current = true;
     const attempt = new AbortController();
     attemptRef.current = attempt;
     setScanning(true);
     setError('');
     try {
-      const result = await identifyWithMobilePlantService(previewPhoto, attempt.signal, { transmission: consent, noPeople });
+      const result = await identifyWithMobilePlantService(previewPhoto, attempt.signal, transmissionFromStart(record));
       if (attempt.signal.aborted) return;
       if (result.state !== 'candidates') {
         setError('뚜렷한 후보를 찾지 못했어요. 잎이나 꽃이 선명한 다른 각도의 사진으로 다시 확인해 주세요.');
@@ -282,13 +288,21 @@ export default function CameraFlow({
 
       {previewPhoto && (
         <fieldset className="nl2-identify-consent" disabled={scanning}>
-          <legend>이 사진의 식물 찾기</legend>
+          <legend className="nl2-sr-only">이 사진의 식물 찾기</legend>
           {mobilePlantIdentificationReady ? (
-            <>
-              <button type="button" className="nl2-btn-secondary" aria-pressed={consent} onClick={() => setConsent(!consent)}>{consent ? "✓ " : ""}식별을 위해 사진을 서버로 보내는 데 동의해요.</button>
-              <button type="button" className="nl2-btn-secondary" aria-pressed={noPeople} onClick={() => setNoPeople(!noPeople)}>{noPeople ? "✓ " : ""}사람과 개인정보가 없는 식물 사진이에요.</button>
-              <button type="button" className="nl2-btn-key" disabled={!consent || !noPeople || scanning} onClick={() => void submitPhoto()}>식물 이름 후보 찾기</button>
-            </>
+            startConsent ? (
+              <button type="button" className="nl2-btn-key" disabled={scanning} onClick={() => void submitPhoto()}>식물 이름 후보 찾기</button>
+            ) : (
+              <div className="nl2-start-consent">
+                <ul aria-label="처음 한 번만 확인해요">
+                  <li><Sparkles size={18} aria-hidden="true" /><span>사진을 보내 이름을 찾아요</span></li>
+                  <li><Users size={18} aria-hidden="true" /><span>남긴 기록은 뉴리프에서 함께 봐요</span></li>
+                  <li><Smile size={18} aria-hidden="true" /><span>사람 얼굴은 찍지 않아요</span></li>
+                </ul>
+                <button type="button" className="nl2-btn-key" disabled={scanning} onClick={() => startAndFind('self')}>시작하고 식물 찾기 · 만 14세 이상</button>
+                <button type="button" className="nl2-btn-secondary" disabled={scanning} onClick={() => startAndFind('guardian')}>만 14세 미만 · 보호자와 함께 시작</button>
+              </div>
+            )
           ) : <p role="status">이 주소에서는 실제 사진 식별이 연결되지 않았어요. 아래 샘플만 체험할 수 있어요. <a href="https://nature-lens-mvp.pages.dev/mobile/">실제 식별이 연결된 모바일판 열기</a></p>}
         </fieldset>
       )}

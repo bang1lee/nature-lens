@@ -42,13 +42,12 @@ for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as cons
   await page.goto('/lens/');
   await page.getByRole('button',{name:'사진 찍고 바로 알아보기',exact:true}).first().click();
   await page.getByLabel('앨범에서 사진 고르기').setInputFiles('public/icon-192.png');
-  const identify=page.getByRole('button',{name:'식물 이름 후보 찾기',exact:true});
-  await expect(identify).toBeDisabled(); expect(sent).toBe(0);expect(signups).toBe(0);
-  await page.getByRole('button',{name:/식별을 위해 사진/}).click();
-  await expect(identify).toBeDisabled();
-  await page.getByRole('button',{name:/사람과 개인정보/}).click();
+  // One start consent at first use: nothing leaves the device until the person taps start.
+  const start=page.getByRole('button',{name:'시작하고 식물 찾기 · 만 14세 이상'});
+  await expect(start).toBeVisible();
+  await expect(page.getByRole('button',{name:'식물 이름 후보 찾기',exact:true})).toHaveCount(0);
   expect(sent).toBe(0);expect(signups).toBe(0);
-  await identify.click();
+  await start.click();
   if(positive){
     await expect(page.getByRole('heading',{name:'몬스테라',exact:true})).toBeVisible();
     await expect(page.getByText(/AI가 사진에서 찾은 후보/)).toBeVisible();
@@ -209,9 +208,7 @@ for (const action of ['close', 'timeout'] as const) {
    await page.goto('/lens/');
    await page.getByRole('button',{name:'사진 찍고 바로 알아보기',exact:true}).first().click();
    await page.getByLabel('앨범에서 사진 고르기').setInputFiles('public/icon-192.png');
-   await page.getByRole('button',{name:/식별을 위해 사진/}).click();
-   await page.getByRole('button',{name:/사람과 개인정보/}).click();
-   await page.getByRole('button',{name:'식물 이름 후보 찾기'}).click();
+   await page.getByRole('button',{name:'시작하고 식물 찾기 · 만 14세 이상'}).click();
    await expect.poll(() => signups).toBe(1);
    if(action==='close'){
     await page.getByRole('button',{name:'촬영 화면 닫기'}).click();
