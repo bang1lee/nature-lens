@@ -731,10 +731,11 @@ export default function LensApp() {
               type="button"
               className={tab === 'camp' ? 'is-active' : ''}
               aria-current={tab === 'camp' ? 'page' : undefined}
+              aria-label="뉴리프 자연캠프"
               onClick={() => setTab('camp')}
             >
               <Users size={20} aria-hidden="true" />
-              <span>캠프</span>
+              <span>자연캠프</span>
             </button>
           </nav>
         )}

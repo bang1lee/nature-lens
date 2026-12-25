@@ -3854,3 +3854,20 @@ body:has(.nl2-root) > .skip-link {
 .nl2-legacy-results ul { padding-inline-start: 1.4rem; }
 .nl2-legacy-results li { padding-block: .25rem; }
 .nl2-yearbook-entry > p { margin: 0; color: var(--nl2-muted, #a6c0b0); font-size: 14px; line-height: 1.6; }
+
+/* 큰 화면 채널: the camp board on a TV or projector. */
+.nl2-screen { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--nl2-bg, #0b1912); color: var(--nl2-ink, #f2f7f3); padding: max(16px, env(safe-area-inset-top)) 20px 20px; }
+.nl2-screen-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.nl2-screen-head strong { font-size: clamp(18px, 2.4vw, 28px); }
+.nl2-screen-head span { color: var(--nl2-muted, #a6c0b0); }
+.nl2-screen-controls { margin-left: auto; display: flex; gap: 6px; }
+.nl2-screen-card { flex: 1; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 40px); align-items: center; min-height: 0; margin-top: 16px; }
+.nl2-screen-card img { width: 100%; height: 100%; max-height: 78vh; object-fit: contain; border-radius: 16px; background: #13281e; }
+.nl2-screen-copy h2 { font-size: clamp(32px, 5vw, 64px); line-height: 1.05; margin: 12px 0; }
+.nl2-screen-copy p { font-size: clamp(17px, 2vw, 26px); line-height: 1.5; margin: 0 0 12px; }
+.nl2-screen-oneword { color: var(--nl2-glow, #a3ff5e); }
+.nl2-screen-cheers, .nl2-screen-comments { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 10px; font-size: clamp(15px, 1.6vw, 20px); }
+.nl2-screen-cheers li { background: var(--nl2-surface, #13281e); border-radius: 999px; padding: 6px 12px; }
+.nl2-screen-comments { flex-direction: column; }
+.nl2-screen-empty { margin: auto; font-size: 22px; }
+@media (max-width: 760px) { .nl2-screen-card { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; } .nl2-screen-card img { max-height: 46vh; } }
