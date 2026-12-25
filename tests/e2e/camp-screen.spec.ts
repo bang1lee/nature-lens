@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import board from '../fixtures/camp-board-nl-kids-01.json';
+import board from '../fixtures/camp-board-nl-kids-01.json' with {type: 'json'};
 
 // On 127.0.0.1 the Lens points at a local camp server (:8787) that this suite does not start.
 // Serve the NL-KIDS-01 demo board (generated from PRESET_CAMP_BOARDS) instead.
