@@ -154,7 +154,7 @@ export function triage(data, id, { status, why = '', owns = null, spec = null, a
   if (owns) t.owns = owns;
   if (spec) t.spec = spec;
   if (status === 'ready' && !t.owns.length) throw new Error('a ready ticket needs owned files (--owns)');
-  if (status === 'ready' && t.owns.some((g) => /^\.harness2\/(guardrails|rubrics)|^scripts\/check-rubrics|^docs\/agents\/rubrics/.test(g)))
+  if (status === 'ready' && t.owns.some((g) => /^\.harness2\/(guardrails|rubrics)|^\.harness2\/loop\/failures|^scripts\/(check-rubrics|loop-cycle)|^docs\/agents\/rubrics/.test(g)))
     throw new Error('workers may not own the guardrails, rubric checks or specs');
   t.status = status; t.why = why || t.why; t.updatedAt = at;
   return data;

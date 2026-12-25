@@ -29,3 +29,9 @@ PR CI가 `scripts/check-rubrics.mjs --base origin/main --fast --strict-base`를 
 - 사람·검수·CI가 고친 실수는 같은 실수를 잡는 검사(`probation`)나 시험으로 내린다.
 - `node scripts/check-rubrics.mjs --evolve`가 원장에서 승격·휴면·은퇴를 제안한다. 서로 다른 적발만 증거로 센다.
 - 하네스 자체의 결함과 고친 것은 `.harness2/rubrics/HARNESS-CHANGES.md`에 남긴다. 하네스 결함이 한 회차 동안 나오지 않으면 하네스 개선은 멈추고 제품 티켓만 돈다.
+
+## 6. 회차 판정과 실패 분석
+- 단일 지표는 루브릭 통과율. 회차가 끝나면 `node scripts/loop-cycle.mjs verdict Cn`이 앞 회차와 비교해 유지(keep)/폐기(discard)를 낸다. 하네스를 바꾼 회차가 폐기면 그 하네스 변경을 되돌리고 제품 PR은 둔다.
+- 고친 실패는 `.harness2/loop/failures.jsonl`에 한 줄. `node scripts/loop-cycle.mjs failures`가 최근 10건과 분류를 보여 주고, 가드 없이 두 번 나온 분류를 targeted eval 후보로 낸다.
+- 세션 시작은 `PROGRESS.md` → `FEATURES.json` → `next`. 검증 순서는 `.claude/skills/verify/SKILL.md`. 원칙은 [PRINCIPLES.md](PRINCIPLES.md).
+- 캠프 댓글·게시물을 읽는 자동화는 게시·전송 권한을 갖지 않는다([ADR 0004](../adr/0004-lethal-trifecta-split.md)).
