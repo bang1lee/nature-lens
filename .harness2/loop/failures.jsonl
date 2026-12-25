@@ -1,0 +1,10 @@
+{"at":"2026-12-26T02:30:00+09:00","where":"rubric runner C1","class":"stale-base","symptom":"브랜치가 기준보다 뒤처진 채 검사해 다른 티켓의 실패가 섞임","cause":"단일 브랜치 클론이라 fetch가 기준 ref를 갱신하지 않음","fix":"refspec 수정, 실행기에 behindBase 기록","guard":"check-rubrics --strict-base"}
+{"at":"2026-12-26T02:36:00+09:00","where":"rubric runner C1","class":"harness-logic","symptom":"다른 티켓의 시험 실패가 이 티켓을 막음","cause":"기준 대비 비교 없음","fix":"기준에서도 실패하면 preexisting","guard":"tests/rubric-evolution.test.ts"}
+{"at":"2026-12-26T02:45:00+09:00","where":"rubric runner C2","class":"harness-logic","symptom":"같은 적발을 여러 번 세어 승격 증거가 부풀려짐","cause":"행 단위 계수","fix":"서로 다른 적발만 셈","guard":"tests/rubric-evolution.test.ts"}
+{"at":"2026-12-26T02:49:00+09:00","where":"rubric runner C4","class":"harness-logic","symptom":"R-TRAILER가 옛 Codex 커밋 때문에 영원히 막힘","cause":"검사 범위에 시작일 없음","fix":"2026-12-26 00:00 KST 이후 커밋만","guard":"R-TRAILER"}
+{"at":"2026-12-26T02:55:00+09:00","where":"PR #20 CI","class":"timing","symptom":"카메라 메타데이터 전에 셔터가 눌려 빈 사진","cause":"ready를 스트림 연결 시점에 켬","fix":"loadedmetadata 뒤에 ready","guard":"tests/e2e/yearbook-ghost.spec.ts"}
+{"at":"2026-12-26T03:05:00+09:00","where":"PR #24 CI","class":"config-format","symptom":"wrangler.jsonc 주석 때문에 preflight 시험의 JSON.parse 실패","cause":"jsonc를 JSON으로 읽는 시험","fix":"주석 제거","guard":"tests/preflight-ops.test.ts"}
+{"at":"2026-12-26T03:06:00+09:00","where":"PR #24 typecheck","class":"type-boundary","symptom":"루트 tsc가 시험의 import로 worker 타입까지 끌어옴","cause":"정적 import","fix":"계산된 동적 import","guard":"R-TYPECHECK"}
+{"at":"2026-12-26T03:20:00+09:00","where":"PR #22 CI","class":"env-mismatch","symptom":"큰 화면 시험에서 캠프 보드가 안 열림","cause":"127.0.0.1에선 렌즈가 로컬 캠프 서버(:8787)를 가리키는데 오프라인 시험은 그 서버를 띄우지 않음","fix":"NL-KIDS-01 데모 보드 고정 응답","guard":null}
+{"at":"2026-12-26T03:21:00+09:00","where":"PR #24 CI","class":"env-mismatch","symptom":"건강 확인 요청이 그룹 API 호출로 잡힘","cause":"개발 서버 trailingSlash가 /api/book/health/로 돌려보냄","fix":"끝 슬래시 허용","guard":null}
+{"at":"2026-12-26T03:22:00+09:00","where":"orch push, PR #23 CI","class":"timing","symptom":"WebKit에서 앨범 입력을 30초 안에 못 찾음(두 번)","cause":"추정: next dev가 촬영 시트를 처음 열 때 컴파일","fix":"이 설정만 60초·CI 1회 재시도","guard":null}

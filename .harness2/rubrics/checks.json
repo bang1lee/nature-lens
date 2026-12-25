@@ -82,6 +82,15 @@
       "state": "active",
       "why": "공개 Pages 배포는 main에서만 한다. 기능 브랜치 push 배포는 검토 전 공개가 된다(사용자 결정 대기).",
       "check": "! grep -nE \"refs/heads/(feat|codex|claude)/\" .github/workflows/deploy.yml"
+    },
+    {
+      "id": "R-PUBLIC-FEED-CONSENT",
+      "spec": "trifecta-split@1",
+      "layer": "lint",
+      "required": true,
+      "state": "probation",
+      "why": "공개 피드 경로를 바꾼 파일은 항목별 홈페이지 동의와 검토 표시를 함께 다뤄야 한다(ADR 0004).",
+      "check": "for f in $(git diff --name-only \"$NL_BASE\"...HEAD -- worker src | xargs -r grep -lE '/(stories|public-feed)' 2>/dev/null); do grep -q homepageConsent \"$f\" && grep -qiE 'moderat|reviewed' \"$f\" || { echo \"$f\"; exit 1; }; done"
     }
   ]
 }

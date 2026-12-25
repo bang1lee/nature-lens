@@ -17,3 +17,9 @@
 - 결함: lens-mobile WebKit 시험이 `앨범에서 사진 고르기` 입력을 30초 안에 못 찾아 두 번(orch 푸시, #23) 붉게 끝났다. 재실행하면 통과. 원인은 CI의 next dev가 촬영 시트를 처음 열 때 컴파일하는 시간으로 보인다(관측 아님, 추정).
 - 변경: 이 설정만 시험 한도 60초, CI에서 1회 재시도. 재시도로 통과한 시험은 로그에 flaky로 남는다. 두 번 실패하면 그대로 실패.
 - 되돌릴 조건: 정적 빌드로 시험하도록 바꾸면 재시도를 뺀다.
+
+## C7 (2026-12-26 03:40 KST) — 하네스 재편: 인물 지도 반영
+- 출처: Banglee의 하네스 인물 지도(Boris Cherny, Lauren Tan, Karpathy, Pocock, Hamel Husain, Eugene Yan, Simon Willison, Anthropic 장기 하네스)와 본인이 짚은 약한 지점 3개.
+- 추가: 단일 지표·회차 유지/폐기(`scripts/loop-cycle.mjs verdict`), 실패 표본·분류·targeted eval 후보(`failures`), `PROGRESS.md`·`FEATURES.json`, ADR 0003·0004, 저장소 고정 verify 스킬, 원칙 문서, 명세 `trifecta-split@1`과 검사 `R-PUBLIC-FEED-CONSENT`(probation).
+- 첫 실패 분석 결과: env-mismatch 2건이 가드 없이 반복 → targeted eval 티켓 접수. timing 1건(WebKit 대기)은 재시도로 덮었을 뿐 원인 미관측.
+- 첫 판정: C1 폐기(내 시험의 타입 오류로 R-TYPECHECK가 막음), C2 유지(77.8%→77.8%), C3 유지(→88.9%), C4 유지(88.9%).

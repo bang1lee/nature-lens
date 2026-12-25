@@ -87,5 +87,22 @@
     "counterexample": "10월 16일 한국 평가 1차 결과를 보여 줘",
     "transferredFrom": "current-claim@1 (맥미니)",
     "status": "proposed"
+  },
+  {
+    "id": "trifecta-split@1",
+    "goal": "사적 데이터(아이 사진·장소), 신뢰할 수 없는 콘텐츠(댓글·게시물 본문), 외부로 나가는 통로(홈페이지·공개 피드·메시지·배포) 세 가지를 한 경로나 한 에이전트에 모으지 않는다.",
+    "applies": "캠프 보드·도감·홈페이지 이야기 피드, 그리고 그 내용을 읽는 에이전트와 자동화",
+    "boundary": [
+      "같은 반 안의 큰 화면은 외부 공개가 아니다. 단 숨김 카드는 빠져야 한다.",
+      "사람이 직접 고른 공개는 허용한다. 항목별 동의(기본 꺼짐)와 검토를 둘 다 통과한 것만.",
+      "댓글을 요약해 사람에게 보여 주는 것은 허용한다. 요약한 쪽이 게시·전송까지 하는 것은 아니다."
+    ],
+    "evidence": [
+      "docs/adr/0004-lethal-trifecta-split.md",
+      "src/lib/lens/camp-screen.ts screenQueue (hidden 제외)",
+      "Simon Willison, lethal trifecta"
+    ],
+    "counterexample": "선생님이 큰 화면으로 우리 반 보드를 띄우는 것은 막지 않는다",
+    "status": "probation"
   }
 ]
