@@ -9,3 +9,4 @@
 {"at":"2026-12-26T03:21:00+09:00","where":"PR #24 CI","class":"env-mismatch","symptom":"건강 확인 요청이 그룹 API 호출로 잡힘","cause":"개발 서버 trailingSlash가 /api/book/health/로 돌려보냄","fix":"끝 슬래시 허용","guard":null}
 {"at":"2026-12-26T03:22:00+09:00","where":"orch push, PR #23 CI","class":"timing","symptom":"WebKit에서 앨범 입력을 30초 안에 못 찾음(두 번)","cause":"추정: next dev가 촬영 시트를 처음 열 때 컴파일","fix":"이 설정만 60초·CI 1회 재시도","guard":null}
 {"at":"2026-12-26T03:45:00+09:00","where":"PR #22 CI","class":"config-format","symptom":"화면 시험이 JSON 고정 응답을 불러오지 못함","cause":"Node ESM은 JSON import에 type: json 속성을 요구, 로컬 tsc는 통과","fix":"import 속성 추가","guard":"tests/e2e/camp-screen.spec.ts"}
+{"at":"2026-12-26T04:55:00+09:00","where":"rubric runner C8","class":"harness-logic","symptom":"화면 검사가 기존 선택 상자 수정을 새 선택지로 표시","cause":"추가 줄만 세고 지운 줄을 빼지 않음","fix":"늘어난 수만 셈","guard":"R-NO-NEW-TOGGLE"}

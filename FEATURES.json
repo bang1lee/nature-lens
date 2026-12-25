@@ -1,6 +1,6 @@
 {
   "note": "한 번에 한 기능. status는 관측한 것만: passing = 시험이 main CI에서 통과, in-review = PR CI 진행/통과 전, planned = 티켓만. 바꾸는 사람은 검수자(Claude)뿐.",
-  "updated": "2026-12-26T03:35+09:00",
+  "updated": "2026-12-26T04:50+09:00",
   "features": [
     {
       "id": "consent-before-transmit",
@@ -43,12 +43,12 @@
       "status": "passing",
       "verify": "tests/same-tree.test.ts",
       "pr": 21,
-      "next": "capture sheet wiring after location consent"
+      "next": "wired in #29"
     },
     {
       "id": "camp-big-screen",
       "area": "camp",
-      "status": "in-review",
+      "status": "passing",
       "verify": "tests/e2e/camp-screen.spec.ts",
       "pr": 22
     },
@@ -78,7 +78,7 @@
     {
       "id": "loop-cycle-verdict-and-failures",
       "area": "harness",
-      "status": "in-review",
+      "status": "passing",
       "verify": "tests/loop-cycle.test.ts"
     },
     {
@@ -124,20 +124,37 @@
     {
       "id": "start-consent-once",
       "area": "lens",
-      "status": "in-review",
+      "status": "passing",
       "verify": "tests/start-consent.test.ts",
       "pr": 26
     },
     {
       "id": "camp-board-participants-only",
       "area": "camp",
-      "status": "planned"
+      "status": "passing",
+      "pr": 27,
+      "verify": "tests/camp-board.test.ts",
+      "note": "random 6-char codes, read rate limit; photo URLs by unguessable id"
     },
     {
       "id": "simple-ui-pass",
       "area": "lens",
       "status": "planned",
       "spec": "simple-by-default@1"
+    },
+    {
+      "id": "same-tree-auto-pick-in-capture",
+      "area": "yearbook",
+      "status": "passing",
+      "verify": "tests/subject-places.test.ts",
+      "pr": 29
+    },
+    {
+      "id": "capacity-docs-and-dots-order",
+      "area": "server",
+      "status": "passing",
+      "doc": "docs/identification-capacity.md",
+      "pr": 28
     }
   ]
 }
