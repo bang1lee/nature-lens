@@ -1,4 +1,11 @@
 import {expect,test} from '@playwright/test';
+import board from '../fixtures/camp-board-nl-kids-01.json';
+
+// On 127.0.0.1 the Lens points at a local camp server (:8787) that this suite does not start.
+// Serve the NL-KIDS-01 demo board (generated from PRESET_CAMP_BOARDS) instead.
+test.beforeEach(async ({page}) => {
+  await page.route('http://127.0.0.1:8787/lens/camp/boards/**', (route) => route.fulfill({json: board}));
+});
 
 // 큰 화면 채널: the 뉴리프 자연캠프 board on a TV or projector.
 test('the camp board opens on a big screen and closes with Escape', async ({page}) => {
