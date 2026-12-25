@@ -98,8 +98,8 @@
       "layer": "lint",
       "required": true,
       "state": "probation",
-      "why": "이용자 화면에 새 토글·체크박스·선택 상자를 더하면 표시한다. 꼭 필요하면 PR 본문에 이유를 쓰고 검수자가 판정한다.",
-      "check": "! git diff \"$NL_BASE\"...HEAD -- 'src/components/lens' 'src/components/almanac' | grep -E '^\\+[^+].*(<ToggleButton|aria-pressed=|type=\"checkbox\"|<select)'"
+      "why": "이용자 화면에 새 토글·체크박스·선택 상자를 더하면 표시한다. 꼭 필요하면 PR 본문에 이유를 쓰고 검수자가 판정한다. 바뀐 줄이 아니라 늘어난 수만 센다(C8에서 기존 선택 상자 수정이 잘못 표시됨).",
+      "check": "d=$(git diff \"$NL_BASE\"...HEAD -- 'src/components/lens' 'src/components/almanac'); re='(<ToggleButton|aria-pressed=|type=\"checkbox\"|<select)'; a=$(printf '%s\\n' \"$d\" | grep -cE \"^\\+[^+].*$re\"); r=$(printf '%s\\n' \"$d\" | grep -cE \"^-[^-].*$re\"); [ \"$a\" -le \"$r\" ] || { printf '%s\\n' \"$d\" | grep -E \"^\\+[^+].*$re\"; exit 1; }"
     }
   ]
 }
