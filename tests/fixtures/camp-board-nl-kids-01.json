@@ -1,0 +1,143 @@
+{
+    "board": {
+        "classCode": "NL-KIDS-01",
+        "title": "\uc624\ud765\ub9ac \ucd08\ub4f1 3\u00b74\ud559\ub144 \uc5ec\ub984 \uc790\uc5f0\ucea0\ud504",
+        "location": "\uc548\uc131 \uc624\ud765\ub9ac \uc790\uc5f0\ud559\uc2b5\uc7a5",
+        "template": "children-play",
+        "teams": [
+            "1\uc870 \uc18c\ub098\ubb34",
+            "2\uc870 \ub2e8\ud48d",
+            "3\uc870 \ubbfc\ub4e4\ub808",
+            "4\uc870 \ucc38\ub098\ubb34",
+            "5\uc870 \ub4e4\uaf43"
+        ],
+        "missions": [
+            {
+                "id": "leaf-shape",
+                "emoji": "\ud83d\udc40",
+                "title": "\ud2b9\uc774\ud55c \uc78e \ubaa8\uc591",
+                "prompt": "\uc190\ubc14\ub2e5\ucc98\ub7fc \uac08\ub77c\uc9c0\uac70\ub098 \ud1b1\ub2c8\uac00 \uba4b\uc9c4 \uc78e\uc744 \ucc3e\uc544\ubcf4\uc544\uc694.",
+                "sense": "\uc2dc\uac01"
+            },
+            {
+                "id": "forest-scent",
+                "emoji": "\ud83d\udc43",
+                "title": "\uc232\uc758 \ud5a5\uae30",
+                "prompt": "\uc194\uc78e\u00b7\uaf43\u00b7\ud480\uc232 \uac00\uae4c\uc774\uc5d0\uc11c \ub290\uaef4\uc9c4 \ud5a5\uae30\ub97c \uc801\uc5b4\ubcf4\uc544\uc694.",
+                "sense": "\ud6c4\uac01"
+            },
+            {
+                "id": "nature-sound",
+                "emoji": "\ud83d\udc42",
+                "title": "\ubc14\ub78c\uacfc \ubb3c\uc18c\ub9ac",
+                "prompt": "\ub098\ubb47\uc78e\uc774 \ud754\ub4e4\ub9ac\uac70\ub098 \ubb3c \ud750\ub974\ub294 \uc18c\ub9ac \uacc1\uc758 \uc2dd\ubb3c\uc744 \ucc0d\uc5b4\uc694.",
+                "sense": "\uccad\uac01"
+            },
+            {
+                "id": "bark-soil",
+                "emoji": "\ud83d\udd90",
+                "title": "\ud759\uacfc \ub098\ubb34\uaecd\uc9c8",
+                "prompt": "\uc6b0\ub458\ud22c\ub458\ud55c \ub098\ubb34\uaecd\uc9c8\uc774\ub098 \ubd80\ub4dc\ub7ec\uc6b4 \uc774\ub07c\u00b7\ud759\uc744 \uad00\ucc30\ud574\uc694.",
+                "sense": "\ucd09\uac01"
+            },
+            {
+                "id": "coast-water",
+                "emoji": "\ud83c\udf0a",
+                "title": "\ubb3c\uac00\u00b7\uac2f\ubc8c \uc0dd\uba85",
+                "prompt": "\ubb3c\uac00\u00b7\uac2f\ubc8c\u00b7\ub3cc \ud2c8\uc5d0\uc11c \ubc84\ud2f0\uba70 \uc790\ub77c\ub294 \uc2dd\ubb3c\uc744 \ucc3e\uc544\uc694.",
+                "sense": "\ud604\uc7a5"
+            }
+        ],
+        "demoTeacherPinHint": "\uccb4\ud5d8 PIN: 2026",
+        "createdAt": "2026-12-25T18:25:44.080Z",
+        "updatedAt": "2026-12-25T18:25:44.080Z"
+    },
+    "cards": [
+        {
+            "id": "11111111-1111-4111-8111-111111111101",
+            "classCode": "NL-KIDS-01",
+            "authorOwnerId": "preset:teacher-ohheung",
+            "authorName": "\uc774\uc2ac \uc120\uc0dd\ub2d8",
+            "teamName": "2\uc870 \ub2e8\ud48d",
+            "missionId": "leaf-shape",
+            "speciesKorean": "\ub2e8\ud48d\ub098\ubb34",
+            "scientificName": "Acer palmatum",
+            "photoUrl": "/lens-plants/maple.jpg",
+            "note": "\ubcc4 \ubaa8\uc591\ucc98\ub7fc 7\uac08\ub798\ub85c \ucad9 \ubed7\uc740 \uc78e\uc744 \ucc3e\uc558\uc5b4\uc694! \uac19\uc740 \ubaa8\uc591\uc774 \ub9c8\uc8fc \ubcf4\uace0 \uc790\ub77c\uc694.",
+            "oneWord": "#\uc77c\uacf1\ubcc4\uc78e",
+            "reactions": {
+                "sprout": 4,
+                "eye": 2,
+                "sparkle": 3,
+                "heart": 5
+            },
+            "myReactions": [],
+            "pinned": true,
+            "hidden": false,
+            "comments": [
+                {
+                    "id": "22222222-2222-4222-8222-222222222101",
+                    "authorOwnerId": "preset:student-jiho",
+                    "authorName": "\uc9c0\ud638",
+                    "text": "\uc6b0\ub9ac \uc870 \uc232\uae38 \uc785\uad6c\uc5d0\uc11c\ub3c4 \ub9c8\uc8fc \ub09c \uc78e\uc744 \ubc14\ub85c \ubc1c\uacac\ud588\uc5b4\uc694!",
+                    "createdAt": "2026-06-07T01:40:00.000Z"
+                }
+            ],
+            "storageMode": "browser-demo",
+            "createdAt": "2026-06-07T01:25:00.000Z",
+            "updatedAt": "2026-06-07T01:25:00.000Z"
+        },
+        {
+            "id": "11111111-1111-4111-8111-111111111103",
+            "classCode": "NL-KIDS-01",
+            "authorOwnerId": "preset:student-minjun",
+            "authorName": "\ubbfc\uc900",
+            "teamName": "5\uc870 \ub4e4\uaf43",
+            "missionId": "leaf-shape",
+            "speciesKorean": "\uc655\ubc9a\ub098\ubb34",
+            "scientificName": "Prunus \u00d7 yedoensis",
+            "photoUrl": "/lens-plants/cherry.jpg",
+            "note": "\uc78e\uc790\ub8e8 \ub05d\uacfc \uac00\uc9c0\uac00 \ud587\ube5b \ucabd\uc73c\ub85c \ubd80\ub4dc\ub7fd\uac8c \ubed7\uc5b4 \uc788\uc5c8\uc5b4\uc694.",
+            "oneWord": "#\ubd04\ube5b\ub098\ubb34",
+            "reactions": {
+                "sprout": 2,
+                "eye": 1,
+                "sparkle": 2,
+                "heart": 3
+            },
+            "myReactions": [],
+            "pinned": false,
+            "hidden": false,
+            "comments": [],
+            "storageMode": "browser-demo",
+            "createdAt": "2026-06-07T01:45:00.000Z",
+            "updatedAt": "2026-06-07T01:45:00.000Z"
+        },
+        {
+            "id": "11111111-1111-4111-8111-111111111102",
+            "classCode": "NL-KIDS-01",
+            "authorOwnerId": "preset:student-seoyeon",
+            "authorName": "\uc11c\uc5f0",
+            "teamName": "3\uc870 \ubbfc\ub4e4\ub808",
+            "missionId": "nature-sound",
+            "speciesKorean": "\ubbfc\ub4e4\ub808",
+            "scientificName": "Taraxacum officinale",
+            "photoUrl": "/lens-plants/dandelion.jpg",
+            "note": "\uc0b0\ub4e4\ubc14\ub78c\uc774 \ubd88\uc790 \ub465\uadfc \ud640\uc528\uac00 \ucc9c\ucc9c\ud788 \ub0a0\uc544\uac08 \uc900\ube44\ub97c \ud558\uace0 \uc788\uc5c8\uc5b4\uc694.",
+            "oneWord": "#\ubc14\ub78c\uc6b0\uc0b0",
+            "reactions": {
+                "sprout": 3,
+                "eye": 3,
+                "sparkle": 2,
+                "heart": 4
+            },
+            "myReactions": [],
+            "pinned": false,
+            "hidden": false,
+            "comments": [],
+            "storageMode": "browser-demo",
+            "createdAt": "2026-06-07T01:32:00.000Z",
+            "updatedAt": "2026-06-07T01:32:00.000Z"
+        }
+    ]
+}

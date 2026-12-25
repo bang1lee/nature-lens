@@ -1,0 +1,143 @@
+{
+  "note": "한 번에 한 기능. status는 관측한 것만: passing = 시험이 main CI에서 통과, in-review = PR CI 진행/통과 전, planned = 티켓만. 바꾸는 사람은 검수자(Claude)뿐.",
+  "updated": "2026-12-26T03:35+09:00",
+  "features": [
+    {
+      "id": "consent-before-transmit",
+      "area": "lens",
+      "status": "passing",
+      "verify": "tests/consent-before-transmit.test.ts",
+      "pr": 15
+    },
+    {
+      "id": "weak-candidate-hold",
+      "area": "lens",
+      "status": "passing",
+      "verify": "tests/weak-candidate.test.ts",
+      "pr": 16
+    },
+    {
+      "id": "behavioral-rubrics",
+      "area": "harness",
+      "status": "passing",
+      "verify": "tests/rubric-evolution.test.ts",
+      "pr": 17
+    },
+    {
+      "id": "lens-yearbook-tab",
+      "area": "yearbook",
+      "status": "passing",
+      "verify": "tests/e2e/lens-yearbook.spec.ts",
+      "pr": 19
+    },
+    {
+      "id": "ghost-overlay-capture",
+      "area": "yearbook",
+      "status": "passing",
+      "verify": "tests/e2e/yearbook-ghost.spec.ts",
+      "pr": 20
+    },
+    {
+      "id": "same-tree-suggestion-logic",
+      "area": "yearbook",
+      "status": "passing",
+      "verify": "tests/same-tree.test.ts",
+      "pr": 21,
+      "next": "capture sheet wiring after location consent"
+    },
+    {
+      "id": "camp-big-screen",
+      "area": "camp",
+      "status": "in-review",
+      "verify": "tests/e2e/camp-screen.spec.ts",
+      "pr": 22
+    },
+    {
+      "id": "loop-intake-and-main-only-deploy",
+      "area": "harness",
+      "status": "passing",
+      "verify": "tests/loop-intake.test.ts",
+      "pr": 23
+    },
+    {
+      "id": "research-lane-digest",
+      "area": "harness",
+      "status": "passing",
+      "verify": "tests/loop-intake.test.ts",
+      "pr": 23
+    },
+    {
+      "id": "shared-yearbook-server",
+      "area": "server",
+      "status": "passing",
+      "verify": "tests/shared-yearbook-server.test.ts",
+      "pr": 24,
+      "deploy": "needs Cloudflare deploy by a person",
+      "note": "merged #24; Cloudflare deploy by a person"
+    },
+    {
+      "id": "loop-cycle-verdict-and-failures",
+      "area": "harness",
+      "status": "in-review",
+      "verify": "tests/loop-cycle.test.ts"
+    },
+    {
+      "id": "homepage-stories-feed",
+      "area": "homepage",
+      "status": "planned",
+      "ticket": "IDEA-2afe464e",
+      "spec": "trifecta-split@1",
+      "note": "공개 기본 허용(2026-12-26 결정), visibility·hidden 필드 유지"
+    },
+    {
+      "id": "location-consent-coarse-grid",
+      "area": "yearbook",
+      "status": "planned",
+      "ticket": "IDEA-7af148bb",
+      "spec": "consent-before-transmit@1"
+    },
+    {
+      "id": "offline-e2e-unmocked-endpoint-guard",
+      "area": "harness",
+      "status": "planned",
+      "why": "env-mismatch failures recurred twice without a guard"
+    },
+    {
+      "id": "species-guide-grounded-cache",
+      "area": "identification",
+      "status": "planned",
+      "doc": "docs/plant-info-and-experts-plan.md",
+      "spec": "claim-within-evidence@1"
+    },
+    {
+      "id": "expert-roles-and-verification",
+      "area": "community",
+      "status": "planned",
+      "doc": "docs/plant-info-and-experts-plan.md"
+    },
+    {
+      "id": "junior-researcher-path",
+      "area": "community",
+      "status": "planned",
+      "doc": "docs/plant-info-and-experts-plan.md"
+    },
+    {
+      "id": "start-consent-once",
+      "area": "lens",
+      "status": "in-review",
+      "verify": "tests/start-consent.test.ts",
+      "pr": 26
+    },
+    {
+      "id": "camp-board-participants-only",
+      "area": "camp",
+      "status": "planned"
+    },
+    {
+      "id": "simple-ui-pass",
+      "area": "lens",
+      "status": "planned",
+      "spec": "simple-by-default@1"
+    }
+  ]
+}

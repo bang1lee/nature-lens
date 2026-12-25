@@ -461,8 +461,9 @@ describe('M2 camp team builders, templates, and mission progress dashboard', () 
 
     const kidsCode = generateSuggestedCampCode('children-play', 'summer-camp-1');
     const fieldCode = generateSuggestedCampCode('field-expedition', 'forest-walk');
-    expect(kidsCode).toMatch(/^KIDS-[A-Z0-9]{4}$/);
-    expect(fieldCode).toMatch(/^FIELD-[A-Z0-9]{4}$/);
+    expect(kidsCode).toMatch(/^KIDS-[A-Z0-9]{6}$/);
+    expect(fieldCode).toMatch(/^FIELD-[A-Z0-9]{6}$/);
+    expect(generateSuggestedCampCode('children-play')).toMatch(/^KIDS-[A-HJ-NP-Z2-9]{6}$/);
     expect(CAMP_CODE_RE.test(kidsCode)).toBe(true);
     expect(CAMP_CODE_RE.test(fieldCode)).toBe(true);
   });

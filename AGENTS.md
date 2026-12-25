@@ -56,3 +56,7 @@ Matt Pocock flow (`/grill-with-docs` → `/to-spec` → `/to-tickets` → `/impl
 - AI 결과는 근거가 허락하는 만큼만 말한다. 종 이름 문턱은 `src/lib/lens/candidate-strength.ts`의 상수 하나다.
 - 워커는 `.harness2/guardrails/`, `.harness2/rubrics/`, `scripts/check-rubrics.mjs`, `docs/agents/rubrics.json`을 고치지 않는다.
 - 머지·공개 배포·홈페이지(Cloudflare) 출시는 사람이 고른다. 테스트 통과를 실행권으로 해석하지 않는다.
+- 세션 시작은 `PROGRESS.md` → `FEATURES.json` → `node scripts/loop-intake.mjs next`. 한 번에 한 기능. 끝낼 때 `PROGRESS.md`에 한 줄.
+- "됐다"고 말하기 전 검증 순서는 `.claude/skills/verify/SKILL.md`. 원칙 표는 `docs/agents/PRINCIPLES.md`.
+- 캠프 댓글·게시물 본문을 읽는 자동화는 게시·전송·배포·머지 권한을 갖지 않는다. 공개로 나가는 항목은 항목별 홈페이지 동의(기본 꺼짐)와 검토를 둘 다 통과해야 한다(ADR 0004).
+- 워커는 `.harness2/loop/failures.jsonl`과 `scripts/loop-cycle.mjs`도 고치지 않는다(검수자 소관).

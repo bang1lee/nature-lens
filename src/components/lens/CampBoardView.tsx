@@ -76,6 +76,7 @@ import CampAlbumModal from './CampAlbumModal';
 import CampCreateRoomModal from './CampCreateRoomModal';
 import CampMissionDashboard from './CampMissionDashboard';
 import CampPresentationModal from './CampPresentationModal';
+import CampScreenMode from './CampScreenMode';
 import { useModalAccessibility } from './useModalAccessibility';
 
 type Props = {
@@ -151,6 +152,11 @@ export default function CampBoardView({
 
   // Presentation & album/backup modal state
   const [presentOpen, setPresentOpen] = useState(false);
+  // 큰 화면 채널 (TV·프로젝터). ?screen=1 opens it directly.
+  const [screenOpen, setScreenOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('screen') === '1') setScreenOpen(true);
+  }, []);
   const [presentStartCardId, setPresentStartCardId] = useState<string | null>(null);
   const [albumOpen, setAlbumOpen] = useState(false);
 
@@ -1471,6 +1477,9 @@ export default function CampBoardView({
           <div className="nl2-camp-feed-head">
             <h2>{board.classCode} 실시간 공유 보드</h2>
             <span>총 {filteredCards.length}장의 발견</span>
+            <button type="button" className="nl2-btn-secondary nl2-btn-compact" onClick={() => setScreenOpen(true)}>
+              <Presentation size={15} aria-hidden="true" /> 큰 화면으로 띄우기
+            </button>
           </div>
 
           {loading ? (
@@ -1586,6 +1595,14 @@ export default function CampBoardView({
             initialCardId={presentStartCardId}
             onClose={() => setPresentOpen(false)}
           />
+          {screenOpen && boardData && (
+            <CampScreenMode
+              title={`뉴리프 자연캠프 · ${board.title || board.classCode}`}
+              cards={boardData.cards}
+              endpoint={endpoint}
+              onClose={() => setScreenOpen(false)}
+            />
+          )}
           <CampAlbumModal
             open={albumOpen}
             board={board}
