@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "tickets": [
+    {
+      "id": "IDEA-7b57266c",
+      "status": "ready",
+      "source": "user",
+      "area": "yearbook",
+      "text": "한 해 도감 모임 기능을 렌즈 안에서 쓰기: 도감 서버를 렌즈와 같은 주소(nature-lens Worker)로 공유",
+      "spec": null,
+      "owns": [
+        "worker/index.ts",
+        "wrangler.jsonc",
+        "src/components/lens/LensYearbook.tsx"
+      ],
+      "why": "같은 출처 Worker에서 /api/book 위임, 배포는 사람",
+      "addedAt": "2026-12-25T18:13:34.370Z",
+      "updatedAt": "2026-12-25T18:13:43.326Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-2afe464e",
+      "status": "ready",
+      "source": "user",
+      "area": "homepage",
+      "text": "뉴리프 홈페이지에 렌즈 이야기(도감·기록)를 보여 주기: 홈페이지 공개 동의를 따로 받고 기본 꺼짐",
+      "spec": "review-before-publish@1",
+      "owns": [
+        "worker/yearbook.ts",
+        "src/components/almanac/Capture.tsx",
+        "src/app/embed/stories"
+      ],
+      "why": "공개 동의 기본 꺼짐, 철회 시 즉시 제외",
+      "addedAt": "2026-12-25T18:13:34.422Z",
+      "updatedAt": "2026-12-25T18:13:43.370Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-7af148bb",
+      "status": "ready",
+      "source": "user",
+      "area": "yearbook",
+      "text": "관찰 위치(GPS) 동의, 공유본은 격자 좌표, 보호종은 좌표 제외 (계획 Y5)",
+      "spec": "consent-before-transmit@1",
+      "owns": [
+        "src/components/almanac/Capture.tsx",
+        "src/lib/location-consent.ts"
+      ],
+      "why": "위치도 전송 전 동의",
+      "addedAt": "2026-12-25T18:13:34.466Z",
+      "updatedAt": "2026-12-25T18:13:43.434Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-f3943351",
+      "status": "parked",
+      "source": "user",
+      "area": "yearbook",
+      "text": "같은 나무 후보 제안을 관찰 남기기에 연결 (Y3 화면 연결, 위치 동의 뒤)",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "IDEA-7af148bb(위치) 뒤",
+      "addedAt": "2026-12-25T18:13:34.513Z",
+      "updatedAt": "2026-12-25T18:13:43.475Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-236012b0",
+      "status": "in-progress",
+      "source": "user",
+      "area": "camp",
+      "text": "뉴리프 자연캠프 보드: 아이·청년이 사진 설명·댓글·환호, 큰 화면 채널",
+      "spec": "consent-before-transmit@1",
+      "owns": [
+        "src/components/lens/CampScreenMode.tsx",
+        "src/lib/lens/camp-screen.ts"
+      ],
+      "why": "PR #22",
+      "addedAt": "2026-12-25T18:13:34.560Z",
+      "updatedAt": "2026-12-25T18:13:43.280Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-8c2e8100",
+      "status": "ready",
+      "source": "user",
+      "area": "server",
+      "text": "홈페이지(Cloudflare)와 도감 Worker 배포를 닷(Codex)이 맡는 배포 절차",
+      "spec": null,
+      "owns": [
+        "docs/deploy/RUNBOOK.md"
+      ],
+      "why": "배포 실행은 사람·닷",
+      "addedAt": "2026-12-25T18:13:34.611Z",
+      "updatedAt": "2026-12-25T18:13:43.549Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-97359da6",
+      "status": "ready",
+      "source": "user",
+      "area": "identification",
+      "text": "식물 식별 API 확충: Pl@ntNet 한도·비용, 보조 공급자, 한국 종 보정",
+      "spec": null,
+      "owns": [
+        "docs/identification-capacity.md"
+      ],
+      "why": "조사 후 사용자 결정",
+      "addedAt": "2026-12-25T18:13:34.660Z",
+      "updatedAt": "2026-12-25T18:13:43.594Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-11bdc823",
+      "status": "in-progress",
+      "source": "user",
+      "area": "harness",
+      "text": "네이처 렌즈 트렌드와 하네스·에이전트 루프 최신 이슈를 하루 한 번 리서치해 루프에 반영 (뮤즈의 인스타그램·스레드 피드 포함)",
+      "spec": null,
+      "owns": [
+        "docs/agents/loop.md"
+      ],
+      "why": "07:17 KST 일일 리서치 루틴(코디네이터 설정)이 Jetpost 노트에 '아이디어 후보:' 줄을 남김 → from-note로 접수",
+      "addedAt": "2026-12-25T18:13:34.709Z",
+      "updatedAt": "2026-12-25T18:13:43.642Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-a007457c",
+      "status": "parked",
+      "source": "review",
+      "area": "identification",
+      "text": "약한 후보 문턱 0.5 보정 (NL-PROVIDER-CAL)",
+      "spec": null,
+      "owns": [],
+      "why": "평가 사진 외부 전송 결정 필요(사용자)",
+      "addedAt": "2026-12-25T18:13:34.765Z",
+      "updatedAt": "2026-12-25T18:13:43.688Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-bd5c8cec",
+      "status": "candidate",
+      "source": "user",
+      "area": "harness",
+      "text": "뮤즈와 협업해 비슷한 앱의 문화 트렌드 성장 가능성, 마케팅·광고 방향, 하네스 설계 인물 팔로업을 매일 모아 따라 쓸 수 있게 하는 리서치 레인",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-25T18:23:34.958Z",
+      "updatedAt": "2026-12-25T18:23:34.958Z",
+      "pr": null
+    }
+  ]
+}
