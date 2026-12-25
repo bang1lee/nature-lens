@@ -20,6 +20,11 @@
       "migrations_dir": "worker/migrations"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "ALMANAC", "class_name": "YearbookStore", "script_name": "nature-lens-yearbook" }
+    ]
+  },
   "triggers": {
     "crons": [
       "17 * * * *"

@@ -2,10 +2,11 @@ import {expect,test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 // Y2: 한 해 도감 opens inside Lens. Without a yearbook server on this address
-// it keeps to personal records and never calls the group API.
+// it keeps to personal records and never calls the group API (only a health probe).
 test('Lens opens the yearbook, asks no group server, and returns', async ({page}) => {
   const groupCalls:string[] = [];
-  page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/book')) groupCalls.push(r.url()); });
+  // Only the same-address health probe may go out; no group API call.
+  page.on('request', r => { const p = new URL(r.url()).pathname; if (p.startsWith('/api/book') && p !== '/api/book/health') groupCalls.push(r.url()); });
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/lens/');
   await page.getByRole('heading', {name: '한 해 도감'}).scrollIntoViewIfNeeded();
