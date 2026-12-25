@@ -11,6 +11,7 @@
   color: #45614e; font-size: 14px; font-weight: 500;
 }
 .annual-book a { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 600; }
+.annual-book .annual-start { color: #174b38; gap: 6px; text-decoration: underline; text-underline-offset: 5px; }
 .annual-cover { padding: 36px 0; }
 .annual-cover img { width: 30%; height: auto; }
 .annual-book :is(h1,h2,h3) { font-family: var(--serif); letter-spacing: -.045em; text-wrap: balance; }
