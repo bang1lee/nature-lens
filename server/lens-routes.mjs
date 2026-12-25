@@ -432,6 +432,10 @@ export async function handleLensRequest({
         const rest = path.slice('/lens/camp/boards/'.length);
         const parts = rest.split('/').filter(Boolean);
         if (parts.length === 1 && method === 'GET') {
+          // Boards are for participants: the code is the invite. Slow down code guessing.
+          if (!checkWindowRate(clientRateKey(request, peerIp, config, 'camp-read'), 120)) {
+            return send(429, { error: 'rate-limited', message: '잠시 후 다시 시도해 주세요.' });
+          }
           const data = camp.getBoardWithCards(parts[0], optionalActor?.id || '', false);
           return data ? send(200, data) : send(404, { error: 'board-not-found', message: '등록된 반 코드를 찾지 못했어요.' });
         }

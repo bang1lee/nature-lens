@@ -4,6 +4,7 @@ import {
 } from '../src/lib/transfer-contract';
 import { apiError, json } from './http';
 import { createTransfer, accessTransfer, cleanupTransfers } from './transfer';
+import yearbook from './yearbook';
 
 export interface Env {
   ASSETS?: Fetcher;
@@ -14,6 +15,16 @@ export interface Env {
   TRANSFER_CREATE_LIMIT?: string;
   TRANSFER_IP_CREATE_LIMIT?: string;
   TRANSFER_IP_FAILURE_LIMIT?: string;
+  /**
+   * The yearbook's Durable Object, bound from the nature-lens-yearbook Worker
+   * with script_name. When present, Lens and the yearbook app share one store,
+   * and /api/book is served on Lens's own address (same-origin cookies).
+   */
+  ALMANAC?: DurableObjectNamespace;
+}
+
+export function isYearbookPath(pathname: string): boolean {
+  return pathname === '/api/book' || pathname.startsWith('/api/book/');
 }
 
 export default {
@@ -22,6 +33,11 @@ export default {
     const pathname = url.pathname;
     if (!pathname.startsWith('/api/')) {
       return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
+    }
+    if (isYearbookPath(pathname)) {
+      if (!env.ALMANAC) return apiError('not-found', 404);
+      // The yearbook handler keeps its own same-origin, header and size checks.
+      return yearbook.fetch(request, { ALMANAC: env.ALMANAC, ASSETS: env.ASSETS as Fetcher });
     }
     const methods = pathname === '/api/health' || pathname === '/api/capabilities' ? 'GET'
       : pathname === '/api/identify' || pathname === '/api/transfers' ? 'POST'
