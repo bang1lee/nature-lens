@@ -1,7 +1,7 @@
 name: Verify and deploy Nature Lens
 on:
   push:
-    branches: [main, feat/orchestration-mvp-20261201]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -23,6 +25,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run typecheck:worker
       - run: npm run test:boundary
+      - name: Behavioral rubric checks (new failures block)
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-rubrics.mjs --base origin/${{ github.base_ref }} --fast --strict-base
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - run: npm run test:app
@@ -51,7 +56,7 @@ jobs:
         with:
           path: out
   deploy:
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/orchestration-mvp-20261201' || github.event_name == 'workflow_dispatch')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:

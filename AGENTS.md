@@ -47,10 +47,10 @@ Matt Pocock flow (`/grill-with-docs` → `/to-spec` → `/to-tickets` → `/impl
 
 역할: **Codex(GPT-6.3 Astra, Persistent)**는 총괄이다. 티켓을 쪼개고 파일 소유권(`owns`)을 정하고 결과를 통합한다. **Gemini 워커**는 `.harness2/`(Antigravity 구독, API 키 거부)로 한 티켓씩 구현한다. **Claude**는 검수·상황 보고·루브릭 관리를 맡는다. 같은 에이전트가 자기 결과를 승인하지 않는다.
 
-루프: 계획 → 워커 구현 → `node scripts/check-rubrics.mjs --base <대상 브랜치>` → 검수(CI + 독립 검수) → 교정 하강(고친 실수는 검사로). 동시 실행은 1개부터, 신뢰 원장이 쌓이면 늘린다. 자세한 규칙은 [ADR 0002](docs/adr/0002-behavioral-rubrics.md).
+루프: 아이디어 접수(`scripts/loop-intake.mjs`) → 분류 → 워커 구현 → `node scripts/check-rubrics.mjs --base origin/main`(PR CI에서도 돈다) → 검수 → 교정 하강(고친 실수는 검사로). 동시 실행은 1개부터, 신뢰 원장이 쌓이면 늘린다. 절차는 [살아 있는 루프](docs/agents/loop.md), 규칙은 [ADR 0002](docs/adr/0002-behavioral-rubrics.md).
 
 규칙:
-- PR은 기능 하나씩 작게 낸다. `feat/orchestration-mvp-20261201`(PR #9)에 새 기능을 더 쌓지 않는다.
+- 2026-12-26부터 `main` 한 줄기로 운영한다. PR은 기능 하나씩 작게, `main` 대상으로 낸다. 공개 Pages 배포는 main에서만 한다.
 - 커밋 끝에 작성 에이전트를 밝힌다: `Agent: Codex`, `Agent: Gemini`, `Co-Authored-By: Claude …`.
 - 사진·위치가 기기를 떠나는 호출은 사람이 켠 동의 값을 인자로 받는다(`src/lib/consent/transmission.ts`, INV-11).
 - AI 결과는 근거가 허락하는 만큼만 말한다. 종 이름 문턱은 `src/lib/lens/candidate-strength.ts`의 상수 하나다.
