@@ -70,7 +70,7 @@
       "spec": "done-means-observed@1",
       "layer": "rule",
       "required": true,
-      "state": "probation",
+      "state": "active",
       "why": "src/를 바꾸는 변경은 tests/도 함께 바꾼다.",
       "check": "files=$(git diff --name-only \"$NL_BASE\"...HEAD); ! echo \"$files\" | grep -q '^src/' || echo \"$files\" | grep -q '^tests/'"
     },
@@ -100,6 +100,15 @@
       "state": "probation",
       "why": "이용자 화면에 새 토글·체크박스·선택 상자를 더하면 표시한다. 꼭 필요하면 PR 본문에 이유를 쓰고 검수자가 판정한다. 바뀐 줄이 아니라 늘어난 수만 센다(C8에서 기존 선택 상자 수정이 잘못 표시됨).",
       "check": "d=$(git diff \"$NL_BASE\"...HEAD -- 'src/components/lens' 'src/components/almanac'); re='(<ToggleButton|aria-pressed=|type=\"checkbox\"|<select)'; a=$(printf '%s\\n' \"$d\" | grep -cE \"^\\+[^+].*$re\"); r=$(printf '%s\\n' \"$d\" | grep -cE \"^-[^-].*$re\"); [ \"$a\" -le \"$r\" ] || { printf '%s\\n' \"$d\" | grep -E \"^\\+[^+].*$re\"; exit 1; }"
+    },
+    {
+      "id": "R-ONE-CONSENT-PLACE",
+      "spec": "simple-by-default@1",
+      "layer": "lint",
+      "required": true,
+      "state": "probation",
+      "why": "동의는 첫 사용 시작 카드(CameraFlow) 한 곳에서만 묻는다. 다른 화면에 '동의' 문구가 든 버튼·안내가 늘면 표시한다. C9에서 PR #41이 토글 대신 일반 버튼으로 위치 동의를 붙여 R-NO-NEW-TOGGLE을 빠져나갔다.",
+      "check": "d=$(git diff \"$NL_BASE\"...HEAD -- 'src/components' ':(exclude)src/components/lens/CameraFlow.tsx'); a=$(printf '%s\\n' \"$d\" | grep -cE '^\\+[^+].*동의'); r=$(printf '%s\\n' \"$d\" | grep -cE '^-[^-].*동의'); [ \"$a\" -le \"$r\" ] || { printf '%s\\n' \"$d\" | grep -E '^\\+[^+].*동의'; exit 1; }"
     }
   ]
 }
