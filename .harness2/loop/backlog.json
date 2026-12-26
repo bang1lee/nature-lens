@@ -97,7 +97,7 @@
     },
     {
       "id": "IDEA-97359da6",
-      "status": "ready",
+      "status": "done",
       "source": "user",
       "area": "identification",
       "text": "식물 식별 API 확충: Pl@ntNet 한도·비용, 보조 공급자, 한국 종 보정",
@@ -105,9 +105,9 @@
       "owns": [
         "docs/identification-capacity.md"
       ],
-      "why": "조사 후 사용자 결정",
+      "why": "docs/identification-capacity.md (#28)",
       "addedAt": "2026-12-25T18:13:34.660Z",
-      "updatedAt": "2026-12-25T18:13:43.594Z",
+      "updatedAt": "2026-12-26T04:51:12.241Z",
       "pr": null
     },
     {
@@ -153,7 +153,7 @@
     },
     {
       "id": "IDEA-7b74f6b9",
-      "status": "ready",
+      "status": "done",
       "source": "review",
       "area": "harness",
       "text": "오프라인 화면 시험이 고정 응답 없는 로컬 서버(127.0.0.1:8787) 요청을 보내면 실패하게 하는 가드 (env-mismatch 두 번 반복)",
@@ -162,9 +162,9 @@
         "tests/e2e/**",
         "playwright.config.ts"
       ],
-      "why": "env-mismatch 두 번 반복",
+      "why": "PR #38 머지",
       "addedAt": "2026-12-25T18:29:09.419Z",
-      "updatedAt": "2026-12-26T04:11:17.370Z",
+      "updatedAt": "2026-12-26T04:51:12.052Z",
       "pr": null
     },
     {
@@ -387,6 +387,45 @@
       "why": "",
       "addedAt": "2026-12-26T02:40:40.150Z",
       "updatedAt": "2026-12-26T02:40:40.150Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-69ae0e57",
+      "status": "candidate",
+      "source": "user",
+      "area": "lens",
+      "text": "GBIF·Kew 근거 표시 되살리기: recover/pages-fad6c45-20261226의 fad6c45(TaxonCard, taxon-info, 시험, 72줄)를 지금 main에 맞게 옮기기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T04:51:12.313Z",
+      "updatedAt": "2026-12-26T04:51:12.313Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-c1213f1c",
+      "status": "candidate",
+      "source": "review",
+      "area": "lens",
+      "text": "식별 서버가 쉬다 깨어날 때(약 30초) 앱이 먼저 끊고 Fetch is aborted 영어 오류를 보이는 문제: 기다리는 동안 안내하고, 끊기면 쉬운 한국어로 다시 시도하게 하기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T04:51:12.389Z",
+      "updatedAt": "2026-12-26T04:51:12.389Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-ce1deb1a",
+      "status": "candidate",
+      "source": "review",
+      "area": "harness",
+      "text": "speed-telemetry 화면 시험(quick_capture 기록 1건 기다리기)이 CI에서 가끔 실패: 원인을 찾아 흔들리지 않게 하기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T04:51:12.461Z",
+      "updatedAt": "2026-12-26T04:51:12.461Z",
       "pr": null
     }
   ]
