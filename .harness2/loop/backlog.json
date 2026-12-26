@@ -17,7 +17,8 @@
       "addedAt": "2026-12-25T18:13:34.370Z",
       "updatedAt": "2026-12-26T04:11:17.027Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-2afe464e",
@@ -35,11 +36,12 @@
       "addedAt": "2026-12-25T18:13:34.422Z",
       "updatedAt": "2026-12-26T04:11:17.325Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-7af148bb",
-      "status": "ready",
+      "status": "parked",
       "source": "user",
       "area": "yearbook",
       "text": "관찰 위치(GPS) 동의, 공유본은 격자 좌표, 보호종은 좌표 제외 (계획 Y5)",
@@ -48,11 +50,12 @@
         "src/components/almanac/Capture.tsx",
         "src/lib/location-consent.ts"
       ],
-      "why": "위치도 전송 전 동의",
+      "why": "12-26 #41 보류. 검수 반영은 IDEA-7ceba985가 이어 받음",
       "addedAt": "2026-12-25T18:13:34.466Z",
-      "updatedAt": "2026-12-25T18:13:43.434Z",
+      "updatedAt": "2026-12-26T16:55:12.434Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-f3943351",
@@ -64,9 +67,10 @@
       "owns": [],
       "why": "IDEA-7af148bb(위치) 뒤",
       "addedAt": "2026-12-25T18:13:34.513Z",
-      "updatedAt": "2026-12-25T18:13:43.475Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 3
     },
     {
       "id": "IDEA-236012b0",
@@ -83,7 +87,8 @@
       "addedAt": "2026-12-25T18:13:34.560Z",
       "updatedAt": "2026-12-26T04:11:17.069Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-8c2e8100",
@@ -99,7 +104,8 @@
       "addedAt": "2026-12-25T18:13:34.611Z",
       "updatedAt": "2026-12-26T04:11:17.286Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-97359da6",
@@ -115,7 +121,8 @@
       "addedAt": "2026-12-25T18:13:34.660Z",
       "updatedAt": "2026-12-26T04:51:12.241Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-11bdc823",
@@ -131,7 +138,8 @@
       "addedAt": "2026-12-25T18:13:34.709Z",
       "updatedAt": "2026-12-25T18:13:43.642Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-a007457c",
@@ -143,9 +151,10 @@
       "owns": [],
       "why": "평가 사진 외부 전송 결정 필요(사용자)",
       "addedAt": "2026-12-25T18:13:34.765Z",
-      "updatedAt": "2026-12-25T18:13:43.688Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-bd5c8cec",
@@ -159,7 +168,8 @@
       "addedAt": "2026-12-25T18:23:34.958Z",
       "updatedAt": "2026-12-26T04:11:17.240Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-7b74f6b9",
@@ -176,7 +186,8 @@
       "addedAt": "2026-12-25T18:29:09.419Z",
       "updatedAt": "2026-12-26T04:51:12.052Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-7c8c9c2c",
@@ -190,7 +201,8 @@
       "addedAt": "2026-12-25T18:29:09.476Z",
       "updatedAt": "2026-12-26T04:11:17.105Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-961a13ce",
@@ -202,9 +214,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-25T18:31:04.627Z",
-      "updatedAt": "2026-12-25T18:31:04.627Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 2
     },
     {
       "id": "IDEA-666bc39b",
@@ -216,9 +229,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-25T18:31:04.679Z",
-      "updatedAt": "2026-12-25T18:31:04.679Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-23014827",
@@ -230,9 +244,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-25T18:31:04.723Z",
-      "updatedAt": "2026-12-25T18:31:04.723Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-44ae02bc",
@@ -244,9 +259,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-25T18:31:04.773Z",
-      "updatedAt": "2026-12-25T18:31:04.773Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 3
     },
     {
       "id": "IDEA-b8db11d9",
@@ -258,9 +274,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-25T18:31:04.823Z",
-      "updatedAt": "2026-12-25T18:31:04.823Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-19233773",
@@ -274,7 +291,8 @@
       "addedAt": "2026-12-25T18:35:47.306Z",
       "updatedAt": "2026-12-26T04:11:17.147Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-143df2c9",
@@ -286,9 +304,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-25T18:35:47.371Z",
-      "updatedAt": "2026-12-25T18:35:47.371Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-017e98d0",
@@ -304,9 +323,10 @@
       ],
       "why": "simple-by-default@1",
       "addedAt": "2026-12-25T18:35:47.437Z",
-      "updatedAt": "2026-12-26T04:11:17.418Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 3
     },
     {
       "id": "IDEA-e99ea2bf",
@@ -322,7 +342,8 @@
       "pr": null,
       "conflicts": [
         "D-NO-PAYMENT"
-      ]
+      ],
+      "ux": 1
     },
     {
       "id": "IDEA-f6d07342",
@@ -334,9 +355,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-25T18:46:47.185Z",
-      "updatedAt": "2026-12-25T18:46:47.185Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-4848b61f",
@@ -360,7 +382,8 @@
       "addedAt": "2026-12-26T02:40:39.993Z",
       "updatedAt": "2026-12-26T04:11:32.585Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-07e152a1",
@@ -374,7 +397,8 @@
       "addedAt": "2026-12-26T02:40:40.034Z",
       "updatedAt": "2026-12-26T04:11:17.192Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-e7b27b59",
@@ -386,11 +410,12 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-26T02:40:40.072Z",
-      "updatedAt": "2026-12-26T02:40:40.072Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
       "conflicts": [
         "D-NO-PAYMENT"
-      ]
+      ],
+      "ux": 1
     },
     {
       "id": "IDEA-1902f357",
@@ -404,49 +429,53 @@
       "addedAt": "2026-12-26T02:40:40.111Z",
       "updatedAt": "2026-12-26T02:40:40.111Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-ae03499b",
-      "status": "candidate",
+      "status": "done",
       "source": "user",
       "area": "server",
       "text": "Free Supabase 1주 무활동 일시정지 대비: 주 1회 상태 확인 또는 Pro 검토",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "PR #39로 main에 들어감(12-26)",
       "addedAt": "2026-12-26T02:40:40.150Z",
-      "updatedAt": "2026-12-26T02:40:40.150Z",
-      "pr": null,
-      "conflicts": []
+      "updatedAt": "2026-12-26T17:05:00Z",
+      "pr": 39,
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-69ae0e57",
-      "status": "candidate",
+      "status": "done",
       "source": "user",
       "area": "lens",
       "text": "GBIF·Kew 근거 표시 되살리기: recover/pages-fad6c45-20261226의 fad6c45(TaxonCard, taxon-info, 시험, 72줄)를 지금 main에 맞게 옮기기",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "PR #43로 main에 들어감(12-26)",
       "addedAt": "2026-12-26T04:51:12.313Z",
-      "updatedAt": "2026-12-26T04:51:12.313Z",
-      "pr": null,
-      "conflicts": []
+      "updatedAt": "2026-12-26T17:05:00Z",
+      "pr": 43,
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-c1213f1c",
-      "status": "candidate",
+      "status": "done",
       "source": "review",
       "area": "lens",
       "text": "식별 서버가 쉬다 깨어날 때(약 30초) 앱이 먼저 끊고 Fetch is aborted 영어 오류를 보이는 문제: 기다리는 동안 안내하고, 끊기면 쉬운 한국어로 다시 시도하게 하기",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "PR #44로 main에 들어감(12-26)",
       "addedAt": "2026-12-26T04:51:12.389Z",
-      "updatedAt": "2026-12-26T04:51:12.389Z",
-      "pr": null,
-      "conflicts": []
+      "updatedAt": "2026-12-26T17:05:00Z",
+      "pr": 44,
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-ce1deb1a",
@@ -458,9 +487,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-26T04:51:12.461Z",
-      "updatedAt": "2026-12-26T04:51:12.461Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-a03bd811",
@@ -472,11 +502,12 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-26T12:20:00Z",
-      "updatedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
       "conflicts": [
         "D-CAL-OWN-PHOTOS"
-      ]
+      ],
+      "ux": 0
     },
     {
       "id": "IDEA-be9b4b1a",
@@ -488,9 +519,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-26T12:20:00Z",
-      "updatedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 2
     },
     {
       "id": "IDEA-65bd34fe",
@@ -502,9 +534,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-26T12:20:00Z",
-      "updatedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 2
     },
     {
       "id": "IDEA-6b543d60",
@@ -516,9 +549,10 @@
       "owns": [],
       "why": "",
       "addedAt": "2026-12-26T12:20:00Z",
-      "updatedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
       "pr": null,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 1
     },
     {
       "id": "IDEA-7ceba985",
@@ -535,9 +569,58 @@
       ],
       "why": "12-27 Banglee: 연감은 시험 동안 운영에 둠 → #41 검수 반영 진행. 시험 필수(R-TEST-WITH-SRC), 위치 동의는 시작 카드 한 곳(R-ONE-CONSENT-PLACE)",
       "addedAt": "2026-12-26T12:20:00Z",
-      "updatedAt": "2026-12-26T16:50:07.329Z",
+      "updatedAt": "2026-12-26T16:55:20.055Z",
       "pr": 41,
-      "conflicts": []
+      "conflicts": [],
+      "ux": 2
+    },
+    {
+      "id": "IDEA-86601364",
+      "status": "ready",
+      "source": "review",
+      "area": "lens",
+      "text": "첫 관찰까지 탭 수와 시간 재기: 렌즈 열기→사진→결과까지 몇 번 누르고 몇 초 걸리는지 화면 시험으로 기록하고, 회차마다 줄이기",
+      "spec": "consent-before-transmit@1",
+      "owns": [
+        "tests/e2e/first-observation.spec.ts",
+        "docs/ux-metrics.md"
+      ],
+      "why": "사용자 경험 우선 지표의 기준선. 화면 시험만, 앱 코드 변경 없음",
+      "addedAt": "2026-12-26T17:05:00Z",
+      "updatedAt": "2026-12-26T16:55:12.503Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 3
+    },
+    {
+      "id": "IDEA-c39772e1",
+      "status": "candidate",
+      "source": "review",
+      "area": "yearbook",
+      "text": "다시 오게 하기: 같은 나무·같은 자리를 다시 찍으면 결과 화면에 지난번 사진을 나란히 보여 주기(계절 변화 한 장)",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "12-27 Banglee 우선순위(사용자 경험 우선)에 따라 검수자가 제안",
+      "addedAt": "2026-12-26T17:05:00Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 3
+    },
+    {
+      "id": "IDEA-9e2c89b0",
+      "status": "candidate",
+      "source": "review",
+      "area": "lens",
+      "text": "발견의 작은 기쁨: 처음 만난 종이면 내 도감에 새 칸이 채워지는 짧은 움직임(글 추가 없이)",
+      "spec": null,
+      "owns": [],
+      "why": "12-27 Banglee 우선순위(사용자 경험 우선)에 따라 검수자가 제안",
+      "addedAt": "2026-12-26T17:05:00Z",
+      "updatedAt": "2026-12-26T17:05:00Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 3
     }
   ]
 }
