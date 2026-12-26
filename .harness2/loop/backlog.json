@@ -283,13 +283,13 @@
     },
     {
       "id": "IDEA-e99ea2bf",
-      "status": "candidate",
+      "status": "parked",
       "source": "review",
       "area": "identification",
       "text": "Pl@ntNet 비영리 요금제 신청(하루 최대 1만 건, 로고 표시) — 뉴리프 사단법인 명의, Banglee 결정 필요",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "2026-12-26 Banglee: 시험용 모델과 새 뉴리프 홈페이지가 만들어진 뒤 신청",
       "addedAt": "2026-12-25T18:46:47.114Z",
       "updatedAt": "2026-12-25T18:46:47.114Z",
       "pr": null
@@ -348,13 +348,13 @@
     },
     {
       "id": "IDEA-1902f357",
-      "status": "candidate",
+      "status": "parked",
       "source": "user",
       "area": "server",
       "text": "Pl@ntNet 비영리 승인되면 'Powered by Pl@ntNet' 표시 추가",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "2026-12-26 Banglee: 시험용 모델과 새 뉴리프 홈페이지가 만들어진 뒤 신청",
       "addedAt": "2026-12-26T02:40:40.111Z",
       "updatedAt": "2026-12-26T02:40:40.111Z",
       "pr": null
