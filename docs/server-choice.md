@@ -1,0 +1,22 @@
+# 서버 선택: 도감·홈페이지 피드·운영자 내보내기 (2026-12-26)
+
+Banglee 결정(12-26 아침): Cloudflare는 Free 계정. 홈페이지 피드는 전문가 검증 관찰 + 연구팀 종 글. 한 해 도감 모임 기록은 **운영자만** 보고, 운영자가 꺼내서 AI로 리뷰 영상·공지·홍보 자료를 만들 수 있게(에이전트가 가져갈 수 있게).
+
+## 비교 (각 공식 페이지, 2026-12-26 확인)
+| 안 | 월 비용 | 도감 용량 | 운영자 내보내기 | 바꿀 코드 | 위험 |
+|---|---|---|---|---|---|
+| A. Workers Paid | 최소 5달러 | DO 객체당 10 GB, 계정 무제한(월 5 GB 포함, 이후 GB당 0.20달러) | 관리자 전용 내보내기 API를 Worker에 추가 | 거의 없음 | 사진이 계속 DO에 쌓이면 10 GB에서 다시 막힘 |
+| B. Free + R2 | 0원(R2 무료 10 GB, 이그레스 무료) | 사진은 R2, DO엔 글·메타만 → 1 GB 한참 아래 | 같음 | 사진 저장 경로를 R2로(중간) | Free는 요청당 CPU 10 ms, 하루 요청 10만 |
+| C. Supabase Pro | 25달러부터 | Postgres 8 GB, 파일 100 GB | SQL 대시보드·REST API·서비스 키로 바로 | 도감 서버를 옮겨야 함(큼) | 이전 비용, 지금 Free Supabase는 1주 쉬면 일시정지 |
+
+## 추천: A + B를 같이 (월 5달러)
+1. Workers Paid로 올린다(지금 코드 그대로 1 GB 한계가 10 GB로, CPU 한도도 넉넉해짐).
+2. 사진을 R2로 옮긴다(Paid에도 R2 무료 10 GB). DO는 글·메타만 → 오래 버팀.
+3. 운영자 전용 내보내기 API: `GET /api/book/admin/export?since=…` — 관리자 토큰(Worker 비밀값)으로만 열림. 모임·관찰·사진 주소를 JSON으로. Codex·Gemini 워커가 이걸 가져가 리뷰 영상·공지 초안을 만든다. 공개 피드와 경로를 분리해 ADR 0004(댓글을 읽는 자동화는 게시 권한 없음)를 지킨다: 내보내기를 읽는 에이전트는 초안까지만, 게시는 사람이.
+
+Supabase Pro는 운영자가 SQL 화면에서 직접 고르고 싶어질 때 다시 본다. 지금은 5배 비용에 이전 작업까지 들어서 권하지 않는다.
+
+## 확인할 것
+- 기존 Free Supabase(로그인·제출)는 1주 무활동이면 일시정지된다. 캠프 비수기에 로그인이 멈출 수 있다 → 주 1회 상태 확인 루틴 또는 Pro 전환 검토.
+
+출처: [Workers 요금](https://developers.cloudflare.com/workers/platform/pricing/), [DO 요금](https://developers.cloudflare.com/durable-objects/platform/pricing), [R2 요금](https://developers.cloudflare.com/r2/pricing/), [Supabase 요금](https://supabase.com/pricing).
