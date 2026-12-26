@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Aperture, Camera, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } from 'lucide-react';
+import { Aperture, Camera, Clock, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } from 'lucide-react';
 import { browserStore, readStartConsent, saveStartConsent, transmissionFromStart, type StartConsent, type StartConsentWho } from '@/lib/consent/start';
 import { preparePhoto } from '@/lib/image';
 import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
@@ -327,6 +327,12 @@ export default function CameraFlow({
               </div>
             )
           ) : <p role="status">이 주소에서는 실제 사진 식별이 연결되지 않았어요. 아래 샘플만 체험할 수 있어요. <a href="https://nature-lens-mvp.pages.dev/mobile/">실제 식별이 연결된 모바일판 열기</a></p>}
+          {mobilePlantIdentificationReady && (
+            <p className="nl2-wake-note">
+              <Clock size={14} aria-hidden="true" />
+              <span>시험 기간 무료 서버라 15분 넘게 쉬면 첫 식별에 1분쯤 걸려요.</span>
+            </p>
+          )}
         </fieldset>
       )}
 

@@ -769,6 +769,16 @@ body:has(.nl2-root) > .skip-link {
   font-weight: 600;
 }
 
+.nl2-wake-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 2px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.72;
+}
+
 .nl2-camera-error {
   margin: 0 16px 10px;
   padding: 11px 14px;
