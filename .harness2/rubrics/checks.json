@@ -109,6 +109,15 @@
       "state": "probation",
       "why": "동의는 첫 사용 시작 카드(CameraFlow) 한 곳에서만 묻는다. 다른 화면에 '동의' 문구가 든 버튼·안내가 늘면 표시한다. C9에서 PR #41이 토글 대신 일반 버튼으로 위치 동의를 붙여 R-NO-NEW-TOGGLE을 빠져나갔다.",
       "check": "d=$(git diff \"$NL_BASE\"...HEAD -- 'src/components' ':(exclude)src/components/lens/CameraFlow.tsx'); a=$(printf '%s\\n' \"$d\" | grep -cE '^\\+[^+].*동의'); r=$(printf '%s\\n' \"$d\" | grep -cE '^-[^-].*동의'); [ \"$a\" -le \"$r\" ] || { printf '%s\\n' \"$d\" | grep -E '^\\+[^+].*동의'; exit 1; }"
+    },
+    {
+      "id": "R-TEXT-BUDGET",
+      "spec": "observe-again@1",
+      "layer": "lint",
+      "required": true,
+      "state": "probation",
+      "why": "이용자 화면(렌즈·도감·모바일)에 한글 글 줄이 순증 4줄을 넘으면 표시한다. 꼭 필요한 글이면 PR 본문에 이유를 쓰고 검수자가 판정한다. 12-26 #44(요청받은 안내·카운트다운)는 +5로 걸려 기각 대상, #41은 +6.",
+      "check": "d=$(git diff \"$NL_BASE\"...HEAD -- 'src/components/lens' 'src/components/almanac' 'src/components/mobile'); a=$(printf '%s\\n' \"$d\" | LC_ALL=C.UTF-8 grep -cP '^\\+(?!\\+).*\\p{Hangul}'); r=$(printf '%s\\n' \"$d\" | LC_ALL=C.UTF-8 grep -cP '^-(?!-).*\\p{Hangul}'); [ $((a-r)) -le 4 ] || { echo \"화면 글 줄 +$a -$r (순증 $((a-r)))\"; exit 1; }"
     }
   ]
 }

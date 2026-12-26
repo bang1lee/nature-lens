@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {addIdea,conflictsWith,digest,ideaId,ideasFromNote,loadDecisions,nextTicket,noteLines,similarity,triage} from '../scripts/loop-intake.mjs';
+import {addIdea,conflictsWith,digest,ideaId,ideasFromNote,loadDecisions,nextTicket,noteLines,similarity,triage,uxHint} from '../scripts/loop-intake.mjs';
 
 const empty=()=>({version:1,tickets:[] as {id:string;status:string;spec:string|null}[]});
 
@@ -84,5 +84,24 @@ describe('Banglee decisions gate',()=>{
   triage(d,id,{status:'parked',why:'Banglee 결정과 충돌'});
   const ok=addIdea(d,{source:'user',text:'결정 목록 화면'}).id;
   expect(()=>triage(d,ok,{status:'ready',owns:['.harness2/loop/decisions.json']})).toThrow();
+ });
+});
+
+describe('user experience first (12-27)',()=>{
+ it('guesses ux from wording: settings defer, return-and-delight lift',()=>{
+  expect(uxHint('결과 화면에 설정 옵션 추가')).toBe(0);
+  expect(uxHint('같은 나무를 다시 찍으면 지난 사진과 나란히')).toBe(2);
+  expect(uxHint('서버 로그 정리')).toBe(1);
+ });
+ it('serves the highest ux ticket before the person\'s own infra idea',()=>{
+  const d=empty();
+  const infra=addIdea(d,{source:'user',text:'서버 로그 정리',at:'2026-12-27T00:00:00Z'}).id;
+  const ux=addIdea(d,{source:'review',text:'첫 관찰까지 탭 수 줄이기',at:'2026-12-27T01:00:00Z'}).id;
+  triage(d,infra,{status:'ready',owns:['a.ts']});triage(d,ux,{status:'ready',owns:['b.ts'],ux:3});
+  expect(nextTicket(d).id).toBe(ux);
+  expect(()=>triage(d,ux,{status:'ready',ux:7})).toThrow();
+ });
+ it('treats a new-settings idea as running into the ux decision',()=>{
+  expect(conflictsWith('도감에 보기 설정 토글을 새로 추가',loadDecisions())).toContain('D-UX-NO-NEW-SETTINGS');
  });
 });

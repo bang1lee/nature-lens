@@ -2,6 +2,13 @@
 
 배포는 사람(Banglee) 또는 닷(Codex)이 맥에서 한다. 에이전트 클라우드 세션에는 Cloudflare 권한이 없다. 비밀값은 이 문서와 저장소에 적지 않는다.
 
+**배포 담당은 닷츠(12-27 Banglee "배포는 닷에게 보내면 해줄거야")**: 검수자가 머지하면 하네스 보드에 배포 주문 카드를 올리고 닷츠가 맥미니에서 아래 절차로 올린 뒤 보드에 보고한다.
+
+**예비 길(지금은 잠듦): CI가 main 머지마다 홈페이지 임베드(Pages)를 배포할 수 있다** (`.github/workflows/deploy.yml`의 `cloudflare` 작업, Banglee "맥미니에서 멈추면 네가 배포 진행해"). 검사(verify)가 통과해야 돌고, 배포 뒤 `https://nature-lens-mvp.pages.dev/version.txt`가 그 커밋인지, `/embed/`·`/lens/`가 열리는지 확인한다. 처음 한 번 Banglee가 GitHub 저장소 설정에 넣는다(값은 어디에도 적지 않는다):
+- Secrets: `CLOUDFLARE_API_TOKEN`(권한 Account → Cloudflare Pages: Edit 하나), `CLOUDFLARE_ACCOUNT_ID`
+- Variables: 맥의 기존 빌드 설정과 같은 `NEXT_PUBLIC_IDENTIFY_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, 쓰고 있으면 `NEXT_PUBLIC_LENS_API_URL`·`NEXT_PUBLIC_TAXON_INFO`·`NEXT_PUBLIC_AUTH_OTP_ENABLED`·`NEXT_PUBLIC_YEARBOOK_GROUPS`
+토큰이 없으면 건너뛰고, 식별 서버 주소 변수가 없으면 샘플 모드 빌드를 막으려고 멈춘다. 두 Worker(도감·렌즈)는 아직 맥에서 배포한다.
+
 ## 배포 대상
 | 대상 | 주소 | 무엇이 올라가나 | 어떻게 |
 |---|---|---|---|

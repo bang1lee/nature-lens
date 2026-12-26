@@ -4,7 +4,7 @@
 //   node scripts/loop-intake.mjs add --source user|research|muse|review --text "..." [--spec ID] [--area lens|yearbook|camp|homepage|harness|server]
 //   node scripts/loop-intake.mjs from-note FILE --source research     # pulls "아이디어 후보:" and "따라 쓰기:" lines
 //   node scripts/loop-intake.mjs digest FILE [--top 5] [--json]        # clusters and pre-scores a research note (research lane)
-//   node scripts/loop-intake.mjs triage ID --status ready|parked|rejected [--why "..."] [--owns "glob,glob"] [--spec ID]
+//   node scripts/loop-intake.mjs triage ID --status ready|parked|rejected [--why "..."] [--owns "glob,glob"] [--spec ID] [--ux 0-3]
 //   node scripts/loop-intake.mjs next          # the ready ticket the loop takes next
 //   node scripts/loop-intake.mjs list [--status S]
 //   node scripts/loop-intake.mjs decisions      # Banglee's standing decisions the loop checks ideas against
@@ -15,6 +15,11 @@
 // location transmission must target consent-before-transmit@1.
 // An idea that conflicts with one of Banglee's standing decisions
 // (.harness2/loop/decisions.json) is flagged and can't be made ready.
+// Since 12-27 the loop serves user experience first (Banglee): every ticket
+// carries ux 0-3 and the next ticket is the highest ux, then the source rank.
+//   3 the observation loop itself: fewer taps, faster result, a small delight, a reason to come back
+//   2 makes that loop faster or steadier     1 neutral (infra, safety, tooling)
+//   0 adds settings, options or text: deferred
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
@@ -27,6 +32,18 @@ const AREAS = ['lens', 'yearbook', 'camp', 'homepage', 'harness', 'server', 'ide
 export function load(path = FILE) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { version: 1, tickets: [] };
 }
+/**
+ * Pure: first guess at a ticket's ux tier from its wording. The reviewer
+ * sets the real value at triage (--ux).
+ * @param {string} text
+ */
+export function uxHint(text) {
+  const t = String(text || '');
+  if (/설정|옵션|선택지|토글|안내 문구|설명 추가/.test(t)) return 0;
+  if (/탭 수|한 번에|바로|빠르|다시 찍|같은 나무|계절|발견|기쁨|모으|이어 관찰|첫 관찰/.test(t)) return 2;
+  return 1;
+}
+
 /** @returns {{id:string,all:string[][]}[]} */
 export function loadDecisions(path = DECISIONS) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')).decisions || [] : [];
@@ -66,7 +83,7 @@ export function addIdea(data, { source, text, spec = null, area = null, at = new
   const touchesPrivacy = /사진|위치|GPS|좌표|photo|location/i.test(clean);
   data.tickets.push({
     id, status: 'candidate', source, area, text: clean, spec: spec || (touchesPrivacy ? 'consent-before-transmit@1' : null),
-    owns: [], why: '', addedAt: at, updatedAt: at, pr: null, conflicts: conflictsWith(clean, decisions),
+    owns: [], why: '', addedAt: at, updatedAt: at, pr: null, conflicts: conflictsWith(clean, decisions), ux: uxHint(clean),
   });
   return { data, id, added: true };
 }
@@ -165,14 +182,18 @@ export function digest(lines, { threshold = 0.45, decisions = [] } = {}) {
  * Pure: reviewer decision. "ready" needs owned files.
  * @param {{version:number,tickets:any[]}} data
  * @param {string} id
- * @param {{status:string,why?:string,owns?:string[]|null,spec?:string|null,at?:string}} decision
+ * @param {{status:string,why?:string,owns?:string[]|null,spec?:string|null,ux?:number|string|null,at?:string}} decision
  */
-export function triage(data, id, { status, why = '', owns = null, spec = null, at = new Date().toISOString() }) {
+export function triage(data, id, { status, why = '', owns = null, spec = null, ux = null, at = new Date().toISOString() }) {
   const t = data.tickets.find((x) => x.id === id);
   if (!t) throw new Error(`no ticket ${id}`);
   if (!STATUSES.includes(status)) throw new Error(`status must be one of ${STATUSES.join(', ')}`);
   if (owns) t.owns = owns;
   if (spec) t.spec = spec;
+  if (ux !== null && ux !== undefined) {
+    if (![0, 1, 2, 3].includes(Number(ux))) throw new Error('ux must be 0, 1, 2 or 3');
+    t.ux = Number(ux);
+  }
   if (status === 'ready' && !t.owns.length) throw new Error('a ready ticket needs owned files (--owns)');
   if (status === 'ready' && t.conflicts?.length) throw new Error(`conflicts with Banglee's decision ${t.conflicts.join(', ')}: park it or ask Banglee first`);
   if (status === 'ready' && t.owns.some((g) => /^\.harness2\/(guardrails|rubrics)|^\.harness2\/loop\/(failures|decisions)|^scripts\/(check-rubrics|loop-cycle)|^docs\/agents\/rubrics/.test(g)))
@@ -182,13 +203,14 @@ export function triage(data, id, { status, why = '', owns = null, spec = null, a
 }
 
 /**
- * Pure: next ready ticket, user ideas first, then oldest.
+ * Pure: next ready ticket: highest ux first, then the person's ideas, then oldest.
  * @param {{version:number,tickets:any[]}} data
  */
 export function nextTicket(data) {
   const rank = { user: 0, review: 1, muse: 2, research: 3 };
+  const ux = (t) => (typeof t.ux === 'number' ? t.ux : uxHint(t.text));
   return data.tickets.filter((t) => t.status === 'ready')
-    .sort((a, b) => rank[a.source] - rank[b.source] || a.addedAt.localeCompare(b.addedAt))[0] || null;
+    .sort((a, b) => ux(b) - ux(a) || rank[a.source] - rank[b.source] || a.addedAt.localeCompare(b.addedAt))[0] || null;
 }
 
 function arg(name) { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; }
@@ -213,7 +235,7 @@ function main() {
     if (process.argv.includes('--json')) console.log(JSON.stringify(ranked, null, 2));
     else for (const r of ranked) console.log(`${String(r.score).padStart(2)} ${r.kind.padEnd(6)} ×${r.seen} ${r.text}${r.specs.length ? `  [${r.specs.join(',')}]` : ''}${r.flags.length ? `  {${r.flags.join(',')}}` : ''}`);
   } else if (cmd === 'triage') {
-    triage(data, first, { status: arg('--status'), why: arg('--why') || '', owns: arg('--owns')?.split(',').map((s) => s.trim()).filter(Boolean) || null, spec: arg('--spec') });
+    triage(data, first, { status: arg('--status'), why: arg('--why') || '', owns: arg('--owns')?.split(',').map((s) => s.trim()).filter(Boolean) || null, spec: arg('--spec'), ux: arg('--ux') });
     save(data); console.log(`${first} → ${arg('--status')}`);
   } else if (cmd === 'decisions') {
     for (const d of decisions) console.log(`${d.id} (${d.date}) ${d.text}`);
@@ -221,7 +243,7 @@ function main() {
     console.log(JSON.stringify(nextTicket(data), null, 2));
   } else if (cmd === 'list') {
     const s = arg('--status');
-    for (const t of data.tickets.filter((x) => !s || x.status === s)) console.log(`${t.id} ${t.status.padEnd(11)} ${t.source.padEnd(8)} ${t.text}`);
+    for (const t of data.tickets.filter((x) => !s || x.status === s)) console.log(`${t.id} ${t.status.padEnd(11)} ux${typeof t.ux === 'number' ? t.ux : uxHint(t.text)} ${t.source.padEnd(8)} ${t.text}`);
   } else {
     console.log('usage: add | from-note FILE | digest FILE | triage ID | next | list | decisions');
     process.exitCode = 1;
