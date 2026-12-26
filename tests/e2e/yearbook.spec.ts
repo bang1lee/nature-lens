@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { openRecordDetails } from './capture-helpers';
+import {noLocalGateway} from './offline-guard';
+
+test.beforeEach(({page}) => noLocalGateway(page));
 
 const example = '함께 만드는 한 해 도감 · 예시 보기';
 
