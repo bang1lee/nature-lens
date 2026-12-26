@@ -306,6 +306,71 @@
       "addedAt": "2026-12-25T18:46:47.185Z",
       "updatedAt": "2026-12-25T18:46:47.185Z",
       "pr": null
+    },
+    {
+      "id": "IDEA-4848b61f",
+      "status": "candidate",
+      "source": "user",
+      "area": "server",
+      "text": "홈페이지 이야기 피드: 전문가 검증 관찰 + 연구팀 종 글만(Banglee 결정 12-26). 모임 기록은 피드에 넣지 않음",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T02:40:39.993Z",
+      "updatedAt": "2026-12-26T02:40:39.993Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-07e152a1",
+      "status": "candidate",
+      "source": "user",
+      "area": "server",
+      "text": "운영자 전용 내보내기 API(관리자 토큰): 모임·관찰·사진 주소 JSON → 에이전트가 리뷰 영상·공지·홍보 초안 제작, 게시는 사람이",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T02:40:40.034Z",
+      "updatedAt": "2026-12-26T02:40:40.034Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-e7b27b59",
+      "status": "candidate",
+      "source": "user",
+      "area": "server",
+      "text": "도감 사진을 R2로 옮기고 DO엔 글·메타만 (Workers Paid 전환과 함께)",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T02:40:40.072Z",
+      "updatedAt": "2026-12-26T02:40:40.072Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-1902f357",
+      "status": "candidate",
+      "source": "user",
+      "area": "server",
+      "text": "Pl@ntNet 비영리 승인되면 'Powered by Pl@ntNet' 표시 추가",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T02:40:40.111Z",
+      "updatedAt": "2026-12-26T02:40:40.111Z",
+      "pr": null
+    },
+    {
+      "id": "IDEA-ae03499b",
+      "status": "candidate",
+      "source": "user",
+      "area": "server",
+      "text": "Free Supabase 1주 무활동 일시정지 대비: 주 1회 상태 확인 또는 Pro 검토",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T02:40:40.150Z",
+      "updatedAt": "2026-12-26T02:40:40.150Z",
+      "pr": null
     }
   ]
 }

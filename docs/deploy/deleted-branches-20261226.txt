@@ -1,0 +1,25 @@
+# 2026-12-26 삭제 대상 브랜치와 끝 커밋 (main에 모두 머지됨, #10·#12는 스쿼시 머지)
+claude/agents-rubric-checks-20261226 4f188c668eb99068313adcb20d0783c469d9b881
+claude/camp-participants-only-20261226 eef62190860953f059b1f27ece4927d4fbc5786a
+claude/camp-screen-20261226 4e0252e61af18f9e01ce55eaceae9e73c001ac13
+claude/capacity-and-deploy-20261226 951131e7268bade2ec7189575bcbf5576ae8d21d
+claude/consent-required-arg-20261226 cb56e4fb532fe1806db232a38235bedb2cf3ed0f
+claude/harness-reorg-20261226 078c83317bf586eb9c714ad8fdf99684dd829998
+claude/land-review-gates-20261226 dff006a67a7a0a7da4559bcb12a57cde7b5937bc
+claude/land-yearbook-app-20261226 90475b46290baad4f6b8453b4ca0a52987464807
+claude/lens-yearbook-tab-20261226 22db2e38716c116693a3a90bc7525fd167559a35
+claude/loop-intake-main-deploy-20261226 95db9748203ebde35a041e1edfd19f362ffb9cb7
+claude/progress-c8-20261226 b434f7a7c84de948dada4d42b3094eb05ec93843
+claude/same-tree-candidates-20261226 c80f11bb4f13390756d458672b2d004c39cfb6f4
+claude/same-tree-capture-20261226 81f2a96a54a9ef1c80ce8726527b50f3bfbe20ea
+claude/shared-yearbook-server-20261226 d9ba23b86e9a5f58e9b8c638f378c34d20b58756
+claude/start-consent-20261226 03e9233ed42815b8b8bdcf2fd58be75b5f081279
+claude/weak-candidate-label-20261226 4fec27dae2ee814444fd5db125c59a32f14b19b0
+claude/yearbook-ghost-camera-20261226 30982b021cfd45503bcad1bb2c79cdcbc04147d0
+codex/cloudflare-mvp-20261017 dae6024bc66a5aa053a2c86e707bc9c063cdee22
+codex/lens-review-gates-20261221 31d363f96b11fc7ca0b55464810f51c520b29752
+codex/yearbook-app-20261225 61977009310e25885ce9b1d14c016488463cbc5d
+feat/newleaf-homepage-embed 08d4049796295b2d6cb409805420a01be39f7601
+feat/orchestration-mvp-20261201 e0cb692d3dac96de1d62035a29d1238e1e3981bf
+codex/lens-mobile-identification-20261221 0baf6bd747ae1a96a07af66b8546348426e3d2ed
+codex/yearbook-pilot-20261224 a691da672a2dc992182c1cc1a9995cf4fdfc8d9f
