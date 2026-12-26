@@ -3,7 +3,7 @@
   "tickets": [
     {
       "id": "IDEA-7b57266c",
-      "status": "ready",
+      "status": "done",
       "source": "user",
       "area": "yearbook",
       "text": "한 해 도감 모임 기능을 렌즈 안에서 쓰기: 도감 서버를 렌즈와 같은 주소(nature-lens Worker)로 공유",
@@ -13,14 +13,14 @@
         "wrangler.jsonc",
         "src/components/lens/LensYearbook.tsx"
       ],
-      "why": "같은 출처 Worker에서 /api/book 위임, 배포는 사람",
+      "why": "#24 공유 도감 서버 머지",
       "addedAt": "2026-12-25T18:13:34.370Z",
-      "updatedAt": "2026-12-25T18:13:43.326Z",
+      "updatedAt": "2026-12-26T03:53:23.450Z",
       "pr": null
     },
     {
       "id": "IDEA-2afe464e",
-      "status": "ready",
+      "status": "rejected",
       "source": "user",
       "area": "homepage",
       "text": "뉴리프 홈페이지에 렌즈 이야기(도감·기록)를 보여 주기: 홈페이지 공개 동의를 따로 받고 기본 꺼짐",
@@ -30,9 +30,9 @@
         "src/components/almanac/Capture.tsx",
         "src/app/embed/stories"
       ],
-      "why": "공개 동의 기본 꺼짐, 철회 시 즉시 제외",
+      "why": "IDEA-4848b61f로 대체(12-26 Banglee: 검증 관찰+연구팀 글만)",
       "addedAt": "2026-12-25T18:13:34.422Z",
-      "updatedAt": "2026-12-25T18:13:43.370Z",
+      "updatedAt": "2026-12-26T03:53:23.759Z",
       "pr": null
     },
     {
@@ -66,7 +66,7 @@
     },
     {
       "id": "IDEA-236012b0",
-      "status": "in-progress",
+      "status": "done",
       "source": "user",
       "area": "camp",
       "text": "뉴리프 자연캠프 보드: 아이·청년이 사진 설명·댓글·환호, 큰 화면 채널",
@@ -75,14 +75,14 @@
         "src/components/lens/CampScreenMode.tsx",
         "src/lib/lens/camp-screen.ts"
       ],
-      "why": "PR #22",
+      "why": "#22 큰 화면, #27 참여자만 머지",
       "addedAt": "2026-12-25T18:13:34.560Z",
-      "updatedAt": "2026-12-25T18:13:43.280Z",
+      "updatedAt": "2026-12-26T03:53:23.496Z",
       "pr": null
     },
     {
       "id": "IDEA-8c2e8100",
-      "status": "ready",
+      "status": "done",
       "source": "user",
       "area": "server",
       "text": "홈페이지(Cloudflare)와 도감 Worker 배포를 닷(Codex)이 맡는 배포 절차",
@@ -90,9 +90,9 @@
       "owns": [
         "docs/deploy/RUNBOOK.md"
       ],
-      "why": "배포 실행은 사람·닷",
+      "why": "#28 주문서 머지, 실제 배포는 닷츠",
       "addedAt": "2026-12-25T18:13:34.611Z",
-      "updatedAt": "2026-12-25T18:13:43.549Z",
+      "updatedAt": "2026-12-26T03:53:23.717Z",
       "pr": null
     },
     {
@@ -140,41 +140,44 @@
     },
     {
       "id": "IDEA-bd5c8cec",
-      "status": "candidate",
+      "status": "done",
       "source": "user",
       "area": "harness",
       "text": "뮤즈와 협업해 비슷한 앱의 문화 트렌드 성장 가능성, 마케팅·광고 방향, 하네스 설계 인물 팔로업을 매일 모아 따라 쓸 수 있게 하는 리서치 레인",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "#23 리서치 레인 머지",
       "addedAt": "2026-12-25T18:23:34.958Z",
-      "updatedAt": "2026-12-25T18:23:34.958Z",
+      "updatedAt": "2026-12-26T03:53:23.674Z",
       "pr": null
     },
     {
       "id": "IDEA-7b74f6b9",
-      "status": "candidate",
+      "status": "ready",
       "source": "review",
       "area": "harness",
       "text": "오프라인 화면 시험이 고정 응답 없는 로컬 서버(127.0.0.1:8787) 요청을 보내면 실패하게 하는 가드 (env-mismatch 두 번 반복)",
       "spec": null,
-      "owns": [],
-      "why": "",
+      "owns": [
+        "tests/e2e/**",
+        "playwright.config.ts"
+      ],
+      "why": "env-mismatch 두 번 반복",
       "addedAt": "2026-12-25T18:29:09.419Z",
-      "updatedAt": "2026-12-25T18:29:09.419Z",
+      "updatedAt": "2026-12-26T03:53:23.852Z",
       "pr": null
     },
     {
       "id": "IDEA-7c8c9c2c",
-      "status": "candidate",
+      "status": "done",
       "source": "user",
       "area": "harness",
       "text": "하네스 인물 지도 반영: 단일 지표 keep/discard, 실패 표본 분류, PROGRESS·FEATURES·ADR, verify 스킬, 원칙 문서, 캠프 삼중 위험 분리",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "#25 하네스 재편 머지",
       "addedAt": "2026-12-25T18:29:09.476Z",
-      "updatedAt": "2026-12-25T18:29:09.476Z",
+      "updatedAt": "2026-12-26T03:53:23.541Z",
       "pr": null
     },
     {
@@ -244,15 +247,15 @@
     },
     {
       "id": "IDEA-19233773",
-      "status": "candidate",
+      "status": "done",
       "source": "user",
       "area": "camp",
       "text": "캠프 보드는 캠프 참여자와 관리자만 보게: 서버가 참여 토큰 없는 보드 조회를 거절, 공개 프리셋 보드 목록은 검수본에서만",
       "spec": null,
       "owns": [],
-      "why": "",
+      "why": "#27 머지",
       "addedAt": "2026-12-25T18:35:47.306Z",
-      "updatedAt": "2026-12-25T18:35:47.306Z",
+      "updatedAt": "2026-12-26T03:53:23.585Z",
       "pr": null
     },
     {
@@ -270,15 +273,19 @@
     },
     {
       "id": "IDEA-017e98d0",
-      "status": "candidate",
+      "status": "ready",
       "source": "user",
       "area": "lens",
       "text": "화면 단순화 점검: 렌즈·도감·캠프 화면의 선택지와 글을 줄이고 아이콘·이미지·다이어그램으로 바꿀 곳 목록(simple-by-default)",
       "spec": null,
-      "owns": [],
-      "why": "",
+      "owns": [
+        "src/components/lens/**",
+        "src/components/camp/**",
+        "docs/agents/simple-ui-audit.md"
+      ],
+      "why": "simple-by-default@1",
       "addedAt": "2026-12-25T18:35:47.437Z",
-      "updatedAt": "2026-12-25T18:35:47.437Z",
+      "updatedAt": "2026-12-26T03:53:23.900Z",
       "pr": null
     },
     {
@@ -309,28 +316,33 @@
     },
     {
       "id": "IDEA-4848b61f",
-      "status": "candidate",
+      "status": "ready",
       "source": "user",
       "area": "server",
       "text": "홈페이지 이야기 피드: 전문가 검증 관찰 + 연구팀 종 글만(Banglee 결정 12-26). 모임 기록은 피드에 넣지 않음",
       "spec": null,
-      "owns": [],
-      "why": "",
+      "owns": [
+        "src/app/feed/**",
+        "src/lib/feed/**",
+        "server/lens-routes.mjs",
+        "tests/feed*.test.ts"
+      ],
+      "why": "Banglee 결정 12-26",
       "addedAt": "2026-12-26T02:40:39.993Z",
-      "updatedAt": "2026-12-26T02:40:39.993Z",
+      "updatedAt": "2026-12-26T03:53:23.804Z",
       "pr": null
     },
     {
       "id": "IDEA-07e152a1",
-      "status": "candidate",
+      "status": "done",
       "source": "user",
       "area": "server",
       "text": "운영자 전용 내보내기 API(관리자 토큰): 모임·관찰·사진 주소 JSON → 에이전트가 리뷰 영상·공지·홍보 초안 제작, 게시는 사람이",
       "spec": "consent-before-transmit@1",
       "owns": [],
-      "why": "",
+      "why": "#33 머지, 비밀값은 닷츠 배포 때",
       "addedAt": "2026-12-26T02:40:40.034Z",
-      "updatedAt": "2026-12-26T02:40:40.034Z",
+      "updatedAt": "2026-12-26T03:53:23.628Z",
       "pr": null
     },
     {
