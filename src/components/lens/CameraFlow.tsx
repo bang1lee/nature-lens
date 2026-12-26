@@ -5,6 +5,7 @@ import { Aperture, Camera, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } 
 import { browserStore, readStartConsent, saveStartConsent, transmissionFromStart, type StartConsent, type StartConsentWho } from '@/lib/consent/start';
 import { preparePhoto } from '@/lib/image';
 import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
+import { wakeIdentificationServer, withWakeRetry } from '@/lib/lens/identify-retry';
 import type { LensIdentifyResponse } from '@/lib/lens/contract';
 import { identifyPlantPhotoLocalDemo } from '@/lib/lens/demo-fallback';
 
@@ -38,6 +39,7 @@ export default function CameraFlow({
   const [scanning, setScanning] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState('');
   const [error, setError] = useState('');
+  const [waking, setWaking] = useState(false);
   // One consent at first use, then identification stays on (src/lib/consent/start.ts).
   const [startConsent, setStartConsent] = useState<StartConsent | null>(null);
   useEffect(() => { setStartConsent(readStartConsent(browserStore())); }, []);
@@ -46,6 +48,7 @@ export default function CameraFlow({
 
   function queuePhoto(photo: string) {
     setPreviewPhoto(photo);
+    if (mobilePlantIdentificationReady) wakeIdentificationServer();
     setError('');
   }
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState(false);
@@ -136,7 +139,12 @@ export default function CameraFlow({
     setScanning(true);
     setError('');
     try {
-      const result = await identifyWithMobilePlantService(previewPhoto, attempt.signal, transmissionFromStart(record));
+      const photo = previewPhoto;
+      const result = await withWakeRetry(
+        () => identifyWithMobilePlantService(photo, attempt.signal, transmissionFromStart(record)),
+        attempt.signal,
+        () => setWaking(true),
+      );
       if (attempt.signal.aborted) return;
       if (result.state !== 'candidates') {
         setError('뚜렷한 후보를 찾지 못했어요. 잎이나 꽃이 선명한 다른 각도의 사진으로 다시 확인해 주세요.');
@@ -149,11 +157,12 @@ export default function CameraFlow({
         if (e instanceof DOMException && e.name === 'TimeoutError') {
           setError('연결 시간이 초과됐어요. 사진은 그대로 두었으니 잠시 후 다시 시도해 주세요.');
         } else {
-          setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버에 연결하지 못했어요. 다시 시도해 주세요.');
+          setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버가 아직 응답하지 않아요. 사진은 그대로 두었으니 잠시 뒤 다시 눌러 주세요.');
         }
       }
     } finally {
       lockRef.current = false;
+      setWaking(false);
       if (!attempt.signal.aborted) setScanning(false);
     }
   }
@@ -274,7 +283,7 @@ export default function CameraFlow({
             <div className="nl2-scan-beam" aria-hidden="true" />
             <div className="nl2-scan-pill">
               <LoaderCircle size={18} className="nl2-spin" aria-hidden="true" />
-              <span>잎과 꽃 특징을 읽고 있어요…</span>
+              <span>{waking ? '식별 서버를 깨우는 중이에요… 처음에는 1분쯤 걸려요' : '잎과 꽃 특징을 읽고 있어요…'}</span>
             </div>
           </div>
         )}
