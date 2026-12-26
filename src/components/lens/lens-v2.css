@@ -3877,3 +3877,13 @@ body:has(.nl2-root) > .skip-link {
 .nl2-screen-comments { flex-direction: column; }
 .nl2-screen-empty { margin: auto; font-size: 22px; }
 @media (max-width: 760px) { .nl2-screen-card { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; } .nl2-screen-card img { max-height: 46vh; } }
+
+
+.nl2-public-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding-top: 6px;
+}
+.nl2-public-links a { text-underline-offset: .2em; }

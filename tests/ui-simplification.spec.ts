@@ -48,3 +48,11 @@ test('signed in direct identification requires consent and stores the chosen can
  await expect(page.getByText('식별 화면 시연',{exact:true})).toHaveCount(0);
  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze()).violations).toEqual([]);
 });
+
+// These links were live on the homepage but missing from main, so a deploy from main dropped them (2026-12-26).
+test('lens home keeps the New Leaf link and the copyable public address', async ({ page }) => {
+  await page.goto('/lens/');
+  const links = page.getByLabel('뉴리프와 네이처렌즈 공유');
+  await expect(links.getByRole('link', { name: /뉴리프 공식 홈페이지/ })).toHaveAttribute('href', 'https://newleaf.or.kr/');
+  await expect(links.getByRole('button', { name: '공개 링크 복사' })).toBeVisible();
+});
