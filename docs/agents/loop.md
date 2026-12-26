@@ -1,10 +1,38 @@
-# 살아 있는 루프: 아이디어에서 main까지
+# 살아 있는 루프: 네이처 렌즈는 루프 하나로 돈다
 
-2026-12-26부터 네이처 렌즈는 `main` 한 줄기로 운영한다. 모든 변경은 이 루프를 거쳐 들어간다.
+2026-12-26 Banglee 결정: 네이처 렌즈의 모든 일은 **한 루프 안에서** 한다. 밤샘 운영, 리서치, 하트비트, 역할 배치는 따로 도는 장치가 아니라 이 루프의 단계다. 새 요청은 루프를 고치는 변경으로 받아서 `.harness2/rubrics/HARNESS-CHANGES.md`와 운영 관제판 "이번에 바뀐 것"에 남긴다.
 
 ```
-아이디어 접수 → 분류(검수자) → 워커 구현(한 티켓, 소유 파일 안) → 루브릭 검사 → CI → 검수 → 머지 → 교정 하강
+리서치(07:17 루틴 + 뮤즈) ─→ 다이제스트(07:30 Gemini) ─→ 분류·결정 대조(Claude) ─→ 백로그
+     ↑                                                                    │
+     │                                                         13:00 Gemini 구현(티켓 1개)
+     │                                                                    │
+검수 지적 ←─ Claude 검수(22:30 + 운영 세션) ←─ 검사 게이트(CI + 루브릭) ←─┘
+     │              │
+     │              └─→ 머지 main ─→ 맥미니 배포 ─→ 관제판·아침 보고 ─→ Banglee 승인 카드
+     │                                                                    │
+     └─→ 교정 하강(검사로) ─→ 원장·회차 판정          Banglee 결정 ─→ decisions.json ─┘
 ```
+
+## 단계와 지금 상태 (2026-12-26 21:30 KST)
+
+| 단계 | 누가·언제 | 상태 | 남기는 곳 |
+|---|---|---|---|
+| 리서치 수집 | Claude 루틴 매일 07:17, 뮤즈(인스타·스레드) | 가동. 뮤즈는 Jetpost가 깨울 수 없어 응답 대기 | Jetpost 리서치 노트 |
+| 다이제스트 | 맥미니 하트비트 07:30, Gemini | 가동(12-26 첫 회차 PR #40) | `.harness2/loop/research-digest-*.json` → 백로그 후보 |
+| 분류·결정 대조 | Claude | 가동. 12-26부터 `decisions.json`과 자동 대조 | `backlog.json`의 `conflicts` |
+| 구현 | 맥미니 하트비트 13:00, Gemini(Paseo 구현 에이전트), 동시 1 | 가동(12-26 첫 회차 PR #41) | main 대상 초안 PR |
+| 병렬 실행·감사 | nl-fanout(Gemini 동시 2~3), Carbon 감사 | 계획. 신뢰 기록 5건 이상, 통과율 80% 이상부터 | — |
+| Codex 총괄·17:30 검수 | Codex Astra 6.3 | 계획. 맥미니 런북에 회차가 아직 없음 | — |
+| 검사 게이트 | PR CI: verify + `check-rubrics --fast --strict-base` | 가동. 12-26 R-TEST-WITH-SRC active | 원장 `ledger.jsonl` |
+| 검수 | 맥미니 22:30 Claude 회차, 운영 세션(Claude Duet)이 PR 알림마다 | 22:30은 12-26 첫 실행. 운영 세션 가동 | PR 검수 의견, 하네스 보드 |
+| 검수 지적 → 루프 | 검수자 | 12-26부터: 지적은 `--source review` 후보로, 같은 실수는 검사로 | 백로그, `checks.json` |
+| 머지·배포 | 검수자 머지, 맥미니가 Cloudflare 배포 | 가동(머지 뒤 바로) | `docs/deploy/LATEST.md` |
+| 관제판·보고 | 운영 세션, 회차마다 | 가동 | 운영 관제판, 아침 보고 |
+| 승인 | Banglee: 각 앱과 하네스 보드의 승인 카드, 한 곳 승인이면 보드에 한 줄 | 가동(12-26 20:55) | 하네스 보드 채팅 |
+
+## Banglee 결정 (`.harness2/loop/decisions.json`)
+승인된 결정은 이 파일에 단어 묶음으로 적는다. 아이디어가 한 결정의 모든 묶음에 걸리면 다이제스트가 `decision:<id>`로 표시하고, `triage --status ready`가 거절한다. 그런 티켓은 보류하거나 Banglee에게 묻는다. 워커는 이 파일을 소유할 수 없다. `node scripts/loop-intake.mjs decisions`로 목록을 본다.
 
 ## 1. 접수 (`.harness2/loop/backlog.json`)
 | 출처 | 넣는 법 |

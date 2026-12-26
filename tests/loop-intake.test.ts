@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {addIdea,digest,ideaId,ideasFromNote,nextTicket,noteLines,similarity,triage} from '../scripts/loop-intake.mjs';
+import {addIdea,conflictsWith,digest,ideaId,ideasFromNote,loadDecisions,nextTicket,noteLines,similarity,triage} from '../scripts/loop-intake.mjs';
 
 const empty=()=>({version:1,tickets:[] as {id:string;status:string;spec:string|null}[]});
 
@@ -59,5 +59,30 @@ describe('research lane digest',()=>{
   expect(d.find(r=>r.kind==='follow')?.flags).toContain('playbook');
   expect(d.find(r=>r.text.includes('유료'))?.flags).toContain('cost');
   expect(similarity('같은 나무','같은 나무')).toBe(1);
+ });
+});
+
+describe('Banglee decisions gate',()=>{
+ const decisions=loadDecisions();
+ it('loads the standing decisions from the repo',()=>{
+  expect(decisions.map(d=>d.id)).toContain('D-CAL-OWN-PHOTOS');
+ });
+ it('flags the 12-26 camp-photo eval idea against the own-photos decision',()=>{
+  const text='캠프 사진 30장으로 Pl@ntNet API와 현재 식별 경로의 상위 1·3위 정확도를 비교하는 eval 스크립트 만들기';
+  expect(conflictsWith(text,decisions)).toContain('D-CAL-OWN-PHOTOS');
+  const [g]=digest([{kind:'idea',text,day:'2026-12-26'}],{decisions});
+  expect(g.flags).toContain('decision:D-CAL-OWN-PHOTOS');
+ });
+ it('leaves ideas that touch only one side of a decision alone',()=>{
+  expect(conflictsWith('Banglee가 직접 찍은 사진 30장으로 Pl@ntNet 정확도 보정',decisions)).toEqual([]);
+  expect(conflictsWith('캠프 사진을 큰 화면 보드에 띄우기',decisions)).toEqual([]);
+ });
+ it('will not make a conflicting idea ready, and workers cannot own the decisions file',()=>{
+  const d=empty();
+  const {id}=addIdea(d,{source:'research',text:'식별 서버를 10분마다 핑으로 상시 깨우기 (Render)'},decisions);
+  expect(()=>triage(d,id,{status:'ready',owns:['server/start.mjs']})).toThrow(/D-NO-RENDER-KEEPALIVE/);
+  triage(d,id,{status:'parked',why:'Banglee 결정과 충돌'});
+  const ok=addIdea(d,{source:'user',text:'결정 목록 화면'}).id;
+  expect(()=>triage(d,ok,{status:'ready',owns:['.harness2/loop/decisions.json']})).toThrow();
  });
 });
