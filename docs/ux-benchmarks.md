@@ -19,7 +19,10 @@ Banglee 2026-12-27: "ux 목표를 높게 잡자, ui 디자인 사용성도. 기�
 
 출처: https://inaturalist.org/seek · https://petapixel.com/picturethis-best-plant-identifier-app/ · https://www.birds.cornell.edu/home/the-magic-of-merlin
 
+## 누가 채우나
+07:17 리서치 루틴의 갈래 E(12-27부터)가 매일 앱 1개 이상을 위 다섯 칸으로 재고 이 문서의 목표와 비교해, Jetpost 리서치 노트의 "앱 비교" 표에 쌓는다. "아이디어 후보:" 줄은 07:30 다이제스트를 거쳐 백로그로 들어온다. 이 문서는 그 표를 회차마다 옮겨 적는 정본이다(티켓 IDEA-3c884191).
+
 ## 다음 회차가 채울 것
-- 모야모, 네이버 스마트렌즈, Google 렌즈, iNaturalist 앱: 같은 다섯 칸
+- 모야모, 네이버 스마트렌즈, Google 렌즈, iNaturalist 앱, Pl@ntNet: 같은 다섯 칸
 - 우리 앱 기준선(티켓 IDEA-86601364)과 나란히 놓은 표
 - 실제 휴대폰으로 잰 탭 수·초(출처 글이 아닌 측정)
