@@ -621,6 +621,68 @@
       "pr": null,
       "conflicts": [],
       "ux": 3
+    },
+    {
+      "id": "IDEA-3c884191",
+      "status": "ready",
+      "source": "research",
+      "area": null,
+      "text": "기존 앱 벤치마크 2회차: 모야모·네이버 스마트렌즈·Google 렌즈·iNaturalist 앱을 다섯 칸(첫 결과 탭·시간, 결과 화면 행동, 발견 움직임, 재방문 장치, 마찰)으로 채움",
+      "spec": "observe-again@1",
+      "owns": [
+        "docs/ux-benchmarks.md"
+      ],
+      "why": "Banglee 12-27: 기존 앱 리서치 하네스를 같이 돌림. 출처 링크와 측정/출처 구분을 남길 것",
+      "addedAt": "2026-12-26T18:13:07.698Z",
+      "updatedAt": "2026-12-26T18:13:33.862Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 2
+    },
+    {
+      "id": "IDEA-02a6a710",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "셔터 없이 비추면 후보가 뜨는 실시간 보기 가능성 조사: 휴대폰 안 모델 크기·속도, 서버 호출 횟수, 무료 서버 한도",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T18:13:07.743Z",
+      "updatedAt": "2026-12-26T18:13:07.743Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 3
+    },
+    {
+      "id": "IDEA-94d110e0",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "결과 화면 주 버튼을 '한 장 더' 하나로, 나머지는 접기(ui-usability@1)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T18:13:07.784Z",
+      "updatedAt": "2026-12-26T18:13:07.784Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 3
+    },
+    {
+      "id": "IDEA-906117d1",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "이번 달 찾을 것 하나(월간 관찰 도전) 화면 시안: 글 없이 그림 한 장",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T18:13:07.826Z",
+      "updatedAt": "2026-12-26T18:13:07.826Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 3
     }
   ]
 }
