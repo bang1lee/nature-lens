@@ -1,5 +1,8 @@
 import {expect,test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {noLocalGateway} from './offline-guard';
+
+test.beforeEach(({page}) => noLocalGateway(page));
 
 // Y2: 한 해 도감 opens inside Lens. Without a yearbook server on this address
 // it keeps to personal records and never calls the group API (only a health probe).
