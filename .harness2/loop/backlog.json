@@ -522,15 +522,20 @@
     },
     {
       "id": "IDEA-7ceba985",
-      "status": "parked",
+      "status": "ready",
       "source": "review",
       "area": "yearbook",
       "text": "PR #41 검수 반영: 위치 모듈 시험 추가, 위치 동의는 첫 사용 시작 카드에 합치기(촬영 화면 버튼 없음), 보호종 목록은 공공 출처와 기준일, 공유 문구를 실제 전송과 일치",
       "spec": "consent-before-transmit@1",
-      "owns": [],
-      "why": "연감을 이번 출시에 둘지 Banglee 확인 뒤 ready. 닷츠 독립 검수(15:59) 지적 포함",
+      "owns": [
+        "src/lib/location-consent.ts",
+        "src/components/almanac/Capture.tsx",
+        "src/components/lens/CameraFlow.tsx",
+        "tests/location-consent.test.ts"
+      ],
+      "why": "12-27 Banglee: 연감은 시험 동안 운영에 둠 → #41 검수 반영 진행. 시험 필수(R-TEST-WITH-SRC), 위치 동의는 시작 카드 한 곳(R-ONE-CONSENT-PLACE)",
       "addedAt": "2026-12-26T12:20:00Z",
-      "updatedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T16:50:07.329Z",
       "pr": 41,
       "conflicts": []
     }
