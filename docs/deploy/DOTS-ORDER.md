@@ -1,6 +1,8 @@
 # 닷(Codex)에게 줄 배포 주문서 (2026-12-26)
 
-아래를 그대로 닷에게 전달한다. 닷은 맥에서 Cloudflare 권한으로 일한다. 각 단계 결과를 한 줄로 남기고, 실패하면 멈춘다.
+아래를 그대로 닷에게(또는 맥미니 세션에게) 전달한다. 맥에서 Cloudflare 권한으로 일한다. 각 단계 결과를 한 줄로 남기고, 실패하면 멈춘다.
+
+**머지 후 즉시 배포 (2026-12-26 Banglee 결정, MVP·시험 모델 단계):** 처음 한 번 1~7단계를 다 돈 뒤로는 main에 머지가 생길 때마다 기다리지 않고 바뀐 곳의 단계만 바로 실행한다(도감 Worker → 3, 렌즈 Worker·서버 → 4, 화면 → 5). 매번 2단계처럼 배포 ID를 먼저 적고, 확인 실패면 그 ID로 되돌린다. 6단계 금지 항목과 결제·요금제 변경 금지는 그대로다.
 
 1. 준비: `git checkout main && git pull`, `git log -1`의 커밋을 적는다. `npm ci && npm run verify:local -- --skip-nx-cache --output-style=static`가 0 failed인지 본다.
 2. 지금 Cloudflare에 올라가 있는 배포 ID 세 개(`nature-lens-mvp` Pages, `nature-lens-yearbook` Worker, `nature-lens` Worker)를 대시보드에서 적는다. 되돌릴 때 쓴다.

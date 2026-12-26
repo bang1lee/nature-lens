@@ -12,11 +12,19 @@
 1. 구현 → `.claude/skills/verify/SKILL.md` 순서로 확인(유닛, 타입, 해당 e2e).
 2. `node scripts/check-rubrics.mjs --base origin/main --fast` 통과.
 3. 커밋 끝에 `Agent: <누가> (<기계>)` 와 공동 작성자 줄.
-4. 푸시 → PR CI 초록 → 머지(merge commit). main 푸시 CI와 GitHub Pages 배포 성공까지 보고 끝.
-5. `PROGRESS.md`에 한 줄, 티켓은 `node scripts/loop-intake.mjs triage ID --status done --why "#PR"`.
+4. 푸시 → PR CI 초록 → 머지(merge commit). main 푸시 CI와 GitHub Pages 배포 성공 확인.
+5. **머지 후 즉시 배포**(아래). 클라우드 세션은 Cloudflare에 못 올리니, 맥 세션이 main을 받아 바로 올린다.
+6. `PROGRESS.md`에 한 줄, 티켓은 `node scripts/loop-intake.mjs triage ID --status done --why "#PR"`.
+
+## 머지 후 즉시 배포 (2026-12-26 Banglee 결정)
+MVP·시험 모델 단계라 CI 통과·검수 끝난 변경은 기다리지 않고 Cloudflare까지 바로 올린다.
+- 맥 세션이 main의 새 머지를 보면: `git pull` → 바뀐 곳에 맞춰 `docs/deploy/DOTS-ORDER.md`의 해당 단계만 실행(`worker/yearbook*` → 3단계, `worker/` 또는 `server/` → 4단계, 화면 `src/` → 5단계).
+- 올리기 전 지금 배포 ID를 적고, 올린 뒤 그 단계의 확인(health, 화면 흐름)을 본다. 확인 실패면 적어 둔 ID로 즉시 되돌리고 멈춘다.
+- 결과는 `PROGRESS.md`에 한 줄: 커밋 / 올린 것 / 확인한 것 / 되돌릴 ID.
+- 이 규칙이 바꾸지 않는 것: 결제·요금제 변경 금지, 뉴리프 홈페이지 iframe 주소 변경 금지, 비밀값 기록 금지.
 
 ## 다음 일 (우선순위)
-1. 닷츠 배포 주문서 실행(`docs/deploy/DOTS-ORDER.md`) — 맥에서만 가능. 3단계에 운영자 내보내기 비밀값 넣기 포함.
+1. 닷츠 배포 주문서 1~7단계를 지금 main으로 한 번 전부 실행(`docs/deploy/DOTS-ORDER.md`) — 맥에서만 가능. 3단계에 운영자 내보내기 비밀값 넣기 포함. 그 뒤로는 위 "머지 후 즉시 배포".
 2. 머지 끝난 옛 브랜치 삭제 — 주문서 8단계 한 줄, 그 뒤 생긴 머지 브랜치는 아래 명령으로.
 3. `IDEA-4848b61f` 홈페이지 이야기 피드: 전문가 검증 관찰 + 연구팀 종 글만. 모임 기록은 넣지 않는다.
 4. `IDEA-7b74f6b9` 오프라인 e2e가 고정 응답 없는 로컬 서버를 부르면 실패하게 하는 가드.
