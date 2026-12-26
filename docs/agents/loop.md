@@ -9,7 +9,7 @@
      │                                                                    │
 검수 지적 ←─ Claude 검수(22:30 + 운영 세션) ←─ 검사 게이트(CI + 루브릭) ←─┘
      │              │
-     │              └─→ 머지 main ─→ 맥미니 배포 ─→ 관제판·아침 보고 ─→ Banglee 승인 카드
+     │              └─→ 머지 main ─→ 닷츠 배포(맥미니) ─→ 관제판·아침 보고 ─→ Banglee 승인 카드
      │                                                                    │
      └─→ 교정 하강(검사로) ─→ 원장·회차 판정          Banglee 결정 ─→ decisions.json ─┘
 ```
@@ -27,7 +27,7 @@
 | 검사 게이트 | PR CI: verify + `check-rubrics --fast --strict-base` | 가동. 12-26 R-TEST-WITH-SRC active | 원장 `ledger.jsonl` |
 | 검수 | 맥미니 22:30 Claude 회차, 운영 세션(Claude Duet)이 PR 알림마다 | 22:30은 12-26 첫 실행. 운영 세션 가동 | PR 검수 의견, 하네스 보드 |
 | 검수 지적 → 루프 | 검수자 | 12-26부터: 지적은 `--source review` 후보로, 같은 실수는 검사로 | 백로그, `checks.json` |
-| 머지·배포 | 검수자 머지, 맥미니가 Cloudflare 배포 | 가동(머지 뒤 바로) | `docs/deploy/LATEST.md` |
+| 머지·배포 | 검수자 머지 → 하네스 보드에 배포 주문 카드 → 닷츠가 맥미니에서 Cloudflare 배포·확인 보고(12-27 Banglee "배포는 닷에게 보내면 해줄거야"). CI의 `cloudflare` 작업은 토큰 없이 잠들어 있는 예비 길 | 가동(머지 뒤 바로) | `docs/deploy/LATEST.md` |
 | 관제판·보고 | 운영 세션, 회차마다 | 가동 | 운영 관제판, 아침 보고 |
 | 승인 | Banglee: 각 앱과 하네스 보드의 승인 카드, 한 곳 승인이면 보드에 한 줄 | 가동(12-26 20:55) | 하네스 보드 채팅 |
 
