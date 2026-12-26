@@ -1,4 +1,7 @@
 import {expect,test} from '@playwright/test';
+import {noLocalGateway} from './offline-guard';
+
+test.beforeEach(({page}) => noLocalGateway(page));
 
 // Y4: re-photograph the same subject with the last photo over the live camera.
 test.use({
