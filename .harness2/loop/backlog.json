@@ -16,7 +16,8 @@
       "why": "#24 공유 도감 서버 머지",
       "addedAt": "2026-12-25T18:13:34.370Z",
       "updatedAt": "2026-12-26T04:11:17.027Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-2afe464e",
@@ -33,7 +34,8 @@
       "why": "IDEA-4848b61f로 대체(12-26 Banglee)",
       "addedAt": "2026-12-25T18:13:34.422Z",
       "updatedAt": "2026-12-26T04:11:17.325Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-7af148bb",
@@ -49,7 +51,8 @@
       "why": "위치도 전송 전 동의",
       "addedAt": "2026-12-25T18:13:34.466Z",
       "updatedAt": "2026-12-25T18:13:43.434Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-f3943351",
@@ -62,7 +65,8 @@
       "why": "IDEA-7af148bb(위치) 뒤",
       "addedAt": "2026-12-25T18:13:34.513Z",
       "updatedAt": "2026-12-25T18:13:43.475Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-236012b0",
@@ -78,7 +82,8 @@
       "why": "#22 큰 화면, #27 참여자만 머지",
       "addedAt": "2026-12-25T18:13:34.560Z",
       "updatedAt": "2026-12-26T04:11:17.069Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-8c2e8100",
@@ -93,11 +98,12 @@
       "why": "#28 주문서 머지, 배포는 맥 세션",
       "addedAt": "2026-12-25T18:13:34.611Z",
       "updatedAt": "2026-12-26T04:11:17.286Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-97359da6",
-      "status": "ready",
+      "status": "done",
       "source": "user",
       "area": "identification",
       "text": "식물 식별 API 확충: Pl@ntNet 한도·비용, 보조 공급자, 한국 종 보정",
@@ -105,10 +111,11 @@
       "owns": [
         "docs/identification-capacity.md"
       ],
-      "why": "조사 후 사용자 결정",
+      "why": "docs/identification-capacity.md (#28)",
       "addedAt": "2026-12-25T18:13:34.660Z",
-      "updatedAt": "2026-12-25T18:13:43.594Z",
-      "pr": null
+      "updatedAt": "2026-12-26T04:51:12.241Z",
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-11bdc823",
@@ -123,7 +130,8 @@
       "why": "07:17 KST 일일 리서치 루틴(코디네이터 설정)이 Jetpost 노트에 '아이디어 후보:' 줄을 남김 → from-note로 접수",
       "addedAt": "2026-12-25T18:13:34.709Z",
       "updatedAt": "2026-12-25T18:13:43.642Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-a007457c",
@@ -136,7 +144,8 @@
       "why": "평가 사진 외부 전송 결정 필요(사용자)",
       "addedAt": "2026-12-25T18:13:34.765Z",
       "updatedAt": "2026-12-25T18:13:43.688Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-bd5c8cec",
@@ -149,11 +158,12 @@
       "why": "#23 리서치 레인 머지",
       "addedAt": "2026-12-25T18:23:34.958Z",
       "updatedAt": "2026-12-26T04:11:17.240Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-7b74f6b9",
-      "status": "ready",
+      "status": "done",
       "source": "review",
       "area": "harness",
       "text": "오프라인 화면 시험이 고정 응답 없는 로컬 서버(127.0.0.1:8787) 요청을 보내면 실패하게 하는 가드 (env-mismatch 두 번 반복)",
@@ -162,10 +172,11 @@
         "tests/e2e/**",
         "playwright.config.ts"
       ],
-      "why": "env-mismatch 두 번 반복",
+      "why": "PR #38 머지",
       "addedAt": "2026-12-25T18:29:09.419Z",
-      "updatedAt": "2026-12-26T04:11:17.370Z",
-      "pr": null
+      "updatedAt": "2026-12-26T04:51:12.052Z",
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-7c8c9c2c",
@@ -178,7 +189,8 @@
       "why": "#25 하네스 재편 머지",
       "addedAt": "2026-12-25T18:29:09.476Z",
       "updatedAt": "2026-12-26T04:11:17.105Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-961a13ce",
@@ -191,7 +203,8 @@
       "why": "",
       "addedAt": "2026-12-25T18:31:04.627Z",
       "updatedAt": "2026-12-25T18:31:04.627Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-666bc39b",
@@ -204,7 +217,8 @@
       "why": "",
       "addedAt": "2026-12-25T18:31:04.679Z",
       "updatedAt": "2026-12-25T18:31:04.679Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-23014827",
@@ -217,7 +231,8 @@
       "why": "",
       "addedAt": "2026-12-25T18:31:04.723Z",
       "updatedAt": "2026-12-25T18:31:04.723Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-44ae02bc",
@@ -230,7 +245,8 @@
       "why": "",
       "addedAt": "2026-12-25T18:31:04.773Z",
       "updatedAt": "2026-12-25T18:31:04.773Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-b8db11d9",
@@ -243,7 +259,8 @@
       "why": "",
       "addedAt": "2026-12-25T18:31:04.823Z",
       "updatedAt": "2026-12-25T18:31:04.823Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-19233773",
@@ -256,7 +273,8 @@
       "why": "#27 머지",
       "addedAt": "2026-12-25T18:35:47.306Z",
       "updatedAt": "2026-12-26T04:11:17.147Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-143df2c9",
@@ -269,7 +287,8 @@
       "why": "",
       "addedAt": "2026-12-25T18:35:47.371Z",
       "updatedAt": "2026-12-25T18:35:47.371Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-017e98d0",
@@ -286,7 +305,8 @@
       "why": "simple-by-default@1",
       "addedAt": "2026-12-25T18:35:47.437Z",
       "updatedAt": "2026-12-26T04:11:17.418Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-e99ea2bf",
@@ -299,7 +319,10 @@
       "why": "2026-12-26 Banglee: 시험용 모델과 새 뉴리프 홈페이지가 만들어진 뒤 신청",
       "addedAt": "2026-12-25T18:46:47.114Z",
       "updatedAt": "2026-12-25T18:46:47.114Z",
-      "pr": null
+      "pr": null,
+      "conflicts": [
+        "D-NO-PAYMENT"
+      ]
     },
     {
       "id": "IDEA-f6d07342",
@@ -312,7 +335,8 @@
       "why": "",
       "addedAt": "2026-12-25T18:46:47.185Z",
       "updatedAt": "2026-12-25T18:46:47.185Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-4848b61f",
@@ -335,7 +359,8 @@
       "why": "#35",
       "addedAt": "2026-12-26T02:40:39.993Z",
       "updatedAt": "2026-12-26T04:11:32.585Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-07e152a1",
@@ -348,7 +373,8 @@
       "why": "#33 머지, 비밀값은 배포 때",
       "addedAt": "2026-12-26T02:40:40.034Z",
       "updatedAt": "2026-12-26T04:11:17.192Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-e7b27b59",
@@ -361,7 +387,10 @@
       "why": "",
       "addedAt": "2026-12-26T02:40:40.072Z",
       "updatedAt": "2026-12-26T02:40:40.072Z",
-      "pr": null
+      "pr": null,
+      "conflicts": [
+        "D-NO-PAYMENT"
+      ]
     },
     {
       "id": "IDEA-1902f357",
@@ -374,7 +403,8 @@
       "why": "2026-12-26 Banglee: 시험용 모델과 새 뉴리프 홈페이지가 만들어진 뒤 신청",
       "addedAt": "2026-12-26T02:40:40.111Z",
       "updatedAt": "2026-12-26T02:40:40.111Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
     },
     {
       "id": "IDEA-ae03499b",
@@ -387,7 +417,122 @@
       "why": "",
       "addedAt": "2026-12-26T02:40:40.150Z",
       "updatedAt": "2026-12-26T02:40:40.150Z",
-      "pr": null
+      "pr": null,
+      "conflicts": []
+    },
+    {
+      "id": "IDEA-69ae0e57",
+      "status": "candidate",
+      "source": "user",
+      "area": "lens",
+      "text": "GBIF·Kew 근거 표시 되살리기: recover/pages-fad6c45-20261226의 fad6c45(TaxonCard, taxon-info, 시험, 72줄)를 지금 main에 맞게 옮기기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T04:51:12.313Z",
+      "updatedAt": "2026-12-26T04:51:12.313Z",
+      "pr": null,
+      "conflicts": []
+    },
+    {
+      "id": "IDEA-c1213f1c",
+      "status": "candidate",
+      "source": "review",
+      "area": "lens",
+      "text": "식별 서버가 쉬다 깨어날 때(약 30초) 앱이 먼저 끊고 Fetch is aborted 영어 오류를 보이는 문제: 기다리는 동안 안내하고, 끊기면 쉬운 한국어로 다시 시도하게 하기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T04:51:12.389Z",
+      "updatedAt": "2026-12-26T04:51:12.389Z",
+      "pr": null,
+      "conflicts": []
+    },
+    {
+      "id": "IDEA-ce1deb1a",
+      "status": "candidate",
+      "source": "review",
+      "area": "harness",
+      "text": "speed-telemetry 화면 시험(quick_capture 기록 1건 기다리기)이 CI에서 가끔 실패: 원인을 찾아 흔들리지 않게 하기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T04:51:12.461Z",
+      "updatedAt": "2026-12-26T04:51:12.461Z",
+      "pr": null,
+      "conflicts": []
+    },
+    {
+      "id": "IDEA-a03bd811",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "캠프 사진 30장으로 Pl@ntNet API와 현재 식별 경로의 상위 1·3위 정확도를 비교하는 eval 스크립트 만들기",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T12:20:00Z",
+      "pr": null,
+      "conflicts": [
+        "D-CAL-OWN-PHOTOS"
+      ]
+    },
+    {
+      "id": "IDEA-be9b4b1a",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "서버에 식별 프록시 한 곳을 두고 같은 사진 해시는 캐시, RateLimit 헤더로 남은 한도를 기록하고 429일 때는 \"나중에 다시 식별\" 대기열로 넘기기",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T12:20:00Z",
+      "pr": null,
+      "conflicts": []
+    },
+    {
+      "id": "IDEA-65bd34fe",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "캠프 당일처럼 하루 한도를 넘길 수 있는 날을 위해 앱 화면 문구를 \"식별 대기 중\"으로 보여 주는 상태를 추가하고, 루브릭 \"관측한 만큼만 완료\"로 검사하기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T12:20:00Z",
+      "pr": null,
+      "conflicts": []
+    },
+    {
+      "id": "IDEA-6b543d60",
+      "status": "candidate",
+      "source": "research",
+      "area": "harness",
+      "text": "[따라 쓰기] 루브릭 통과율이 75%를 넘은 루브릭은 통과 건이 아니라 실패 trace부터 읽기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T12:20:00Z",
+      "pr": null,
+      "conflicts": []
+    },
+    {
+      "id": "IDEA-7ceba985",
+      "status": "parked",
+      "source": "review",
+      "area": "yearbook",
+      "text": "PR #41 검수 반영: 위치 모듈 시험 추가, 위치 동의는 첫 사용 시작 카드에 합치기(촬영 화면 버튼 없음), 보호종 목록은 공공 출처와 기준일, 공유 문구를 실제 전송과 일치",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "연감을 이번 출시에 둘지 Banglee 확인 뒤 ready. 닷츠 독립 검수(15:59) 지적 포함",
+      "addedAt": "2026-12-26T12:20:00Z",
+      "updatedAt": "2026-12-26T12:20:00Z",
+      "pr": 41,
+      "conflicts": []
     }
   ]
 }

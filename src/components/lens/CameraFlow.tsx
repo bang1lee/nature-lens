@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Aperture, Camera, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } from 'lucide-react';
+import { Aperture, Camera, Clock, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } from 'lucide-react';
 import { browserStore, readStartConsent, saveStartConsent, transmissionFromStart, type StartConsent, type StartConsentWho } from '@/lib/consent/start';
 import { preparePhoto } from '@/lib/image';
 import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
+import { wakeIdentificationServer, withWakeRetry } from '@/lib/lens/identify-retry';
 import type { LensIdentifyResponse } from '@/lib/lens/contract';
 import { identifyPlantPhotoLocalDemo } from '@/lib/lens/demo-fallback';
 
@@ -38,6 +39,15 @@ export default function CameraFlow({
   const [scanning, setScanning] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState('');
   const [error, setError] = useState('');
+  const [waking, setWaking] = useState(false);
+  const [wakeUntil, setWakeUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!waking) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(tick);
+  }, [waking]);
+  const wakeSeconds = Math.max(0, Math.ceil((wakeUntil - now) / 1000));
   // One consent at first use, then identification stays on (src/lib/consent/start.ts).
   const [startConsent, setStartConsent] = useState<StartConsent | null>(null);
   useEffect(() => { setStartConsent(readStartConsent(browserStore())); }, []);
@@ -46,6 +56,7 @@ export default function CameraFlow({
 
   function queuePhoto(photo: string) {
     setPreviewPhoto(photo);
+    if (mobilePlantIdentificationReady) wakeIdentificationServer();
     setError('');
   }
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState(false);
@@ -136,7 +147,16 @@ export default function CameraFlow({
     setScanning(true);
     setError('');
     try {
-      const result = await identifyWithMobilePlantService(previewPhoto, attempt.signal, transmissionFromStart(record));
+      const photo = previewPhoto;
+      const result = await withWakeRetry(
+        () => identifyWithMobilePlantService(photo, attempt.signal, transmissionFromStart(record)),
+        attempt.signal,
+        (_retry, waitMs) => {
+          setWakeUntil(Date.now() + waitMs);
+          setNow(Date.now());
+          setWaking(true);
+        },
+      );
       if (attempt.signal.aborted) return;
       if (result.state !== 'candidates') {
         setError('뚜렷한 후보를 찾지 못했어요. 잎이나 꽃이 선명한 다른 각도의 사진으로 다시 확인해 주세요.');
@@ -149,11 +169,12 @@ export default function CameraFlow({
         if (e instanceof DOMException && e.name === 'TimeoutError') {
           setError('연결 시간이 초과됐어요. 사진은 그대로 두었으니 잠시 후 다시 시도해 주세요.');
         } else {
-          setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버에 연결하지 못했어요. 다시 시도해 주세요.');
+          setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버가 아직 응답하지 않아요. 사진은 그대로 두었으니 잠시 뒤 다시 눌러 주세요.');
         }
       }
     } finally {
       lockRef.current = false;
+      setWaking(false);
       if (!attempt.signal.aborted) setScanning(false);
     }
   }
@@ -274,7 +295,9 @@ export default function CameraFlow({
             <div className="nl2-scan-beam" aria-hidden="true" />
             <div className="nl2-scan-pill">
               <LoaderCircle size={18} className="nl2-spin" aria-hidden="true" />
-              <span>잎과 꽃 특징을 읽고 있어요…</span>
+              <span>{waking
+                ? (wakeSeconds > 0 ? `식별 서버를 깨우는 중이에요 · ${wakeSeconds}초 뒤 다시 시도` : '식별 서버를 깨우는 중이에요 · 다시 시도하는 중')
+                : '잎과 꽃 특징을 읽고 있어요…'}</span>
             </div>
           </div>
         )}
@@ -304,6 +327,12 @@ export default function CameraFlow({
               </div>
             )
           ) : <p role="status">이 주소에서는 실제 사진 식별이 연결되지 않았어요. 아래 샘플만 체험할 수 있어요. <a href="https://nature-lens-mvp.pages.dev/mobile/">실제 식별이 연결된 모바일판 열기</a></p>}
+          {mobilePlantIdentificationReady && (
+            <p className="nl2-wake-note">
+              <Clock size={14} aria-hidden="true" />
+              <span>시험 기간 무료 서버라 15분 넘게 쉬면 첫 식별에 1분쯤 걸려요.</span>
+            </p>
+          )}
         </fieldset>
       )}
 

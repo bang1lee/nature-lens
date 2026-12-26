@@ -90,11 +90,17 @@ for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as cons
     await expect(page.getByText('이 종과 정확히 일치하는 도감 자료를 찾지 못했어요.')).toBeVisible();
     await expect(page.getByText('한눈에 알아보는 핵심 단서')).toHaveCount(0);
   }else{
-    await expect(page.getByRole('region',{name:'식물 바로 촬영 및 식별'}).getByRole('alert')).toContainText(outcome==='uncertain'?'뚜렷한 후보를 찾지 못했어요':'연결하지 못했어요');
+    if(outcome==='offline'){
+      // A sleeping server looks like a network failure: the app counts down and retries instead of failing at once.
+      await expect(page.getByRole('status').filter({hasText:'식별 서버를 깨우는 중이에요'})).toContainText(/\d+초 뒤 다시 시도/);
+      await expect.poll(()=>sent,{timeout:15_000}).toBeGreaterThanOrEqual(2);
+    }else{
+      await expect(page.getByRole('region',{name:'식물 바로 촬영 및 식별'}).getByRole('alert')).toContainText('뚜렷한 후보를 찾지 못했어요');
+    }
     await expect(page.getByAltText('확인할 식물 사진')).toBeVisible();
     await expect(page.getByText('한눈에 알아보는 핵심 단서')).toHaveCount(0);
   }
-  expect(sent).toBe(1);expect(signups).toBe(outcome==='fresh-guest'?1:0);expect(otherWrites).toBe(0);
+  if(outcome==='offline')expect(sent).toBeGreaterThanOrEqual(2);else expect(sent).toBe(1);expect(signups).toBe(outcome==='fresh-guest'?1:0);expect(otherWrites).toBe(0);
  });
 }
 

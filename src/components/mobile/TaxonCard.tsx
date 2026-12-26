@@ -23,6 +23,11 @@ export function useTaxonInfo(scientificName:string|null|undefined):TaxonLookup{
 export function TaxonDetails({lookup}:{lookup:TaxonLookup}){
  const info=lookup.info;
  if(!info)return null;
+ if(info?.source==='gbif' && info.evidence?.length) return <div className="nl-taxon">
+  <p>이 사진의 후보 학명과 정확히 일치하는 식물 자료입니다. 식별 확정은 아닙니다.</p>
+  <dl>{info.evidence.map(row=><div key={row.label}><dt><strong>{row.label}</strong></dt><dd>{row.value} · <a href={row.url} target="_blank" rel="noreferrer">{row.url.includes('kew.org')?'Kew 식물 도감':'GBIF 분류 자료'}</a></dd></div>)}</dl>
+  <p className="nl-taxon-source">확인되지 않은 개화 시기·형태·유사종은 표시하지 않습니다.</p>
+ </div>;
  return <div className="nl-taxon">
   {info.image&&info.imageCredit&&<figure><img src={info.image} alt={`${info.koreanName??info.matchedName} 참고 사진`} loading="lazy" decoding="async" referrerPolicy="no-referrer"/><figcaption>사진: {info.imageCredit.author} · <a href={info.imageCredit.licenseUrl} target="_blank" rel="noreferrer">{info.imageCredit.license}</a> · <a href={info.imageCredit.sourceUrl} target="_blank" rel="noreferrer">원본과 이용 조건</a></figcaption></figure>}
   {info.level==='genus'&&<p className="nl-taxon-level">종까지는 찾지 못해 <i>{info.matchedName}</i> 속(屬) 정보를 보여드려요.</p>}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "note": "Banglee's standing decisions. An idea whose text hits every word group of a decision is flagged decision:<id> in the digest and cannot be triaged ready; park it or ask Banglee. Workers may not own this file.",
+  "decisions": [
+    {
+      "id": "D-CAL-OWN-PHOTOS",
+      "date": "2026-12-26",
+      "by": "Banglee",
+      "text": "공급자 점수 보정·비교에 외부 공급자로 보내는 사진은 Banglee가 직접 찍은 한국 식물 사진만. 캠프·iNat 사진은 보내지 않는다.",
+      "source": "handoff/log/2026-12-26-claude.md §3",
+      "all": [["캠프 사진", "iNat", "평가 사진", "관찰 사진", "참가자 사진"], ["Pl@ntNet", "공급자", "보정", "비교", "eval", "정확도"]]
+    },
+    {
+      "id": "D-CONSENT-ONCE",
+      "date": "2026-12-26",
+      "by": "Banglee",
+      "text": "동의는 첫 사용 때 한 번. 사진마다 묻거나 공개 여부 토글을 두지 않는다.",
+      "source": "PR #26, simple-by-default@1",
+      "all": [["사진마다", "매번", "토글", "공개 여부"], ["동의", "선택", "버튼", "체크"]]
+    },
+    {
+      "id": "D-NO-PAYMENT",
+      "date": "2026-12-26",
+      "by": "Banglee",
+      "text": "결제·요금제 변경은 하지 않는다(무료 서비스 우선). 필요하면 Banglee에게 먼저.",
+      "source": "12-26 서버 결정",
+      "all": [["유료", "결제", "요금제", "플랜 변경", "Workers Paid", "Pro 플랜", "구독 전환"]]
+    },
+    {
+      "id": "D-IFRAME-URL",
+      "date": "2026-12-26",
+      "by": "Banglee",
+      "text": "뉴리프 홈페이지의 렌즈 iframe 주소는 바꾸지 않는다.",
+      "source": "DOTS-ORDER",
+      "all": [["iframe", "임베드 주소"], ["바꾸", "변경", "교체", "옮기"]]
+    },
+    {
+      "id": "D-NO-RENDER-KEEPALIVE",
+      "date": "2026-12-26",
+      "by": "Banglee",
+      "text": "무료 식별 서버(Render)를 상시로 깨우지 않는다. 월 무료 시간을 다 쓴다.",
+      "source": "PR #44",
+      "all": [["상시 깨우", "계속 깨우", "keep-alive", "keepalive", "핑"], ["Render", "식별 서버"]]
+    }
+  ]
+}
