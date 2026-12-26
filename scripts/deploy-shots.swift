@@ -46,6 +46,10 @@ let shots = [
     await tap('식물 사진 촬영하기'); await pick(); await button('식물 이름 후보 찾기');
     if (document.querySelector('.nl2-start-consent')) throw new Error('consent card shown twice');
     """),
+  Shot(name: "11-newleaf-links", url: home + "/lens/", steps: """
+    await button('뉴리프 공식 홈페이지'); await button('공개 링크 복사');
+    document.querySelector('.nl2-public-links').scrollIntoView({ block: 'center' });
+    """),
   Shot(name: "10-camp-big-screen", url: home + "/lens/?tab=camp&screen=1", steps: "await wait(() => document.querySelector('.nl2-screen'), 'big screen');", size: NSSize(width: 1280, height: 720)),
 ]
 
