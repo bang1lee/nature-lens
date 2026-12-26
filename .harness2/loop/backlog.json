@@ -316,14 +316,18 @@
       "spec": "review-before-publish@1",
       "owns": [
         "src/app/embed/stories",
-        "src/components/stories",
+        "src/components/mobile/HomepageStories.tsx",
+        "src/components/mobile/homepage-stories.css",
         "src/lib/homepage-stories.ts",
+        "scripts/build-embed-headers.mjs",
         "supabase/migrations/20261226000000_homepage_stories.sql",
-        "tests/homepage-stories.test.ts"
+        "tests/homepage-stories.test.ts",
+        "tests/homepage-stories.spec.ts",
+        "tests/local/homepage-stories-db.mjs"
       ],
       "why": "macmini가 잡음. 전문가 검증 관찰과 연구팀 종 글만, 모임 기록 제외",
       "addedAt": "2026-12-26T02:40:39.993Z",
-      "updatedAt": "2026-12-26T03:59:40.818Z",
+      "updatedAt": "2026-12-26T04:01:19.065Z",
       "pr": null
     },
     {

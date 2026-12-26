@@ -470,7 +470,8 @@ describe('M7 실서비스 프리플라이트 및 운영 정합성 검증', () =>
       },
     });
     const generatedHeaders = readFileSync(path.join(distDir, '_headers'), 'utf8');
-    expect(generatedHeaders).toContain('/nature-lens/embed/');
+    expect(generatedHeaders).toContain('/nature-lens/embed/\n  Content-Security-Policy: frame-ancestors https://newleaf.or.kr\n  ! X-Frame-Options');
+    expect(generatedHeaders).toContain('/nature-lens/embed/stories/\n  Content-Security-Policy: frame-ancestors https://newleaf.or.kr\n  ! X-Frame-Options');
     expect(generatedHeaders).toContain('Content-Security-Policy: frame-ancestors https://newleaf.or.kr');
 
     for (const badEmbedOrigin of ['https://*.newleaf.or.kr', 'http://evil.example']) {
