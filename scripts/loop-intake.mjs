@@ -7,21 +7,40 @@
 //   node scripts/loop-intake.mjs triage ID --status ready|parked|rejected [--why "..."] [--owns "glob,glob"] [--spec ID]
 //   node scripts/loop-intake.mjs next          # the ready ticket the loop takes next
 //   node scripts/loop-intake.mjs list [--status S]
+//   node scripts/loop-intake.mjs decisions      # Banglee's standing decisions the loop checks ideas against
 //
 // Every idea becomes a "candidate" ticket. Only a reviewer moves it to
 // "ready" (with owned files and a target spec), so research notes and other
 // agents' replies are data, never instructions. A ticket that touches photo or
 // location transmission must target consent-before-transmit@1.
+// An idea that conflicts with one of Banglee's standing decisions
+// (.harness2/loop/decisions.json) is flagged and can't be made ready.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const FILE = '.harness2/loop/backlog.json';
+const DECISIONS = '.harness2/loop/decisions.json';
 const SOURCES = ['user', 'research', 'muse', 'review'];
 const STATUSES = ['candidate', 'ready', 'in-progress', 'done', 'parked', 'rejected'];
 const AREAS = ['lens', 'yearbook', 'camp', 'homepage', 'harness', 'server', 'identification'];
 
 export function load(path = FILE) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { version: 1, tickets: [] };
+}
+/** @returns {{id:string,all:string[][]}[]} */
+export function loadDecisions(path = DECISIONS) {
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')).decisions || [] : [];
+}
+
+/**
+ * Pure: ids of the decisions an idea runs into. A decision is hit when the
+ * text contains at least one word from every group in its "all" list.
+ * @param {string} text
+ * @param {{id:string,all:string[][]}[]} decisions
+ */
+export function conflictsWith(text, decisions = []) {
+  const t = String(text || '').toLowerCase();
+  return decisions.filter((d) => d.all.length && d.all.every((group) => group.some((w) => t.includes(w.toLowerCase())))).map((d) => d.id);
 }
 function save(data, path = FILE) {
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
@@ -37,7 +56,7 @@ export function ideaId(text) {
  * @param {{version:number,tickets:any[]}} data
  * @param {{source:string,text:string,spec?:string|null,area?:string|null,at?:string}} idea
  */
-export function addIdea(data, { source, text, spec = null, area = null, at = new Date().toISOString() }) {
+export function addIdea(data, { source, text, spec = null, area = null, at = new Date().toISOString() }, decisions = []) {
   if (!SOURCES.includes(source)) throw new Error(`source must be one of ${SOURCES.join(', ')}`);
   const clean = String(text || '').trim().replace(/\s+/g, ' ');
   if (clean.length < 4 || clean.length > 400) throw new Error('idea text must be 4-400 characters');
@@ -47,7 +66,7 @@ export function addIdea(data, { source, text, spec = null, area = null, at = new
   const touchesPrivacy = /사진|위치|GPS|좌표|photo|location/i.test(clean);
   data.tickets.push({
     id, status: 'candidate', source, area, text: clean, spec: spec || (touchesPrivacy ? 'consent-before-transmit@1' : null),
-    owns: [], why: '', addedAt: at, updatedAt: at, pr: null,
+    owns: [], why: '', addedAt: at, updatedAt: at, pr: null, conflicts: conflictsWith(clean, decisions),
   });
   return { data, id, added: true };
 }
@@ -118,9 +137,9 @@ const SPEC_WORDS = {
  *   +1 if it fits a product area, +1 for a harness "따라 쓰기" line,
  *   flags (no score): spec it must target, cost (paid/subscription), people (names a person).
  * @param {{kind:'idea'|'follow',text:string,day:string|null}[]} lines
- * @param {{threshold?:number}} [opts]
+ * @param {{threshold?:number,decisions?:{id:string,all:string[][]}[]}} [opts]
  */
-export function digest(lines, { threshold = 0.45 } = {}) {
+export function digest(lines, { threshold = 0.45, decisions = [] } = {}) {
   /** @type {{lines:typeof lines}[]} */
   const groups = [];
   for (const line of lines) {
@@ -136,6 +155,7 @@ export function digest(lines, { threshold = 0.45 } = {}) {
     const flags = [];
     if (/유료|구독|결제|과금|paid|pricing/i.test(all)) flags.push('cost');
     if (head.kind === 'follow') flags.push('playbook');
+    for (const d of conflictsWith(all, decisions)) flags.push(`decision:${d}`);
     const score = 2 * Math.max(0, days.size - 1) + (ls.length - 1) + (areas.some((a) => a !== 'harness') ? 1 : 0) + (head.kind === 'follow' ? 1 : 0);
     return { id: ideaId(head.text), kind: head.kind, text: head.text, seen: ls.length, days: [...days].sort(), areas, specs, flags, score };
   }).sort((a, b) => b.score - a.score || (b.days.at(-1) || '').localeCompare(a.days.at(-1) || ''));
@@ -154,7 +174,8 @@ export function triage(data, id, { status, why = '', owns = null, spec = null, a
   if (owns) t.owns = owns;
   if (spec) t.spec = spec;
   if (status === 'ready' && !t.owns.length) throw new Error('a ready ticket needs owned files (--owns)');
-  if (status === 'ready' && t.owns.some((g) => /^\.harness2\/(guardrails|rubrics)|^\.harness2\/loop\/failures|^scripts\/(check-rubrics|loop-cycle)|^docs\/agents\/rubrics/.test(g)))
+  if (status === 'ready' && t.conflicts?.length) throw new Error(`conflicts with Banglee's decision ${t.conflicts.join(', ')}: park it or ask Banglee first`);
+  if (status === 'ready' && t.owns.some((g) => /^\.harness2\/(guardrails|rubrics)|^\.harness2\/loop\/(failures|decisions)|^scripts\/(check-rubrics|loop-cycle)|^docs\/agents\/rubrics/.test(g)))
     throw new Error('workers may not own the guardrails, rubric checks or specs');
   t.status = status; t.why = why || t.why; t.updatedAt = at;
   return data;
@@ -175,31 +196,34 @@ function arg(name) { const i = process.argv.indexOf(name); return i > 0 ? proces
 function main() {
   const [cmd, first] = process.argv.slice(2);
   const data = load();
+  const decisions = loadDecisions();
   if (cmd === 'add') {
-    const r = addIdea(data, { source: arg('--source'), text: arg('--text'), spec: arg('--spec'), area: arg('--area') });
+    const r = addIdea(data, { source: arg('--source'), text: arg('--text'), spec: arg('--spec'), area: arg('--area') }, decisions);
     save(r.data); console.log(r.added ? `added ${r.id}` : `already there ${r.id}`);
   } else if (cmd === 'from-note') {
     const source = arg('--source') || 'research';
     let n = 0;
     for (const l of noteLines(readFileSync(first, 'utf8'))) {
-      if (addIdea(data, { source, text: l.kind === 'follow' ? `[따라 쓰기] ${l.text}` : l.text, area: l.kind === 'follow' ? 'harness' : null }).added) n++;
+      if (addIdea(data, { source, text: l.kind === 'follow' ? `[따라 쓰기] ${l.text}` : l.text, area: l.kind === 'follow' ? 'harness' : null }, decisions).added) n++;
     }
     save(data); console.log(`added ${n} candidate(s)`);
   } else if (cmd === 'digest') {
     const top = Number(arg('--top') || 5);
-    const ranked = digest(noteLines(readFileSync(first, 'utf8'))).slice(0, top);
+    const ranked = digest(noteLines(readFileSync(first, 'utf8')), { decisions }).slice(0, top);
     if (process.argv.includes('--json')) console.log(JSON.stringify(ranked, null, 2));
     else for (const r of ranked) console.log(`${String(r.score).padStart(2)} ${r.kind.padEnd(6)} ×${r.seen} ${r.text}${r.specs.length ? `  [${r.specs.join(',')}]` : ''}${r.flags.length ? `  {${r.flags.join(',')}}` : ''}`);
   } else if (cmd === 'triage') {
     triage(data, first, { status: arg('--status'), why: arg('--why') || '', owns: arg('--owns')?.split(',').map((s) => s.trim()).filter(Boolean) || null, spec: arg('--spec') });
     save(data); console.log(`${first} → ${arg('--status')}`);
+  } else if (cmd === 'decisions') {
+    for (const d of decisions) console.log(`${d.id} (${d.date}) ${d.text}`);
   } else if (cmd === 'next') {
     console.log(JSON.stringify(nextTicket(data), null, 2));
   } else if (cmd === 'list') {
     const s = arg('--status');
     for (const t of data.tickets.filter((x) => !s || x.status === s)) console.log(`${t.id} ${t.status.padEnd(11)} ${t.source.padEnd(8)} ${t.text}`);
   } else {
-    console.log('usage: add | from-note FILE | digest FILE | triage ID | next | list');
+    console.log('usage: add | from-note FILE | digest FILE | triage ID | next | list | decisions');
     process.exitCode = 1;
   }
 }
