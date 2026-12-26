@@ -69,3 +69,71 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+  cloudflare:
+    # Homepage embed (Cloudflare Pages project nature-lens-mvp). Banglee 12-27: "맥미니에서 멈추면 네가 배포 진행해".
+    # Runs only after verify passes on main. Skips with a notice until the repo has the Cloudflare token;
+    # refuses to deploy a sample-mode build if the identify server address is missing.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    concurrency:
+      group: cloudflare-pages
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NEXT_PUBLIC_BASE_PATH: ''
+      NEXT_PUBLIC_IDENTIFY_URL: ${{ vars.NEXT_PUBLIC_IDENTIFY_URL }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_LENS_API_URL: ${{ vars.NEXT_PUBLIC_LENS_API_URL }}
+      NEXT_PUBLIC_TAXON_INFO: ${{ vars.NEXT_PUBLIC_TAXON_INFO }}
+      NEXT_PUBLIC_AUTH_OTP_ENABLED: ${{ vars.NEXT_PUBLIC_AUTH_OTP_ENABLED }}
+      NEXT_PUBLIC_YEARBOOK_GROUPS: ${{ vars.NEXT_PUBLIC_YEARBOOK_GROUPS }}
+    steps:
+      - name: Check deploy settings
+        id: gate
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+            echo '### Cloudflare 배포 건너뜀: 저장소에 CLOUDFLARE_API_TOKEN·CLOUDFLARE_ACCOUNT_ID가 아직 없음 (docs/deploy/RUNBOOK.md)' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -z "$NEXT_PUBLIC_IDENTIFY_URL" ]; then
+            echo '::error::NEXT_PUBLIC_IDENTIFY_URL 저장소 변수가 없어 샘플 모드 빌드가 됩니다. 운영 배포를 멈춥니다.'
+            exit 1
+          fi
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.ready == 'yes'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.ready == 'yes'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.gate.outputs.ready == 'yes'
+        run: npm ci
+      - if: steps.gate.outputs.ready == 'yes'
+        name: Build for Cloudflare
+        run: |
+          npm run build:cloudflare
+          printf '%s\n' "$GITHUB_SHA" > out/version.txt
+      - if: steps.gate.outputs.ready == 'yes'
+        name: Deploy to Cloudflare Pages (nature-lens-mvp, main)
+        run: cd deploy/pages && npx wrangler pages deploy ../../out --project-name nature-lens-mvp --branch main --commit-hash "$GITHUB_SHA"
+      - if: steps.gate.outputs.ready == 'yes'
+        name: Check the live site serves this commit
+        run: |
+          for i in $(seq 1 18); do
+            live=$(curl -fsS "https://nature-lens-mvp.pages.dev/version.txt?t=$(date +%s)" || true)
+            [ "$live" = "$GITHUB_SHA" ] && break
+            sleep 10
+          done
+          [ "$live" = "$GITHUB_SHA" ] || { echo "::error::운영이 $GITHUB_SHA 를 아직 내보내지 않음 (지금: ${live:-없음})"; exit 1; }
+          curl -fsS -o /dev/null https://nature-lens-mvp.pages.dev/embed/
+          curl -fsS -o /dev/null https://nature-lens-mvp.pages.dev/lens/
+          {
+            echo "### Cloudflare Pages 운영 배포: $GITHUB_SHA"
+            echo '- /version.txt 일치, /embed/·/lens/ 200'
+            echo '- 되돌리기: Cloudflare 대시보드 → Pages → nature-lens-mvp → Deployments → 직전 배포 Rollback'
+          } >> "$GITHUB_STEP_SUMMARY"
