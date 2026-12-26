@@ -32,3 +32,17 @@ curl -s -H "Authorization: Bearer $ADMIN_EXPORT_TOKEN" \
 ```
 
 응답: `{ exportedAt, entries: [{ id, groupId, groupName, tree, treeName, alias, date, phase, note, question, monthly, annual, created, photo }], next }`. 별명(alias)만 있고 실명·연락처는 없다. 이 데이터로 에이전트가 만드는 건 초안까지이고, 공개 게시는 사람이 한다(ADR 0004).
+
+## 무료 조합 (2026-12-26 Banglee: Supabase 먼저, 무료만)
+- **Supabase Free:** 로그인, 홈페이지 이야기(검증 관찰 + 연구팀 종 글), 전문가 검증, 캠프 보드 글·댓글·응원(참여자만 RLS). DB 500MB, 파일 1GB, 7일 무활동이면 일시정지.
+- **Cloudflare Free:** Pages(화면), Workers(앞단 API), 한 해 도감 Durable Object(유지), 사진은 R2(10GB, 나가는 전송 무료).
+- **사진:** Supabase Storage 1GB는 캠프 사진으로 금방 차므로 R2로 뺀다. R2 켜기와 데이터 이동은 Banglee 확인 뒤.
+- **운영자 내보내기:** 지금은 도감 서버만 읽는다. Supabase 쪽(캠프·검수)은 Worker secret의 service key로 읽어 같은 JSON에 합친다(초안, 구현은 프로젝트 확인 뒤).
+- **일시정지 막기:** `scripts/supabase-keepalive.mjs`를 맥미니에서 주 1회(공개 피드 1행 읽기, publishable key만 사용).
+
+```bash
+# 맥미니: 저장소 폴더에서 한 번 시험
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_PUBLISHABLE_KEY=<publishable> node scripts/supabase-keepalive.mjs
+# 크론(매주 월 09:00): crontab -e
+0 9 * * 1 cd ~/nature-lens && /usr/bin/env node scripts/supabase-keepalive.mjs >> ~/Library/Logs/nl-keepalive.log 2>&1
+```
