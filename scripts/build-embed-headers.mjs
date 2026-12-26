@@ -15,9 +15,10 @@ if (
 const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const output = process.env.NATURE_LENS_DIST_DIR || 'out';
 const defaults = await readFile('public/_headers', 'utf8');
-const embedRule = [
-  base + '/embed/',
+// Exact paths only: the homepage may frame the app and the story feed, nothing else.
+const embedRules = ['/embed/', '/embed/stories/'].map(path => [
+  base + path,
   '  Content-Security-Policy: frame-ancestors ' + parent.origin,
   '  ! X-Frame-Options',
-].join('\n');
-await writeFile(join(output, '_headers'), defaults.trimEnd() + '\n\n' + embedRule + '\n');
+].join('\n'));
+await writeFile(join(output, '_headers'), [defaults.trimEnd(), ...embedRules].join('\n\n') + '\n');

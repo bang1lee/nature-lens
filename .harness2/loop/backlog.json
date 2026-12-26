@@ -15,7 +15,7 @@
       ],
       "why": "#24 공유 도감 서버 머지",
       "addedAt": "2026-12-25T18:13:34.370Z",
-      "updatedAt": "2026-12-26T03:53:23.450Z",
+      "updatedAt": "2026-12-26T04:11:17.027Z",
       "pr": null
     },
     {
@@ -30,9 +30,9 @@
         "src/components/almanac/Capture.tsx",
         "src/app/embed/stories"
       ],
-      "why": "IDEA-4848b61f로 대체(12-26 Banglee: 검증 관찰+연구팀 글만)",
+      "why": "IDEA-4848b61f로 대체(12-26 Banglee)",
       "addedAt": "2026-12-25T18:13:34.422Z",
-      "updatedAt": "2026-12-26T03:53:23.759Z",
+      "updatedAt": "2026-12-26T04:11:17.325Z",
       "pr": null
     },
     {
@@ -77,7 +77,7 @@
       ],
       "why": "#22 큰 화면, #27 참여자만 머지",
       "addedAt": "2026-12-25T18:13:34.560Z",
-      "updatedAt": "2026-12-26T03:53:23.496Z",
+      "updatedAt": "2026-12-26T04:11:17.069Z",
       "pr": null
     },
     {
@@ -90,9 +90,9 @@
       "owns": [
         "docs/deploy/RUNBOOK.md"
       ],
-      "why": "#28 주문서 머지, 실제 배포는 닷츠",
+      "why": "#28 주문서 머지, 배포는 맥 세션",
       "addedAt": "2026-12-25T18:13:34.611Z",
-      "updatedAt": "2026-12-26T03:53:23.717Z",
+      "updatedAt": "2026-12-26T04:11:17.286Z",
       "pr": null
     },
     {
@@ -148,7 +148,7 @@
       "owns": [],
       "why": "#23 리서치 레인 머지",
       "addedAt": "2026-12-25T18:23:34.958Z",
-      "updatedAt": "2026-12-26T03:53:23.674Z",
+      "updatedAt": "2026-12-26T04:11:17.240Z",
       "pr": null
     },
     {
@@ -164,7 +164,7 @@
       ],
       "why": "env-mismatch 두 번 반복",
       "addedAt": "2026-12-25T18:29:09.419Z",
-      "updatedAt": "2026-12-26T03:53:23.852Z",
+      "updatedAt": "2026-12-26T04:11:17.370Z",
       "pr": null
     },
     {
@@ -177,7 +177,7 @@
       "owns": [],
       "why": "#25 하네스 재편 머지",
       "addedAt": "2026-12-25T18:29:09.476Z",
-      "updatedAt": "2026-12-26T03:53:23.541Z",
+      "updatedAt": "2026-12-26T04:11:17.105Z",
       "pr": null
     },
     {
@@ -255,7 +255,7 @@
       "owns": [],
       "why": "#27 머지",
       "addedAt": "2026-12-25T18:35:47.306Z",
-      "updatedAt": "2026-12-26T03:53:23.585Z",
+      "updatedAt": "2026-12-26T04:11:17.147Z",
       "pr": null
     },
     {
@@ -285,7 +285,7 @@
       ],
       "why": "simple-by-default@1",
       "addedAt": "2026-12-25T18:35:47.437Z",
-      "updatedAt": "2026-12-26T03:53:23.900Z",
+      "updatedAt": "2026-12-26T04:11:17.418Z",
       "pr": null
     },
     {
@@ -316,20 +316,25 @@
     },
     {
       "id": "IDEA-4848b61f",
-      "status": "ready",
+      "status": "in-progress",
       "source": "user",
       "area": "server",
       "text": "홈페이지 이야기 피드: 전문가 검증 관찰 + 연구팀 종 글만(Banglee 결정 12-26). 모임 기록은 피드에 넣지 않음",
-      "spec": null,
+      "spec": "review-before-publish@1",
       "owns": [
-        "src/app/feed/**",
-        "src/lib/feed/**",
-        "server/lens-routes.mjs",
-        "tests/feed*.test.ts"
+        "src/app/embed/stories",
+        "src/components/mobile/HomepageStories.tsx",
+        "src/components/mobile/homepage-stories.css",
+        "src/lib/homepage-stories.ts",
+        "scripts/build-embed-headers.mjs",
+        "supabase/migrations/20261226000000_homepage_stories.sql",
+        "tests/homepage-stories.test.ts",
+        "tests/homepage-stories.spec.ts",
+        "tests/local/homepage-stories-db.mjs"
       ],
-      "why": "Banglee 결정 12-26",
+      "why": "macmini가 잡음. 전문가 검증 관찰과 연구팀 종 글만, 모임 기록 제외",
       "addedAt": "2026-12-26T02:40:39.993Z",
-      "updatedAt": "2026-12-26T03:53:23.804Z",
+      "updatedAt": "2026-12-26T04:01:19.065Z",
       "pr": null
     },
     {
@@ -340,9 +345,9 @@
       "text": "운영자 전용 내보내기 API(관리자 토큰): 모임·관찰·사진 주소 JSON → 에이전트가 리뷰 영상·공지·홍보 초안 제작, 게시는 사람이",
       "spec": "consent-before-transmit@1",
       "owns": [],
-      "why": "#33 머지, 비밀값은 닷츠 배포 때",
+      "why": "#33 머지, 비밀값은 배포 때",
       "addedAt": "2026-12-26T02:40:40.034Z",
-      "updatedAt": "2026-12-26T03:53:23.628Z",
+      "updatedAt": "2026-12-26T04:11:17.192Z",
       "pr": null
     },
     {

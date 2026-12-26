@@ -7,3 +7,11 @@
 공개 종 집계에는 별도의 실제 전문가 판정이 필요합니다. 신뢰된 운영자는 공개 동의된 `community_submissions`를 직접 검토한 후 해당 ID, 확인한 학명, 전문가 식별자, 판단 근거를 `expert_species_reviews`에 기록합니다. 운영 승인만으로는 집계되지 않습니다. 제출 철회나 판정 삭제 시 목록에서도 제거됩니다. 원래 관찰·사진·메모·위치는 종 페이지에 표시되지 않습니다.
 
 운영 준비가 끝난 경우에만 신뢰된 운영자가 `expert_service_settings`의 단일 행 `accepting`을 `true`로 변경합니다. 접수 중단은 `false`입니다. 이 문서는 마이그레이션 적용이나 운영 개시를 의미하지 않습니다.
+
+## 홈페이지 이야기 피드 (`/embed/stories/`)
+
+`homepage_stories`는 전문가 판정이 있는 공개 관찰과 연구팀 종 글(`species_posts`)만 보여 줍니다. 모임(한 해 도감) 기록은 읽지 않습니다. 관찰 메모·위치·계정 ID·전문가 식별자는 나오지 않고, 학명은 전문가가 확인한 이름을 씁니다.
+
+- 연구팀 글: 운영자가 `species_posts`에 쓴 사람 이름과 출처를 넣고 `status='published'`, `published_at`을 채웁니다. 출처가 없으면 게시되지 않습니다.
+- 내리기: 글은 `species_posts.hidden=true`, 관찰은 `homepage_observation_settings`에 해당 `submission_id`를 `hidden=true`로 넣습니다. 사용자가 제출을 철회하면 자동으로 빠집니다.
+- 적용 전 상태: 마이그레이션 `20261226000000_homepage_stories.sql`은 운영자가 직접 적용합니다. 적용 전에는 화면이 "이야기를 불러오지 못했어요"로 나옵니다. 홈페이지에 iframe을 넣을지는 Banglee가 정합니다.
