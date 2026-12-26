@@ -16,7 +16,13 @@ test('yearbook from the vault keeps all four sample weeks independent of private
   await expect(page.getByRole('button', {name: /12일 주/})).toHaveAttribute('aria-pressed','true');
   const gap = page.getByRole('button', {name: /19일 주/});
   expect(await gap.evaluate(button => getComputedStyle(button).transitionDuration)).toBe('0s');
-  await gap.press('Enter');
+  // The week buttons are server-rendered, so a key press can land before React
+  // attaches its handler (seen twice in CI on 12-26). Retry the press until the
+  // button reports it is selected; the keyboard path itself is still what we test.
+  await expect(async () => {
+    await gap.press('Enter');
+    await expect(gap).toHaveAttribute('aria-pressed', 'true', {timeout: 1000});
+  }).toPass({timeout: 15000});
   await expect(page.getByRole('article')).toContainText('관찰 기록이 없어요');
   await page.getByRole('button', {name: /26일 주/}).click();
   await expect(page.getByRole('article')).toContainText('5월 3일에 올린 사진');
