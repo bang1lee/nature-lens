@@ -11,11 +11,13 @@ export type TaxonInfo = {
   image: string | null;
   imageCredit: {author:string; license:string; licenseUrl:string; sourceUrl:string} | null;
   url: string | null;
+  source?: 'gbif';
+  evidence?: { label: string; value: string; url: string }[];
 };
 
 export const taxonInfoEnabled = process.env.NEXT_PUBLIC_TAXON_INFO !== 'off';
 
-const CACHE_KEY = 'nature-lens-taxon-info-v2';
+const CACHE_KEY = 'nature-lens-taxon-info-v3';
 const FOUND_TTL = 30 * 24 * 60 * 60 * 1000;
 const MISSING_TTL = 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 200;
@@ -137,6 +139,42 @@ async function wikipediaSummary(fetcher: Fetcher, title: string, signal?: AbortS
   return { description: extract && url ? shortDescription(extract) : null, image, imageCredit, url };
 }
 
+/** Strict scientific-name fallback. Only the selected name is sent, never a photo. */
+export async function fetchExactPlantReference(scientificName: string, fetcher: Fetcher = fetch, signal?: AbortSignal): Promise<TaxonInfo | null> {
+  const name = scientificName.replace(/\s+/g, ' ').trim();
+  if (!/^[A-Z][a-z-]{1,44} [a-z][a-z-]{1,44}$/.test(name)) return null;
+  const query = new URLSearchParams({ scientificName: name, kingdom: 'Plantae', strict: 'true' });
+  const match = await getJson(fetcher, `https://api.gbif.org/v2/species/match?${query}`, signal) as {
+    usage?: { key?: unknown; rank?: unknown; status?: unknown; canonicalName?: unknown };
+    diagnostics?: { matchType?: unknown };
+    classification?: { rank?: unknown; name?: unknown }[];
+  };
+  const use = match?.usage;
+  const classification = Array.isArray(match?.classification) ? match.classification : [];
+  const taxonomy = (rank: string) => {
+    const value = text(classification.find(row => row?.rank === rank)?.name);
+    return value && /^[A-Za-z][A-Za-z -]{1,89}$/.test(value) ? value : null;
+  };
+  const key = use?.key;
+  if (match?.diagnostics?.matchType !== 'EXACT' || use?.canonicalName !== name || use.rank !== 'SPECIES'
+      || use.status !== 'ACCEPTED' || taxonomy('KINGDOM') !== 'Plantae'
+      || typeof key !== 'string' || !/^\d{1,20}$/.test(key)) return null;
+  const url = `https://www.gbif.org/species/${key}`;
+  const evidence = [{label: '검증 학명', value: name, url}];
+  for (const [rank,label] of [['FAMILY','과'],['GENUS','속'],['ORDER','목']]) {
+    const value = taxonomy(rank);
+    if (value) evidence.push({label,value,url});
+  }
+  // Reviewed facts are separate from automatic taxonomy; never fill gaps using a related species.
+  if (name === 'Fuchsia magellanica') {
+    const kew = 'https://powo.science.kew.org/taxon/612572-1';
+    evidence.push({label:'원산지',value:'칠레 중부·남부에서 아르헨티나 남부까지',url:kew},
+      {label:'생육 형태',value:'온대에 자라는 관목',url:kew});
+  }
+  return { scientificName, matchedName: name, level: 'species', koreanName: null, description: null,
+    image: null, imageCredit: null, url, source: 'gbif', evidence };
+}
+
 /** Network lookup without caching. Returns null when nothing usable is found. */
 export async function fetchTaxonInfo(scientificName: string, fetcher: Fetcher = fetch, signal?: AbortSignal): Promise<TaxonInfo | null> {
   for (const candidate of nameCandidates(scientificName)) {
@@ -150,6 +188,17 @@ export async function fetchTaxonInfo(scientificName: string, fetcher: Fetcher = 
     return { scientificName, matchedName: candidate.name, level: candidate.level, koreanName, ...summary };
   }
   return null;
+}
+
+/** Preserve the curated/encyclopedia path and use strict taxonomy when source material is missing. */
+export async function fetchExtendedTaxonInfo(scientificName: string, fetcher: Fetcher = fetch, signal?: AbortSignal): Promise<TaxonInfo | null> {
+  const canonical = nameCandidates(scientificName).find(x => x.level === 'species' && /^[A-Z][a-z-]+ [a-z][a-z-]+$/.test(x.name));
+  const encyclopedia = fetchTaxonInfo(scientificName, fetcher, signal).catch(() => null);
+  if (!canonical) return encyclopedia;
+  const fallback = fetchExactPlantReference(canonical.name, fetcher, signal).catch(() => null);
+  const result = await Promise.race([fallback, encyclopedia]);
+  if (result?.level === 'species' && (result.description || result.source==='gbif')) return result;
+  return (await fallback) ?? result ?? await encyclopedia;
 }
 
 type CacheEntry = { at: number; info: TaxonInfo | null };
@@ -173,7 +222,7 @@ export function lookupTaxonInfo(scientificName: string): Promise<TaxonInfo | nul
   if (cached && Date.now() - cached.at < (cached.info ? FOUND_TTL : MISSING_TTL)) return Promise.resolve(cached.info);
   const running = pending.get(name);
   if (running) return running;
-  const request = fetchTaxonInfo(name).then(info => { writeCache(name, info); return info; }).catch(() => null).finally(() => pending.delete(name));
+  const request = fetchExtendedTaxonInfo(name).then(info => { writeCache(name, info); return info; }).catch(() => null).finally(() => pending.delete(name));
   pending.set(name, request);
   return request;
 }
