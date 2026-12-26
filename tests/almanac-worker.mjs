@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import sharp from 'sharp';
-import { localBook } from './almanac-local.mjs';
+import { localBook, EXPORT_TOKEN } from './almanac-local.mjs';
 
 const { base, close } = await localBook();
 const url = base + '/api/book';
@@ -88,6 +88,23 @@ try {
   assert(!delivered.includes('Exif'));
   assert.equal((await sharp(delivered).metadata()).width, 160);
   await guest(path, 404);
+  // Operator-only export: hidden without the secret, complete with it.
+  const exportUrl = base + '/api/book/admin/export';
+  assert.equal((await fetch(exportUrl)).status, 404);
+  assert.equal((await fetch(exportUrl, { headers: { Authorization: 'Bearer wrong-token-wrong-token-wrong-token' } })).status, 404);
+  assert.equal((await fetch(exportUrl, { method: 'POST', headers: { Authorization: 'Bearer ' + EXPORT_TOKEN } })).status, 405);
+  const dump = await (await fetch(exportUrl, { headers: { Authorization: 'Bearer ' + EXPORT_TOKEN } })).json();
+  const row = dump.entries.find((e) => e.id === post.id);
+  assert.equal(row.groupName, first.name);
+  assert.equal(row.alias, '여울');
+  assert.equal(row.photo, '/api/book/admin/photo/' + post.id);
+  assert.equal(dump.next, null);
+  assert.equal((await fetch(base + row.photo)).status, 404);
+  const pic = await fetch(base + row.photo, { headers: { Authorization: 'Bearer ' + EXPORT_TOKEN } });
+  assert.equal(pic.headers.get('content-type'), 'image/jpeg');
+  assert.match(pic.headers.get('cache-control'), /no-store/);
+  const later = await (await fetch(exportUrl + '?since=' + row.created, { headers: { Authorization: 'Bearer ' + EXPORT_TOKEN } })).json();
+  assert(!later.entries.some((e) => e.id === post.id));
   const change = { action: 'rights', ...writer, id: post.id, monthly: true, annual: false, rev: 1 };
   await anna({ ...change, ...leader }, 403);
   await ben(change);
@@ -118,7 +135,7 @@ try {
   await next({ action: 'close', ...leader });
   assert.equal((await next()).active, null);
   console.log(
-    'PASS local SQLite: join, rotation, membership, consent, JPEG metadata, atomic retries, withdrawal, recovery, removal and deletion',
+    'PASS local SQLite: operator export, join, rotation, membership, consent, JPEG metadata, atomic retries, withdrawal, recovery, removal and deletion',
   );
 } finally {
   await close();

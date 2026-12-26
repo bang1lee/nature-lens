@@ -20,3 +20,15 @@ Supabase Pro는 운영자가 SQL 화면에서 직접 고르고 싶어질 때 다
 - 기존 Free Supabase(로그인·제출)는 1주 무활동이면 일시정지된다. 캠프 비수기에 로그인이 멈출 수 있다 → 주 1회 상태 확인 루틴 또는 Pro 전환 검토.
 
 출처: [Workers 요금](https://developers.cloudflare.com/workers/platform/pricing/), [DO 요금](https://developers.cloudflare.com/durable-objects/platform/pricing), [R2 요금](https://developers.cloudflare.com/r2/pricing/), [Supabase 요금](https://supabase.com/pricing).
+
+## 운영자 내보내기 쓰는 법 (2026-12-26 구현)
+비밀값 `ADMIN_EXPORT_TOKEN`(32자 이상)이 도감 Worker에 있을 때만 열린다. 없으면 404.
+
+```bash
+# 모임 기록 200건씩, created(ms) 기준으로 이어 받기
+curl -s -H "Authorization: Bearer $ADMIN_EXPORT_TOKEN" \
+  "https://nature-lens-yearbook.light-one.workers.dev/api/book/admin/export?since=0" > page1.json
+# page1.json의 next 값을 since로 넘겨 다음 쪽. 사진은 entries[].photo 경로에 같은 헤더로 GET
+```
+
+응답: `{ exportedAt, entries: [{ id, groupId, groupName, tree, treeName, alias, date, phase, note, question, monthly, annual, created, photo }], next }`. 별명(alias)만 있고 실명·연락처는 없다. 이 데이터로 에이전트가 만드는 건 초안까지이고, 공개 게시는 사람이 한다(ADR 0004).

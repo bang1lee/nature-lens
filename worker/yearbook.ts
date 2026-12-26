@@ -9,7 +9,7 @@ import {
 import { sharedJpeg } from '../src/lib/almanac-photo';
 import { json, readLimited, PayloadTooLarge } from './http';
 
-type Env = { ALMANAC: DurableObjectNamespace; ASSETS: Fetcher };
+type Env = { ALMANAC: DurableObjectNamespace; ASSETS: Fetcher; ADMIN_EXPORT_TOKEN?: string };
 type Row = Record<string, SqlStorageValue>;
 type Membership = { groupId: string; id: string; userId: string; owner: number; alias: string };
 type GroupRow = { id: string; name: string; invite: string | null; until: number };
@@ -26,6 +26,12 @@ type EntryRow = {
   rev: number;
 };
 const photoRoute = /^\/api\/book\/photo\/([a-f0-9-]{36})$/;
+// Operator-only export (Banglee 12-26): group records stay out of public feeds, but an operator
+// (or an agent the operator runs) can pull them to draft reviews, notices and promo material.
+// Gated by a Worker secret; disabled when the secret is missing or shorter than 32 characters.
+const exportRoute = '/api/book/admin/export';
+const exportPhotoRoute = /^\/api\/book\/admin\/photo\/([a-f0-9-]{36})$/;
+const EXPORT_PAGE = 200;
 const SESSION_DAYS = 365;
 const privateHeaders = {
   'Cross-Origin-Resource-Policy': 'same-origin',
@@ -54,12 +60,33 @@ function reject(status: number, reason: string): never {
   throw new Rejected(status, reason);
 }
 
+/** True only for a Bearer token equal to the configured secret (compared as hashes). */
+export async function operatorAllowed(req: Request, env: Pick<Env, 'ADMIN_EXPORT_TOKEN'>) {
+  const secretValue = env.ADMIN_EXPORT_TOKEN || '';
+  if (secretValue.length < 32) return false;
+  const given = /^Bearer (.+)$/.exec(req.headers.get('Authorization') || '')?.[1] || '';
+  if (!given) return false;
+  const [a, b] = await Promise.all([hash(given), hash(secretValue)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0 && a.length === b.length;
+}
+
 export default {
   async fetch(req: Request, env: Env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (url.pathname === '/api/book/health' && req.method === 'GET')
       return respond({ ok: true, service: 'nature-lens-yearbook' });
+    if (url.pathname === exportRoute || exportPhotoRoute.test(url.pathname)) {
+      if (req.method !== 'GET') return fail('method', 405);
+      if (!(await operatorAllowed(req, env))) return fail('missing', 404);
+      try {
+        return await env.ALMANAC.get(env.ALMANAC.idFromName('yearbook-v1')).fetch(req);
+      } catch {
+        return fail('busy', 503);
+      }
+    }
     if (url.pathname !== '/api/book' && !photoRoute.test(url.pathname)) return fail('missing', 404);
     if (req.method !== 'GET' && !(req.method === 'POST' && url.pathname === '/api/book'))
       return fail('method', 405);
@@ -327,9 +354,43 @@ export class YearbookStore {
     return { group };
   }
 
+  private exportPage(since: number, limit: number) {
+    const rows = this.all<EntryRow & { groupId: string; groupName: string; treeName: string; alias: string; created: number }>(
+      `SELECT e.id,e.groupId,c.name AS groupName,e.tree,t.name AS treeName,m.alias,e.date,e.phase,e.note,e.question,
+        e.monthly,e.annual,e.rev,e.created
+      FROM entries e JOIN circles c ON c.id=e.groupId JOIN trees t ON t.id=e.tree JOIN members m ON m.id=e.author
+      WHERE e.created>? ORDER BY e.created ASC LIMIT ?`,
+      since,
+      limit,
+    );
+    const entries = rows.map((r) => ({
+      ...r,
+      monthly: !!r.monthly,
+      annual: !!r.annual,
+      photo: `/api/book/admin/photo/${r.id}`,
+    }));
+    const next = entries.length === limit ? entries[entries.length - 1].created : null;
+    return { exportedAt: new Date().toISOString(), entries, next };
+  }
+
   async fetch(req: Request) {
     try {
       const url = new URL(req.url);
+      // Reached only through the operator gate in the Worker above.
+      if (req.method === 'GET' && url.pathname === exportRoute) {
+        const since = Math.max(0, Number(url.searchParams.get('since') || 0) || 0);
+        const limit = Math.min(EXPORT_PAGE, Math.max(1, Number(url.searchParams.get('limit') || EXPORT_PAGE) || EXPORT_PAGE));
+        return respond(this.exportPage(since, limit));
+      }
+      const adminImage = req.method === 'GET' ? exportPhotoRoute.exec(url.pathname) : null;
+      if (adminImage) {
+        const p = this.one<{ body: ArrayBuffer }>('SELECT body FROM photos WHERE entryId=?', adminImage[1]);
+        return p
+          ? new Response(p.body, {
+              headers: { ...privateHeaders, 'Content-Type': 'image/jpeg', 'Content-Security-Policy': "default-src 'none'; sandbox" },
+            })
+          : fail('missing', 404);
+      }
       const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
       const cookieName = local ? 'nl_local_session' : '__Host-nl_yearbook';
       const cookie =
