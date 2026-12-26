@@ -40,6 +40,14 @@ export default function CameraFlow({
   const [previewPhoto, setPreviewPhoto] = useState('');
   const [error, setError] = useState('');
   const [waking, setWaking] = useState(false);
+  const [wakeUntil, setWakeUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!waking) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(tick);
+  }, [waking]);
+  const wakeSeconds = Math.max(0, Math.ceil((wakeUntil - now) / 1000));
   // One consent at first use, then identification stays on (src/lib/consent/start.ts).
   const [startConsent, setStartConsent] = useState<StartConsent | null>(null);
   useEffect(() => { setStartConsent(readStartConsent(browserStore())); }, []);
@@ -143,7 +151,11 @@ export default function CameraFlow({
       const result = await withWakeRetry(
         () => identifyWithMobilePlantService(photo, attempt.signal, transmissionFromStart(record)),
         attempt.signal,
-        () => setWaking(true),
+        (_retry, waitMs) => {
+          setWakeUntil(Date.now() + waitMs);
+          setNow(Date.now());
+          setWaking(true);
+        },
       );
       if (attempt.signal.aborted) return;
       if (result.state !== 'candidates') {
@@ -283,7 +295,9 @@ export default function CameraFlow({
             <div className="nl2-scan-beam" aria-hidden="true" />
             <div className="nl2-scan-pill">
               <LoaderCircle size={18} className="nl2-spin" aria-hidden="true" />
-              <span>{waking ? '식별 서버를 깨우는 중이에요… 처음에는 1분쯤 걸려요' : '잎과 꽃 특징을 읽고 있어요…'}</span>
+              <span>{waking
+                ? (wakeSeconds > 0 ? `식별 서버를 깨우는 중이에요 · ${wakeSeconds}초 뒤 다시 시도` : '식별 서버를 깨우는 중이에요 · 다시 시도하는 중')
+                : '잎과 꽃 특징을 읽고 있어요…'}</span>
             </div>
           </div>
         )}

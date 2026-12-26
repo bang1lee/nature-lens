@@ -41,12 +41,12 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
 
 /**
  * Run `attempt`; on a waking error wait and try again, up to the given delays.
- * `onWaking(n)` is told before each wait so the screen can say the server is waking.
+ * `onWaking(n, waitMs)` is told before each wait so the screen can show a countdown.
  */
 export async function withWakeRetry<T>(
   attempt: () => Promise<T>,
   signal: AbortSignal,
-  onWaking: (retry: number) => void,
+  onWaking: (retry: number, waitMs: number) => void,
   delays: readonly number[] = WAKE_RETRY_DELAYS_MS,
 ): Promise<T> {
   for (let i = 0; ; i++) {
@@ -54,7 +54,7 @@ export async function withWakeRetry<T>(
       return await attempt();
     } catch (error) {
       if (!isWakingError(error) || i >= delays.length || signal.aborted) throw error;
-      onWaking(i + 1);
+      onWaking(i + 1, delays[i]);
       await sleep(delays[i], signal);
     }
   }

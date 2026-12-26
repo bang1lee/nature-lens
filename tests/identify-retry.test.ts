@@ -11,6 +11,7 @@ describe('identify cold-start retry', () => {
     await expect(withWakeRetry(attempt, new AbortController().signal, waking, [1, 1, 1])).resolves.toBe('ok');
     expect(attempt).toHaveBeenCalledTimes(3);
     expect(waking).toHaveBeenCalledTimes(2);
+    expect(waking).toHaveBeenNthCalledWith(1, 1, 1);
   });
 
   it('gives up after the last delay', async () => {
