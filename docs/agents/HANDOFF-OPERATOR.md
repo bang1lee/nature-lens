@@ -46,6 +46,10 @@ git branch -r --merged origin/main | sed 's#^ *origin/##' \
   | xargs -n 20 git push origin --delete
 ```
 
+## 지금 돌고 있는 것
+- 상시 서버는 맥미니다. 하루 네 번 도는 하트비트의 시간표, 규칙, 끄는 법은 [런북](../../.harness2/heartbeat/RUNBOOK.md)에 있다. 다른 기계에서는 하트비트를 켜지 않는다.
+- 지금 배포된 주소, 되돌릴 ID, 화면은 [LATEST.md](../deploy/LATEST.md). 배포할 때마다 스크린샷과 함께 새로 바꾼다.
+
 ## 하지 않는 것
 - main 직접 푸시, 남의 커밋 위 force-push·rebase, CI 빨간 채 머지.
 - 결제, 유료 API 호출, 요금제 변경(Cloudflare Workers Paid 전환은 Banglee 결정 대기).

@@ -316,7 +316,7 @@
     },
     {
       "id": "IDEA-4848b61f",
-      "status": "in-progress",
+      "status": "done",
       "source": "user",
       "area": "server",
       "text": "홈페이지 이야기 피드: 전문가 검증 관찰 + 연구팀 종 글만(Banglee 결정 12-26). 모임 기록은 피드에 넣지 않음",
@@ -332,9 +332,9 @@
         "tests/homepage-stories.spec.ts",
         "tests/local/homepage-stories-db.mjs"
       ],
-      "why": "macmini가 잡음. 전문가 검증 관찰과 연구팀 종 글만, 모임 기록 제외",
+      "why": "#35",
       "addedAt": "2026-12-26T02:40:39.993Z",
-      "updatedAt": "2026-12-26T04:01:19.065Z",
+      "updatedAt": "2026-12-26T04:11:32.585Z",
       "pr": null
     },
     {
