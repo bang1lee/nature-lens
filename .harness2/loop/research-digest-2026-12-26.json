@@ -14,8 +14,11 @@
         "consent-before-transmit@1",
         "claim-within-evidence@1"
       ],
-      "flags": [],
-      "score": 1
+      "flags": [
+        "decision:NL-PROVIDER-CAL-own-photos-only"
+      ],
+      "score": 1,
+      "note": "12-26 Banglee 결정: 외부 공급자 보정·비교는 Banglee가 직접 찍은 사진 30장만(handoff/log/2026-12-26-claude.md). 캠프 사진은 쓰지 않는다."
     },
     {
       "id": "IDEA-be9b4b1a",
