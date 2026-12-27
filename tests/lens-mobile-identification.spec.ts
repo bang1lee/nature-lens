@@ -1,6 +1,6 @@
 import {expect,test} from '@playwright/test';
 
-for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as const) {
+for (const outcome of ['candidates','uncertain','offline','held','fresh-guest'] as const) {
  test(`/lens uses consent and the mobile plant gateway: ${outcome}`,async({page})=>{
   let sent=0, signups=0, otherWrites=0;
   const positive=outcome==='candidates'||outcome==='fresh-guest';
@@ -33,6 +33,8 @@ for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as cons
     expect(payload.photo).toMatch(/^data:image\/jpeg;base64,/);
     expect(payload).not.toHaveProperty('fileName');
     if(outcome==='offline')return route.abort();
+    // A sleeping free server often holds the request open instead of failing fast (seen live 12-27).
+    if(outcome==='held')return new Promise<void>(()=>{});
     return route.fulfill({json:{state:positive?'candidates':outcome,provider:'plantnet',modelVersion:'fixture',needsHumanReview:true,candidates:positive?[
       {scientificName:'Monstera deliciosa',commonName:'몬스테라',score:0.85},
       {scientificName:'Poa pratensis',commonName:'왕포아풀',score:0.11},
@@ -94,6 +96,10 @@ for (const outcome of ['candidates','uncertain','offline','fresh-guest'] as cons
       // A sleeping server looks like a network failure: the app counts down and retries instead of failing at once.
       await expect(page.getByRole('status').filter({hasText:'식별 서버를 깨우는 중이에요'})).toContainText(/\d+초 뒤 다시 시도/);
       await expect.poll(()=>sent,{timeout:15_000}).toBeGreaterThanOrEqual(2);
+    }else if(outcome==='held'){
+      // The countdown must appear while the first request is still pending, long before the 25 s deadline.
+      await expect(page.getByRole('status').filter({hasText:'식별 서버를 깨우는 중이에요'})).toBeVisible({timeout:10_000});
+      expect(sent).toBe(1);
     }else{
       await expect(page.getByRole('region',{name:'식물 바로 촬영 및 식별'}).getByRole('alert')).toContainText('뚜렷한 후보를 찾지 못했어요');
     }
