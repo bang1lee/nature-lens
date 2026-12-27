@@ -41,6 +41,7 @@ export default function CameraFlow({
   const [error, setError] = useState('');
   const [waking, setWaking] = useState(false);
   const [wakeUntil, setWakeUntil] = useState(0);
+  const [wakeRetry, setWakeRetry] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!waking) return;
@@ -151,7 +152,8 @@ export default function CameraFlow({
       const result = await withWakeRetry(
         () => identifyWithMobilePlantService(photo, attempt.signal, transmissionFromStart(record)),
         attempt.signal,
-        (_retry, waitMs) => {
+        (retry, waitMs) => {
+          setWakeRetry(retry);
           setWakeUntil(Date.now() + waitMs);
           setNow(Date.now());
           setWaking(true);
@@ -166,7 +168,7 @@ export default function CameraFlow({
       onIdentified({ photoDataUrl: previewPhoto, result });
     } catch (e) {
       if (!attempt.signal.aborted) {
-        if (e instanceof DOMException && e.name === 'TimeoutError') {
+        if ((e instanceof DOMException && e.name === 'TimeoutError') || (e instanceof Error && e.name === 'SlowServerError')) {
           setError('연결 시간이 초과됐어요. 사진은 그대로 두었으니 잠시 후 다시 시도해 주세요.');
         } else {
           setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버가 아직 응답하지 않아요. 사진은 그대로 두었으니 잠시 뒤 다시 눌러 주세요.');
@@ -296,7 +298,7 @@ export default function CameraFlow({
             <div className="nl2-scan-pill">
               <LoaderCircle size={18} className="nl2-spin" aria-hidden="true" />
               <span>{waking
-                ? (wakeSeconds > 0 ? `식별 서버를 깨우는 중이에요 · ${wakeSeconds}초 뒤 다시 시도` : '식별 서버를 깨우는 중이에요 · 다시 시도하는 중')
+                ? (wakeSeconds > 0 ? `식별 서버를 깨우는 중이에요 · ${wakeRetry === 0 ? `약 ${wakeSeconds}초` : `${wakeSeconds}초 뒤 다시 시도`}` : '식별 서버를 깨우는 중이에요 · 다시 시도하는 중')
                 : '잎과 꽃 특징을 읽고 있어요…'}</span>
             </div>
           </div>

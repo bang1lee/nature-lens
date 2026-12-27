@@ -35,6 +35,7 @@
     "test:deployed-api": "node tests/deployed-api-smoke.mjs",
     "identify:local": "node server/local-identification.mjs",
     "test:identify:local": "node tests/live-identification.e2e.mjs",
+    "deploy:prod": "bash scripts/deploy.sh",
     "deploy:pages": "npm run build:cloudflare && cd deploy/pages && wrangler pages deploy ../../out --project-name nature-lens-mvp --branch main",
     "test:boundary": "node --test tests/boundaries-check.test.mjs && node scripts/check-boundaries.mjs",
     "test:map": "playwright test -c community-map.playwright.config.ts",
