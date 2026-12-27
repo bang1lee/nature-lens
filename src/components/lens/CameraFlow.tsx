@@ -41,6 +41,7 @@ export default function CameraFlow({
   const [error, setError] = useState('');
   const [waking, setWaking] = useState(false);
   const [wakeUntil, setWakeUntil] = useState(0);
+  const [wakeRetry, setWakeRetry] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!waking) return;
@@ -151,7 +152,8 @@ export default function CameraFlow({
       const result = await withWakeRetry(
         () => identifyWithMobilePlantService(photo, attempt.signal, transmissionFromStart(record)),
         attempt.signal,
-        (_retry, waitMs) => {
+        (retry, waitMs) => {
+          setWakeRetry(retry);
           setWakeUntil(Date.now() + waitMs);
           setNow(Date.now());
           setWaking(true);
@@ -296,7 +298,7 @@ export default function CameraFlow({
             <div className="nl2-scan-pill">
               <LoaderCircle size={18} className="nl2-spin" aria-hidden="true" />
               <span>{waking
-                ? (wakeSeconds > 0 ? `식별 서버를 깨우는 중이에요 · ${wakeSeconds}초 뒤 다시 시도` : '식별 서버를 깨우는 중이에요 · 다시 시도하는 중')
+                ? (wakeSeconds > 0 ? `식별 서버를 깨우는 중이에요 · ${wakeRetry === 0 ? `약 ${wakeSeconds}초` : `${wakeSeconds}초 뒤 다시 시도`}` : '식별 서버를 깨우는 중이에요 · 다시 시도하는 중')
                 : '잎과 꽃 특징을 읽고 있어요…'}</span>
             </div>
           </div>

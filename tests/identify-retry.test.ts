@@ -39,4 +39,39 @@ describe('identify cold-start retry', () => {
     wakeIdentificationServer(fetcher as unknown as typeof fetch, 'https://id.example.org');
     expect(fetcher).toHaveBeenCalledWith('https://id.example.org/health', expect.objectContaining({ mode: 'no-cors', credentials: 'omit' }));
   });
+
+  it('treats our own request deadline as a sleeping server and retries (12-27 live finding)', async () => {
+    const timeout = new DOMException('Request timed out', 'TimeoutError');
+    const attempt = vi.fn().mockRejectedValueOnce(timeout).mockResolvedValue('ok');
+    const waking = vi.fn();
+    await expect(withWakeRetry(attempt, new AbortController().signal, waking, [1], { slowAfterMs: 0 })).resolves.toBe('ok');
+    expect(waking).toHaveBeenCalledWith(1, 1);
+    expect(isWakingError(timeout)).toBe(true);
+  });
+
+  it('never retries a cancel by the person', async () => {
+    const cancel = new DOMException('Request cancelled', 'AbortError');
+    const attempt = vi.fn().mockRejectedValue(cancel);
+    await expect(withWakeRetry(attempt, new AbortController().signal, () => {}, [1], { slowAfterMs: 0 })).rejects.toBe(cancel);
+    expect(attempt).toHaveBeenCalledTimes(1);
+    expect(isWakingError(cancel)).toBe(false);
+  });
+
+  it('shows the countdown while a slow first attempt is still pending', async () => {
+    vi.useFakeTimers();
+    try {
+      let finish!: (v: string) => void;
+      const attempt = vi.fn(() => new Promise<string>((r) => { finish = r; }));
+      const waking = vi.fn();
+      const run = withWakeRetry(attempt, new AbortController().signal, waking, [1], { slowAfterMs: 6_000, slowEstimateMs: 50_000 });
+      await vi.advanceTimersByTimeAsync(5_999);
+      expect(waking).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(waking).toHaveBeenCalledWith(0, 50_000);
+      finish('ok');
+      await expect(run).resolves.toBe('ok');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
