@@ -2,6 +2,8 @@
 
 배포는 사람(Banglee) 또는 닷(Codex)이 맥에서 한다. 에이전트 클라우드 세션에는 Cloudflare 권한이 없다. 비밀값은 이 문서와 저장소에 적지 않는다.
 
+**한 줄 배포(12-27부터): 맥미니든 맥북이든 `npm run deploy:prod`** — [ANYWHERE.md](ANYWHERE.md). 아래 수동 절차는 스크립트가 하는 일을 풀어 쓴 것이다.
+
 **배포 담당은 닷츠(12-27 Banglee "배포는 닷에게 보내면 해줄거야")**: 검수자가 머지하면 하네스 보드에 배포 주문 카드를 올리고 닷츠가 맥미니에서 아래 절차로 올린 뒤 보드에 보고한다.
 
 **예비 길(지금은 잠듦): CI가 main 머지마다 홈페이지 임베드(Pages)를 배포할 수 있다** (`.github/workflows/deploy.yml`의 `cloudflare` 작업, Banglee "맥미니에서 멈추면 네가 배포 진행해"). 검사(verify)가 통과해야 돌고, 배포 뒤 `https://nature-lens-mvp.pages.dev/version.txt`가 그 커밋인지, `/embed/`·`/lens/`가 열리는지 확인한다. 처음 한 번 Banglee가 GitHub 저장소 설정에 넣는다(값은 어디에도 적지 않는다):
