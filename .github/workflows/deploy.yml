@@ -25,6 +25,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run typecheck:worker
       - run: npm run test:boundary
+      - run: npm run lint:camp-fetch
       - name: Behavioral rubric checks (new failures block)
         if: github.event_name == 'pull_request'
         run: node scripts/check-rubrics.mjs --base origin/${{ github.base_ref }} --fast --strict-base
