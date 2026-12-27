@@ -1,4 +1,4 @@
-import { identificationEndpoint } from '../ai/client';
+import { identificationEndpoint, SlowServerError } from '../ai/client';
 
 /**
  * The free identification server sleeps when idle and takes ~30-60 s to wake.
@@ -19,13 +19,12 @@ export function wakeIdentificationServer(fetcher: typeof fetch = fetch, endpoint
 /**
  * A failure that means "the server is asleep or still waking":
  * - a bare network TypeError (the waking server answers without CORS headers), or
- * - our own per-request deadline (TimeoutError), because a sleeping server often holds
- *   the request open past the deadline instead of failing fast (seen live 12-27).
- * A cancel by the person (AbortError) is never a waking error.
+ * - the identification request's own deadline (SlowServerError), because a sleeping server
+ *   often holds the request open past the deadline instead of failing fast (seen live 12-27).
+ * A cancel by the person, or another step's deadline such as sign-in, is never a waking error.
  */
 export function isWakingError(error: unknown): boolean {
-  if (error instanceof TypeError) return true;
-  return typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'TimeoutError';
+  return error instanceof TypeError || error instanceof SlowServerError;
 }
 
 export const WAKE_RETRY_DELAYS_MS = [8_000, 15_000, 20_000] as const;

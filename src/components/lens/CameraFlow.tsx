@@ -168,7 +168,7 @@ export default function CameraFlow({
       onIdentified({ photoDataUrl: previewPhoto, result });
     } catch (e) {
       if (!attempt.signal.aborted) {
-        if (e instanceof DOMException && e.name === 'TimeoutError') {
+        if ((e instanceof DOMException && e.name === 'TimeoutError') || (e instanceof Error && e.name === 'SlowServerError')) {
           setError('연결 시간이 초과됐어요. 사진은 그대로 두었으니 잠시 후 다시 시도해 주세요.');
         } else {
           setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버가 아직 응답하지 않아요. 사진은 그대로 두었으니 잠시 뒤 다시 눌러 주세요.');
