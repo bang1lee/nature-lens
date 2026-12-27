@@ -1,17 +1,10 @@
-/**
- * Observation GPS location consent and sharing policy (plan Y5).
- *
- * - Nothing reads device GPS or prepares shared coordinates without explicit
- *   user consent (`consent-before-transmit@1`). Nothing defaults to true.
- * - Shared output converts precise device fixes into a coarse 0.1-degree grid
- *   (~10 km) via `coarsePoint`; precise coordinates stay on the device.
- * - Protected species always exclude coordinates, even when consent is on.
- */
+/** D3 pending: use GPS only to suggest the same tree on this device. */
+import { readStartConsent } from './consent/start';
 import { coarsePoint, publicGridSchema, type PublicGrid } from './location';
 import type { Place } from './yearbook/same-tree';
 
 export const LOCATION_CONSENT_KEY = 'nature-lens:location-consent';
-export const LOCATION_CONSENT_VERSION = '2026-12-26';
+export const LOCATION_CONSENT_VERSION = '2026-12-28';
 
 export type LocationConsent = {
   version: string;
@@ -58,7 +51,7 @@ export function readLocationConsent(store: KeyValue | null | undefined): Locatio
     const raw = store?.getItem(LOCATION_CONSENT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<LocationConsent>;
-    return hasLocationConsent(parsed)
+    return hasLocationConsent(parsed) && readStartConsent(store)?.at === parsed.at
       ? { version: parsed.version, at: parsed.at, granted: true }
       : null;
   } catch {
@@ -69,7 +62,7 @@ export function readLocationConsent(store: KeyValue | null | undefined): Locatio
 /** Persist explicit user consent to use observation location. Call only on direct user action. */
 export function saveLocationConsent(
   store: KeyValue | null | undefined,
-  at = new Date().toISOString(),
+  at: string,
 ): LocationConsent {
   const record: LocationConsent = {
     version: LOCATION_CONSENT_VERSION,
@@ -79,7 +72,7 @@ export function saveLocationConsent(
   try {
     store?.setItem(LOCATION_CONSENT_KEY, JSON.stringify(record));
   } catch {
-    /* private browsing or full storage: consent lasts for this session */
+    /* Without a saved record, capture skips GPS. */
   }
   return record;
 }
@@ -156,7 +149,7 @@ export function locateOnceWithConsent(
           finish(isValidPlace(candidate) ? candidate : null);
         },
         () => finish(null),
-        { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
+        { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 },
       );
     } catch {
       finish(null);
@@ -164,7 +157,10 @@ export function locateOnceWithConsent(
   });
 }
 
-// Explicit protection markers and representative Korean legally protected / endangered species.
+// 국립생태원 멸종위기 야생생물 종 검색 (참조 기준일 2026-12-28).
+// https://www.nie.re.kr/nie/pgm/edSpecies/list.do?menuNo=200133
+// 예: 광릉요강꽃 https://www.nie.re.kr/nie/pgm/edSpecies/view.do?menuNo=200133&speciesSn=177
+// 보호 표식·희귀종·이명도 포함하는 보수적 차단 예시이며 법정 목록 전체가 아니다.
 const PROTECTED_KEYWORDS = [
   '보호종',
   '법정보호종',
@@ -334,13 +330,6 @@ export function toSharedGrid(place: Place | null | undefined): PublicGrid | null
   });
 }
 
-/** Short human-readable grid label (always 1 decimal place, never precise coordinates). */
-export function formatGridLabel(grid: PublicGrid): string {
-  const latDir = grid.latitude >= 0 ? 'N' : 'S';
-  const lonDir = grid.longitude >= 0 ? 'E' : 'W';
-  return `격자 ${Math.abs(grid.latitude).toFixed(1)}°${latDir} · ${Math.abs(grid.longitude).toFixed(1)}°${lonDir}`;
-}
-
 export type SharedLocationInput = {
   consent: Partial<LocationConsent> | null | undefined;
   place: Place | null | undefined;
@@ -350,44 +339,18 @@ export type SharedLocationInput = {
   protection?: ProtectionLevel;
 };
 
-export type SharedLocationResult =
-  | {
-      included: true;
-      grid: PublicGrid;
-      gridLabel: string;
-      reason: 'grid';
-    }
-  | {
-      included: false;
-      grid: null;
-      gridLabel: null;
-      reason: 'no-consent' | 'protected' | 'no-place' | 'invalid-place';
-    };
+// No grid, including for common species with a current consent.
+export function prepareSharedLocation(input: SharedLocationInput) {
+  const reason = !hasLocationConsent(input.consent) ? 'no-consent'
+    : input.protection === 'unknown' || isProtectedSpecies(input) ? 'protected'
+    : 'local-only';
+  return { included: false, grid: null, gridLabel: null, reason } as const;
+}
 
-/**
- * Prepare location data for a shared copy:
- * 1) Requires explicit user location consent.
- * 2) Excludes coordinates for protected or unknown-protection species.
- * 3) Converts valid device coordinates into coarse 0.1-degree grid coordinates.
- */
-export function prepareSharedLocation(input: SharedLocationInput): SharedLocationResult {
-  if (!hasLocationConsent(input.consent)) {
-    return { included: false, grid: null, gridLabel: null, reason: 'no-consent' };
-  }
-  if (input.protection === 'unknown' || isProtectedSpecies(input)) {
-    return { included: false, grid: null, gridLabel: null, reason: 'protected' };
-  }
-  if (!input.place) {
-    return { included: false, grid: null, gridLabel: null, reason: 'no-place' };
-  }
-  const grid = toSharedGrid(input.place);
-  if (!grid) {
-    return { included: false, grid: null, gridLabel: null, reason: 'invalid-place' };
-  }
-  return {
-    included: true,
-    grid,
-    gridLabel: formatGridLabel(grid),
-    reason: 'grid',
-  };
+export type PhotoFix = { ticket: number; place: Place; consentAt: string };
+
+/** Neither a late callback nor an old fix may be reused for a replacement photo. */
+export function placeForPhoto(fix: PhotoFix | null, ticket: number, consent: LocationConsent | null) {
+  return fix && fix.ticket === ticket && hasLocationConsent(consent) && fix.consentAt === consent.at
+    ? fix.place : null;
 }
