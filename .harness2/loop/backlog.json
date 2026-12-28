@@ -41,7 +41,7 @@
     },
     {
       "id": "IDEA-7af148bb",
-      "status": "parked",
+      "status": "done",
       "source": "user",
       "area": "yearbook",
       "text": "관찰 위치(GPS) 동의, 공유본은 격자 좌표, 보호종은 좌표 제외 (계획 Y5)",
@@ -50,9 +50,9 @@
         "src/components/almanac/Capture.tsx",
         "src/lib/location-consent.ts"
       ],
-      "why": "12-26 #41 보류. 검수 반영은 IDEA-7ceba985가 이어 받음",
+      "why": "#41",
       "addedAt": "2026-12-25T18:13:34.466Z",
-      "updatedAt": "2026-12-26T16:55:12.434Z",
+      "updatedAt": "2026-12-28T13:41:27.234Z",
       "pr": null,
       "conflicts": [],
       "ux": 1
