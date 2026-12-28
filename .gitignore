@@ -8,6 +8,9 @@ playwright-report/
 .DS_Store
 
 # Native build outputs and local gateway ledger
+ios/NatureLens/Web/
+ios/DerivedData/
+ios/build/
 src-tauri/target/
 src-tauri/gen/schemas/
 src-tauri/gen/android/.gradle/
