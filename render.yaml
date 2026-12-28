@@ -18,7 +18,7 @@ services:
       - key: IDENTIFY_LEDGER_BACKEND
         value: supabase
       - key: IDENTIFY_ALLOWED_ORIGINS
-        value: https://nature-lens-mvp.pages.dev
+        value: https://nature-lens-mvp.pages.dev,https://nature-lens.light-one.workers.dev
       - key: IDENTIFY_POLICY_URL
         value: https://nature-lens-mvp.pages.dev/identification-policy.html
       - key: SUPABASE_URL
