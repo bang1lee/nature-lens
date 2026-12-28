@@ -2,7 +2,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Images, LockKeyhole, Check, Users, ArrowRight, ScanLine, MapPin } from 'lucide-react';
 import { autoPick, readPlaces, rememberPlace } from '@/lib/yearbook/subject-places';
-import type { Place, Suggestion } from '@/lib/yearbook/same-tree';
+import type { Suggestion } from '@/lib/yearbook/same-tree';
+import {
+  hasLocationConsent,
+  isProtectedSpecies,
+  locateOnceWithConsent,
+  placeForPhoto,
+  type PhotoFix,
+  readLocationConsent,
+  type LocationConsent,
+} from '@/lib/location-consent';
 import { GhostCamera } from './GhostCamera';
 import { isoKorea, validDay, phases, type Phase, type Moment } from '@/lib/almanac';
 import { change, identity } from './network';
@@ -28,18 +37,6 @@ import {
   type Controls,
 } from './common';
 
-/** One location fix for this capture, or null. Stays on the device. */
-function locateOnce(timeoutMs = 8000): Promise<Place | null> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), timeoutMs + 500);
-    navigator.geolocation.getCurrentPosition(
-      (p) => { clearTimeout(timer); resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracyM: p.coords.accuracy }); },
-      () => { clearTimeout(timer); resolve(null); },
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
-    );
-  });
-}
 function localStore() {
   try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
 }
@@ -54,9 +51,14 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
   const [selected, setSelected] = useState(tree || choices[0]?.id || '');
   // Same tree, picked by itself from where this photo was taken (plan Y3). The person can still change it.
   const touched = useRef(Boolean(tree));
-  const [here, setHere] = useState<Place | null>(null);
+  const locateAbort = useRef<AbortController | null>(null);
+  const [fix, setFix] = useState<PhotoFix | null>(null);
   const [near, setNear] = useState<Suggestion | null>(null);
   const chosen = choices.find((t) => t.id === selected);
+  useEffect(() => () => {
+    index.current++;
+    locateAbort.current?.abort();
+  }, []);
   const [newName, setNewName] = useState('');
   const [date, setDate] = useState(isoKorea());
   const [phase, setPhase] = useState<Phase>('잎');
@@ -86,20 +88,40 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
     if (!file) return;
     await takePhoto(file);
   }
+  function detectPlace(consent: LocationConsent | null, ticket: number) {
+    if (!hasLocationConsent(consent)) return;
+    locateAbort.current?.abort();
+    const abort = new AbortController();
+    locateAbort.current = abort;
+    void locateOnceWithConsent(consent, { signal: abort.signal })
+      .then((place) => {
+        if (abort.signal.aborted || ticket !== index.current || !place) return;
+        if (readLocationConsent(localStore())?.at !== consent.at) return;
+        setFix({ ticket, place, consentAt: consent.at });
+        if (choices.length) {
+          const top = autoPick(place, choices, readPlaces(localStore()));
+          if (top && !touched.current) {
+            setSelected(top.id);
+            setNear(top);
+          }
+        }
+      })
+      .catch(() => {});
+  }
   async function takePhoto(file: File) {
     const ticket = ++index.current;
+    locateAbort.current?.abort();
+    setFix(null);
+    setNear(null);
+    if (!touched.current) setSelected(choices[0]?.id || '');
     setReading(true);
     task.setError('');
     try {
       const next = await compressed(file);
       if (ticket === index.current) setPhoto(next);
-      if (ticket === index.current && choices.length) {
-        void locateOnce().then((place) => {
-          if (ticket !== index.current || !place) return;
-          setHere(place);
-          const top = autoPick(place, choices, readPlaces(localStore()));
-          if (top && !touched.current) { setSelected(top.id); setNear(top); }
-        });
+      const consent = readLocationConsent(localStore());
+      if (ticket === index.current && hasLocationConsent(consent)) {
+        detectPlace(consent, ticket);
       }
     } catch (e) {
       if (ticket === index.current)
@@ -137,7 +159,10 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
       ...(active ? { origin: active.info.id } : {}),
     };
     await saveHere(row, photo);
-    if (here) rememberPlace(localStore(), row.tree, here);
+    const here = placeForPhoto(fix, index.current, readLocationConsent(localStore()));
+    if (here && !isProtectedSpecies({ name: label, hint: chosen?.hint })) {
+      rememberPlace(localStore(), row.tree, here);
+    }
     await c.reloadLocal();
     c.visit('mine', date);
     c.show({ kind: 'saved', entry: row });
@@ -375,6 +400,7 @@ export function Share({ c, entry }: { c: Controls; entry: Personal }) {
   const [monthly, setMonthly] = useState(false);
   const [annual, setAnnual] = useState(false);
   const task = useTask();
+  const selectedSubject = room.subjects.find((t) => t.id === tree);
   async function share() {
     if (!tree || !safe) throw Error('같은 대상을 고르고 인물·개인정보가 없는지 확인해 주세요.');
     const id = await submission(entry.id, room.info.id, room.info.actor, true);
@@ -428,10 +454,10 @@ export function Share({ c, entry }: { c: Controls; entry: Personal }) {
       </label>
       {tree && (
         <p className="yb-small">
-          {room.subjects.find((t) => t.id === tree)?.hint ||
-            '같은 종류여도 다른 나무라면 따로 기록해 주세요.'}
+          {selectedSubject?.hint || '같은 종류여도 다른 나무라면 따로 기록해 주세요.'}
         </p>
       )}
+      <p className="yb-small">사진과 관찰 기록을 공유해요. 위치 좌표는 보내지 않아요.</p>
       <Toggle disabled={task.busy} on={safe} toggle={() => setSafe(!safe)}>
         내가 찍은 사진이며 사람, 개인정보와 민감한 위치가 없어요.
       </Toggle>
