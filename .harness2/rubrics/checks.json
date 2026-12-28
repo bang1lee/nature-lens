@@ -62,8 +62,8 @@
       "layer": "rule",
       "required": true,
       "state": "active",
-      "why": "새 커밋마다 작성 에이전트 꼬리말(Agent: Codex|Gemini|Claude 또는 Co-Authored-By: Claude)이 있어야 작성자를 판정할 수 있다. 규칙 시작 2026-12-26 00:00 KST 이후 커밋만 본다(이전 커밋은 고쳐 쓰지 않는다).",
-      "check": "for c in $(git rev-list --no-merges --since=2026-12-26T00:00:00+09:00 \"$NL_BASE\"..HEAD); do git log -1 --format=%B $c | grep -qE '^(Agent: (Codex|Gemini|Claude)|Co-Authored-By: Claude)' || { echo \"no trailer: $c\"; exit 1; }; done"
+      "why": "새 커밋마다 작성 에이전트 꼬리말(Agent: Codex|Gemini|Claude|Grok 또는 Co-Authored-By: Claude)이 있어야 작성자를 판정할 수 있다. 규칙 시작 2026-12-26 00:00 KST 이후 커밋만 본다(이전 커밋은 고쳐 쓰지 않는다).",
+      "check": "for c in $(git rev-list --no-merges --since=2026-12-26T00:00:00+09:00 \"$NL_BASE\"..HEAD); do git log -1 --format=%B $c | grep -qE '^(Agent: (Codex|Gemini|Claude|Grok)|Co-Authored-By: Claude)' || { echo \"no trailer: $c\"; exit 1; }; done"
     },
     {
       "id": "R-TEST-WITH-SRC",

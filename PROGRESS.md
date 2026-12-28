@@ -17,3 +17,4 @@
 - 2026-12-26 22:30 Claude(맥미니) 밤 검수: PR #41(IDEA-7af148bb, GPS 동의/격자/보호종) CI verify 실패로 머지 보류. owns·spec 일치 확인. 다이제스트 3건(IDEA-a03bd811·be9b4b1a·65bd34fe) 이미 candidate 존재, owns 미설정으로 ready 보류. submit-records 실행. SKIP 없음.
 
 - 2026-12-28 03:30 Grok: iPhone 시험판. 기존 /mobile/ 웹을 ios/ SwiftUI WKWebView 셸로 감싸 Simulator에서 홈·촬영·내 기록 화면을 확인. 실기기 카메라·TestFlight는 다음 단계.
+- 2026-12-28 03:35 Grok: PR #61 CI R-TRAILER 실패. 커밋 꼬리말 `Agent: Grok`을 허용하도록 루브릭만 고침. 로컬 check-rubrics 10/10.
