@@ -18,8 +18,27 @@ export type ClassifiedIdentificationError = {
 
 export function classifyIdentificationError(error: unknown): ClassifiedIdentificationError {
   if (error instanceof Error) {
-    if (error.name === 'TimeoutError') {
+    if (error.name === 'TimeoutError' || error.name === 'SlowServerError') {
       return { reason: 'timeout', outcome: 'timeout', message: FETCH_TIMEOUT_GUIDANCE_MESSAGE };
+    }
+    const status = 'status' in error && typeof (error as { status?: unknown }).status === 'number'
+      ? (error as { status: number }).status
+      : null;
+    if (status === 401) {
+      return {
+        reason: 'unauthorized',
+        outcome: 'unavailable',
+        message: '식별 연결을 확인하지 못했어요. 다시 시도해 주세요.',
+      };
+    }
+    if (status === 403) {
+      return { reason: 'unauthorized', outcome: 'unavailable', message: error.message };
+    }
+    if (status === 429) {
+      return { reason: 'quota', outcome: 'unavailable', message: error.message };
+    }
+    if (status === 503) {
+      return { reason: 'not_configured', outcome: 'unavailable', message: error.message };
     }
     if (error.message.includes('로그인')) {
       return {

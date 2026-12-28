@@ -1,10 +1,23 @@
-import { identificationEndpoint, SlowServerError } from '../ai/client';
+import { identificationEndpoint, IdentificationHttpError, SlowServerError } from '../ai/client';
 
 /**
  * The free identification server sleeps when idle and takes ~30-60 s to wake.
  * While waking it answers without CORS headers, so the browser reports a bare
  * network TypeError. These helpers wake it early and retry a few times.
  */
+
+function getHttpStatus(error: unknown): number | null {
+  if (error instanceof IdentificationHttpError) return error.status;
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === 'number' && Number.isFinite(status)) return status;
+  }
+  return null;
+}
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
 
 /** Fire-and-forget wake-up. Hits only /health; sends no photo and no personal data. */
 export function wakeIdentificationServer(fetcher: typeof fetch = fetch, endpoint: string | null = identificationEndpoint): void {
@@ -18,13 +31,46 @@ export function wakeIdentificationServer(fetcher: typeof fetch = fetch, endpoint
 
 /**
  * A failure that means "the server is asleep or still waking":
- * - a bare network TypeError (the waking server answers without CORS headers), or
+ * - a bare network TypeError while online (the waking server answers without CORS headers), or
  * - the identification request's own deadline (SlowServerError), because a sleeping server
  *   often holds the request open past the deadline instead of failing fast (seen live 12-27).
- * A cancel by the person, or another step's deadline such as sign-in, is never a waking error.
+ * Real HTTP responses (such as 403 origin-denied or 429 rate/quota limit), offline devices,
+ * a cancel by the person, or another step's deadline such as sign-in are never waking errors.
  */
 export function isWakingError(error: unknown): boolean {
-  return error instanceof TypeError || error instanceof SlowServerError;
+  if (getHttpStatus(error) !== null) return false;
+  if (error instanceof TypeError) return !isBrowserOffline();
+  return error instanceof SlowServerError;
+}
+
+/** Map an identification failure to a concise Korean user message (never "waking" for 403/429). */
+export function formatIdentifyError(error: unknown): string {
+  const status = getHttpStatus(error);
+  if (status === 403) {
+    return error instanceof Error && error.message.trim()
+      ? error.message
+      : '이 주소에서는 식별 서버 접근이 허용되지 않았어요.';
+  }
+  if (status === 429) {
+    return error instanceof Error && error.message.trim()
+      ? error.message
+      : '오늘의 이름 찾기 한도에 도달했어요. 잠시 뒤 다시 시도해 주세요.';
+  }
+  if (
+    (error instanceof DOMException && error.name === 'TimeoutError') ||
+    error instanceof SlowServerError ||
+    (error instanceof Error && error.name === 'SlowServerError')
+  ) {
+    return '연결 시간이 초과됐어요. 사진은 그대로 두었으니 잠시 후 다시 시도해 주세요.';
+  }
+  if (error instanceof TypeError) {
+    if (isBrowserOffline()) {
+      return '인터넷 연결이 끊겨 있어요. 연결을 확인한 뒤 다시 시도해 주세요.';
+    }
+    return '식별 서버에 연결하지 못했어요. 이 주소의 접근이 허용되지 않았거나 서버가 아직 응답하지 않을 수 있어요.';
+  }
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return '식별 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 }
 
 export const WAKE_RETRY_DELAYS_MS = [8_000, 15_000, 20_000] as const;

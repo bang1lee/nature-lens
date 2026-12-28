@@ -5,7 +5,7 @@ import { Aperture, Camera, Clock, ImagePlus, LoaderCircle, Smile, Sparkles, User
 import { browserStore, readStartConsent, saveStartConsent, transmissionFromStart, type StartConsent, type StartConsentWho } from '@/lib/consent/start';
 import { preparePhoto } from '@/lib/image';
 import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
-import { wakeIdentificationServer, withWakeRetry } from '@/lib/lens/identify-retry';
+import { formatIdentifyError, wakeIdentificationServer, withWakeRetry } from '@/lib/lens/identify-retry';
 import type { LensIdentifyResponse } from '@/lib/lens/contract';
 import { identifyPlantPhotoLocalDemo } from '@/lib/lens/demo-fallback';
 
@@ -168,11 +168,7 @@ export default function CameraFlow({
       onIdentified({ photoDataUrl: previewPhoto, result });
     } catch (e) {
       if (!attempt.signal.aborted) {
-        if ((e instanceof DOMException && e.name === 'TimeoutError') || (e instanceof Error && e.name === 'SlowServerError')) {
-          setError('연결 시간이 초과됐어요. 사진은 그대로 두었으니 잠시 후 다시 시도해 주세요.');
-        } else {
-          setError(e instanceof Error && !(e instanceof TypeError) ? e.message : '식별 서버가 아직 응답하지 않아요. 사진은 그대로 두었으니 잠시 뒤 다시 눌러 주세요.');
-        }
+        setError(formatIdentifyError(e));
       }
     } finally {
       lockRef.current = false;

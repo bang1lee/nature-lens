@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isWakingError, sleep, wakeIdentificationServer, withWakeRetry } from '../src/lib/lens/identify-retry';
-import { requestIdentification, SlowServerError } from '../src/lib/ai/client';
+import { formatIdentifyError, isWakingError, sleep, wakeIdentificationServer, withWakeRetry } from '../src/lib/lens/identify-retry';
+import { IdentificationHttpError, requestIdentification, SlowServerError } from '../src/lib/ai/client';
+import { classifyIdentificationError } from '../src/lib/ai/telemetry';
 
 describe('identify cold-start retry', () => {
   it('retries a sleeping server and then succeeds', async () => {
@@ -88,6 +89,87 @@ describe('identify cold-start retry', () => {
       await expect(run).resolves.toBe('ok');
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('never treats HTTP 403 origin-denied as a waking server and returns access-denied guidance', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'origin-denied' }), { status: 403 }));
+    const waking = vi.fn();
+    const payload = {
+      requestId: '00000000-0000-4000-8000-000000000001',
+      observationId: 'obs-403',
+      taxonGroup: 'plant',
+      photo: 'data:image/jpeg;base64,AAAA',
+      transmissionConsent: true,
+      noPeople: true,
+    };
+    const caught = await withWakeRetry(
+      () => requestIdentification('https://id.example.org', 't', payload, new AbortController().signal, fetcher as unknown as typeof fetch),
+      new AbortController().signal,
+      waking,
+      [1, 1],
+      { slowAfterMs: 0 },
+    ).catch((e) => e);
+
+    expect(caught).toBeInstanceOf(IdentificationHttpError);
+    expect((caught as IdentificationHttpError).status).toBe(403);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(waking).not.toHaveBeenCalled();
+    expect(isWakingError(caught)).toBe(false);
+    const guidance = formatIdentifyError(caught);
+    expect(guidance).toContain('허용되지 않았어요');
+    expect(guidance).not.toContain('깨우는 중');
+    expect(classifyIdentificationError(caught)).toMatchObject({ reason: 'unauthorized', outcome: 'unavailable' });
+  });
+
+  it('never treats HTTP 429 rate/quota limit as a waking server and returns limit guidance', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'quota-exceeded' }), { status: 429 }));
+    const waking = vi.fn();
+    const payload = {
+      requestId: '00000000-0000-4000-8000-000000000002',
+      observationId: 'obs-429',
+      taxonGroup: 'plant',
+      photo: 'data:image/jpeg;base64,AAAA',
+      transmissionConsent: true,
+      noPeople: true,
+    };
+    const caught = await withWakeRetry(
+      () => requestIdentification('https://id.example.org', 't', payload, new AbortController().signal, fetcher as unknown as typeof fetch),
+      new AbortController().signal,
+      waking,
+      [1, 1],
+      { slowAfterMs: 0 },
+    ).catch((e) => e);
+
+    expect(caught).toBeInstanceOf(IdentificationHttpError);
+    expect((caught as IdentificationHttpError).status).toBe(429);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(waking).not.toHaveBeenCalled();
+    expect(isWakingError(caught)).toBe(false);
+    const guidance = formatIdentifyError(caught);
+    expect(guidance).toContain('한도');
+    expect(guidance).not.toContain('깨우는 중');
+    expect(classifyIdentificationError(caught)).toMatchObject({ reason: 'quota', outcome: 'unavailable' });
+  });
+
+  it('never retries generic 403/429 status errors or offline TypeErrors and explains unallowed-origin TypeError fallbacks', () => {
+    const err403 = Object.assign(new Error(''), { status: 403 });
+    const err429 = Object.assign(new Error(''), { status: 429 });
+    expect(isWakingError(err403)).toBe(false);
+    expect(isWakingError(err429)).toBe(false);
+    expect(formatIdentifyError(err403)).toContain('허용되지 않았어요');
+    expect(formatIdentifyError(err429)).toContain('한도');
+
+    const networkErr = new TypeError('Failed to fetch');
+    expect(formatIdentifyError(networkErr)).toContain('허용되지 않았거나');
+
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+    try {
+      expect(isWakingError(networkErr)).toBe(false);
+      expect(formatIdentifyError(networkErr)).toContain('인터넷 연결이 끊겨');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { value: originalNavigator, configurable: true });
     }
   });
 });
