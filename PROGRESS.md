@@ -18,3 +18,4 @@
 
 - 2026-12-28 03:30 Grok: iPhone 시험판. 기존 /mobile/ 웹을 ios/ SwiftUI WKWebView 셸로 감싸 Simulator에서 홈·촬영·내 기록 화면을 확인. 실기기 카메라·TestFlight는 다음 단계.
 - 2026-12-28 03:35 Grok: PR #61 CI R-TRAILER 실패. 커밋 꼬리말 `Agent: Grok`을 허용하도록 루브릭만 고침. 로컬 check-rubrics 10/10.
+- 2026-12-28 Grok: 식별 게이트웨이 Edge 이전 초안. `identify-gateway` 함수와 계약 시험을 추가. 배포·운영 프로젝트 변경은 하지 않음.
