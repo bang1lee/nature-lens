@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Images, LockKeyhole, Check, Users, ArrowRight, ScanLine, MapPin } from 'lucide-react';
 import { autoPick, readPlaces, rememberPlace } from '@/lib/yearbook/subject-places';
 import type { Place, Suggestion } from '@/lib/yearbook/same-tree';
+import {
+  hasLocationConsent,
+  isProtectedSpecies,
+  locateOnceWithConsent,
+  readEffectiveLocationConsent,
+} from '@/lib/location-consent';
 import { GhostCamera } from './GhostCamera';
 import { isoKorea, validDay, phases, type Phase, type Moment } from '@/lib/almanac';
 import { change, identity } from './network';
@@ -28,18 +34,6 @@ import {
   type Controls,
 } from './common';
 
-/** One location fix for this capture, or null. Stays on the device. */
-function locateOnce(timeoutMs = 8000): Promise<Place | null> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), timeoutMs + 500);
-    navigator.geolocation.getCurrentPosition(
-      (p) => { clearTimeout(timer); resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracyM: p.coords.accuracy }); },
-      () => { clearTimeout(timer); resolve(null); },
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
-    );
-  });
-}
 function localStore() {
   try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
 }
@@ -65,6 +59,8 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
   const [photo, setPhoto] = useState('');
   const [reading, setReading] = useState(false);
   const index = useRef(0);
+  const geoAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => geoAbort.current?.abort(), []);
   const camera = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const task = useTask();
@@ -93,13 +89,19 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
     try {
       const next = await compressed(file);
       if (ticket === index.current) setPhoto(next);
-      if (ticket === index.current && choices.length) {
-        void locateOnce().then((place) => {
-          if (ticket !== index.current || !place) return;
-          setHere(place);
-          const top = autoPick(place, choices, readPlaces(localStore()));
-          if (top && !touched.current) { setSelected(top.id); setNear(top); }
-        });
+      const locationConsent = readEffectiveLocationConsent(localStore());
+      if (ticket === index.current && choices.length && hasLocationConsent(locationConsent)) {
+        geoAbort.current?.abort();
+        const abort = new AbortController();
+        geoAbort.current = abort;
+        void locateOnceWithConsent(locationConsent, { signal: abort.signal })
+          .then((place) => {
+            if (ticket !== index.current || abort.signal.aborted || !place) return;
+            setHere(place);
+            const top = autoPick(place, choices, readPlaces(localStore()));
+            if (top && !touched.current) { setSelected(top.id); setNear(top); }
+          })
+          .catch(() => {});
       }
     } catch (e) {
       if (ticket === index.current)
@@ -137,7 +139,9 @@ export function Capture({ c, group, tree }: { c: Controls; group: boolean; tree?
       ...(active ? { origin: active.info.id } : {}),
     };
     await saveHere(row, photo);
-    if (here) rememberPlace(localStore(), row.tree, here);
+    if (here && hasLocationConsent(readEffectiveLocationConsent(localStore())) && !isProtectedSpecies(label)) {
+      rememberPlace(localStore(), row.tree, here);
+    }
     await c.reloadLocal();
     c.visit('mine', date);
     c.show({ kind: 'saved', entry: row });
@@ -375,6 +379,8 @@ export function Share({ c, entry }: { c: Controls; entry: Personal }) {
   const [monthly, setMonthly] = useState(false);
   const [annual, setAnnual] = useState(false);
   const task = useTask();
+  const targetName = room.subjects.find((t) => t.id === tree)?.name || entry.label;
+  const protectedTarget = isProtectedSpecies(targetName);
   async function share() {
     if (!tree || !safe) throw Error('같은 대상을 고르고 인물·개인정보가 없는지 확인해 주세요.');
     const id = await submission(entry.id, room.info.id, room.info.actor, true);
@@ -412,8 +418,8 @@ export function Share({ c, entry }: { c: Controls; entry: Personal }) {
     <Dialog title="보낼 내용 확인" close={() => c.show(null)} locked={task.busy}>
       <Evidence entry={entry} c={c} />
       <p>
-        <strong>{room.info.name}</strong> 모임원에게 이 사진과 글, 날짜와 별명({room.info.alias})을 보냅니다.
-        다른 사진은 보내지 않아요.
+        <strong>{room.info.name}</strong> 모임원에게 이 사진과 글, 날짜와 별명({room.info.alias})만 보냅니다.
+        다른 사진과 위치 좌표는 보내지 않아요.{protectedTarget ? ' 보호종이라 글에도 위치를 적지 마세요.' : ''}
       </p>
       <label>
         모임에서 같은 관찰 대상 선택
