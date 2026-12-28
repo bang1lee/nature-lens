@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Aperture, Camera, Clock, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } from 'lucide-react';
+import { Aperture, Camera, Clock, ImagePlus, LoaderCircle, MapPin, Smile, Sparkles, Users, X } from 'lucide-react';
 import { browserStore, readStartConsent, saveStartConsent, transmissionFromStart, type StartConsent, type StartConsentWho } from '@/lib/consent/start';
+import { saveLocationConsent } from '@/lib/location-consent';
 import { preparePhoto } from '@/lib/image';
 import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
 import { wakeIdentificationServer, withWakeRetry } from '@/lib/lens/identify-retry';
@@ -135,7 +136,9 @@ export default function CameraFlow({
   }, [liveStream, previewPhoto]);
 
   function startAndFind(who: StartConsentWho) {
-    const record = saveStartConsent(browserStore(), who);
+    const store = browserStore();
+    const record = saveStartConsent(store, who);
+    saveLocationConsent(store, who, record.at);
     setStartConsent(record);
     void submitPhoto(record);
   }
@@ -323,6 +326,7 @@ export default function CameraFlow({
                   <li><Sparkles size={18} aria-hidden="true" /><span>사진을 보내 이름을 찾아요</span></li>
                   <li><Users size={18} aria-hidden="true" /><span>남긴 기록은 뉴리프에서 함께 봐요</span></li>
                   <li><Smile size={18} aria-hidden="true" /><span>사람 얼굴은 찍지 않아요</span></li>
+                  <li><MapPin size={18} aria-hidden="true" /><span>위치는 같은 나무 찾기에만 쓰고 보호종은 빼요</span></li>
                 </ul>
                 <button type="button" className="nl2-btn-key" disabled={scanning} onClick={() => startAndFind('self')}>시작하고 식물 찾기 · 만 14세 이상</button>
                 <button type="button" className="nl2-btn-secondary" disabled={scanning} onClick={() => startAndFind('guardian')}>만 14세 미만 · 보호자와 함께 시작</button>
