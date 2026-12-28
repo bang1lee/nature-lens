@@ -23,6 +23,7 @@
     "native:android:init": "tauri android init",
     "native:android:dev": "tauri android dev",
     "native:android:build": "tauri android build",
+    "native:ios:web": "npm run native:web:build && bash ios/scripts/copy-web.sh",
     "test:app": "playwright test -c app.playwright.config.ts",
     "test:cloud-auth": "playwright test -c tests/cloud-auth.playwright.config.ts",
     "identify:preflight": "node scripts/identify-preflight.mjs",
