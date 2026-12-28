@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { openRecordDetails } from './capture-helpers';
+import { openRecordDetails, gotoReady } from './capture-helpers';
 
 test('a visitor keeps separate angle photos, notes, corrected light and a seasonal wish after reopening', async ({
   page,
 }) => {
-  await page.goto('/embed/');
+  await gotoReady(page, '/embed/');
   await page.getByRole('button', { name: /^사진으로 관찰하기/ }).click();
   await page.getByLabel('앨범 사진 선택').setInputFiles('public/icon-192.png');
   await openRecordDetails(page);
@@ -44,7 +44,7 @@ test('a visitor keeps separate angle photos, notes, corrected light and a season
 });
 
 test('the season calendar filters source-backed events by month and adds a mission only once', async ({ page }) => {
-  await page.goto('/board/');
+  await gotoReady(page, '/board/');
   await page.getByRole('button', { name: '저널', exact: true }).click();
   await page.getByRole('combobox', { name: '계절', exact: true }).selectOption('가을');
   const month = page.getByRole('combobox', { name: '관찰 시기', exact: true });
