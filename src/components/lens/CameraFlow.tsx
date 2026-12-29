@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Aperture, Camera, Clock, ImagePlus, LoaderCircle, Smile, Sparkles, Users, X } from 'lucide-react';
+import { Aperture, Camera, Clock, ImagePlus, LoaderCircle, MapPin, Smile, Sparkles, Users, X } from 'lucide-react';
 import { browserStore, readStartConsent, saveStartConsent, transmissionFromStart, type StartConsent, type StartConsentWho } from '@/lib/consent/start';
+import { saveLocationConsent } from '@/lib/location-consent';
 import { preparePhoto } from '@/lib/image';
 import { identifyWithMobilePlantService, mobilePlantIdentificationReady } from '@/lib/lens/mobile-identification';
 import { wakeIdentificationServer, withWakeRetry } from '@/lib/lens/identify-retry';
@@ -136,6 +137,7 @@ export default function CameraFlow({
 
   function startAndFind(who: StartConsentWho) {
     const record = saveStartConsent(browserStore(), who);
+    saveLocationConsent(browserStore(), record.at);
     setStartConsent(record);
     void submitPhoto(record);
   }
@@ -261,7 +263,7 @@ export default function CameraFlow({
 
       {!introSeen && (
         <div className="nl2-intro-banner" role="note">
-          <span>사람·개인정보가 없는 식물 사진만 사용해요. 위치 정보(EXIF)는 자동 제거됩니다.</span>
+          <span>사람·개인정보가 없는 식물 사진만 사용해요.</span>
           <button type="button" onClick={onDismissIntro} aria-label="안내 닫기">
             확인
           </button>
@@ -323,6 +325,7 @@ export default function CameraFlow({
                   <li><Sparkles size={18} aria-hidden="true" /><span>사진을 보내 이름을 찾아요</span></li>
                   <li><Users size={18} aria-hidden="true" /><span>남긴 기록은 뉴리프에서 함께 봐요</span></li>
                   <li><Smile size={18} aria-hidden="true" /><span>사람 얼굴은 찍지 않아요</span></li>
+                  <li><MapPin size={18} aria-hidden="true" /><span>시작하면 이 기기에서만 같은 나무 추천에 위치를 쓰는 데 동의해요</span></li>
                 </ul>
                 <button type="button" className="nl2-btn-key" disabled={scanning} onClick={() => startAndFind('self')}>시작하고 식물 찾기 · 만 14세 이상</button>
                 <button type="button" className="nl2-btn-secondary" disabled={scanning} onClick={() => startAndFind('guardian')}>만 14세 미만 · 보호자와 함께 시작</button>
