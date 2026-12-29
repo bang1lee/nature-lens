@@ -311,7 +311,7 @@
     },
     {
       "id": "IDEA-017e98d0",
-      "status": "ready",
+      "status": "done",
       "source": "user",
       "area": "lens",
       "text": "화면 단순화 점검: 렌즈·도감·캠프 화면의 선택지와 글을 줄이고 아이콘·이미지·다이어그램으로 바꿀 곳 목록(simple-by-default)",
@@ -321,9 +321,9 @@
         "src/components/camp/**",
         "docs/agents/simple-ui-audit.md"
       ],
-      "why": "simple-by-default@1",
+      "why": "#54",
       "addedAt": "2026-12-25T18:35:47.437Z",
-      "updatedAt": "2026-12-26T17:05:00Z",
+      "updatedAt": "2026-12-29T13:41:47.500Z",
       "pr": null,
       "conflicts": [],
       "ux": 3
@@ -683,6 +683,55 @@
       "pr": null,
       "conflicts": [],
       "ux": 3
+    },
+    {
+      "id": "IDEA-c571ba83",
+      "status": "ready",
+      "source": "research",
+      "area": null,
+      "text": "결과 화면 맨 위에 \"만지거나 먹으면 위험\" 표시를 독성 식물일 때만 아이콘 하나로 (캠프 아이들 안전, PictureThis 독성 경고)",
+      "spec": null,
+      "owns": [
+        "src/components/lens/PlantResultView.tsx",
+        "src/components/lens/SpeciesDeepDive.tsx",
+        "tests/e2e/lens-simple-flow.spec.ts"
+      ],
+      "why": "작은 아이콘 하나, src 소유 파일 명확, 비용·화면 큰 변경 없음",
+      "addedAt": "2026-12-29T13:41:38.280Z",
+      "updatedAt": "2026-12-29T13:41:53.589Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
+    },
+    {
+      "id": "IDEA-6fdf66b9",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "한 해 도감에서 같은 나무를 등록하면 다음 계절(꽃·잎·단풍·겨울눈)에 \"그 나무 다시 보러 가기\" 알림 한 번 → 두 번째 관찰 40% 지표로 검사 (PictureThis 돌보기 알림의 야외판)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-29T13:41:42.346Z",
+      "updatedAt": "2026-12-29T13:41:42.346Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 2
+    },
+    {
+      "id": "IDEA-4e79c5a8",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "배포·외부 전송·삭제 명령을 실행 전에 검사하는 고정 스크립트(허용 목록) 하나를 워커 실행 경로에 두고, 에이전트가 수정 못 하게 저장소 보호 경로에 두기",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-29T13:41:45.722Z",
+      "updatedAt": "2026-12-29T13:41:45.722Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
     }
   ]
 }
