@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookmarkCheck, Camera, CloudUpload, Edit3, LoaderCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookmarkCheck, Camera, CloudUpload, Edit3, LoaderCircle, ShieldAlert, Trash2 } from 'lucide-react';
 import { fetchSpeciesGuide } from '@/lib/lens/client';
 import { matchExactGuide } from '@/lib/lens/species-catalog';
 import { closestCandidateLine, shouldHoldSpeciesName, UNCERTAIN_TITLE } from '@/lib/lens/candidate-strength';
 import type { LensCandidate, SpeciesGuide, VaultRecord } from '@/lib/lens/contract';
 import type { ActiveLensSession } from '@/lib/lens/session';
-import SpeciesDeepDive from './SpeciesDeepDive';
+import SpeciesDeepDive, { isToxicSpecies } from './SpeciesDeepDive';
 import { TaxonDetails, useTaxonInfo } from '../mobile/TaxonCard';
 import SpeciesProfile from '../mobile/SpeciesProfile';
 import { getSpeciesProfile } from '@/lib/species-profiles';
@@ -123,6 +123,7 @@ export default function PlantResultView({
   const familyName = holdName ? '이름 후보' : activeGuide?.familyKorean || '야외 식물';
   const photoSrc = record ? record.photoUrl : draft?.photoDataUrl || '';
   const isReadOnlyGuide = Boolean(!record && draft?.readOnlyGuide);
+  const isToxic = !holdName && isToxicSpecies(activeGuide?.scientificName || currentCandidate.scientificName);
 
   async function selectCandidate(index: number) {
     const chosen = candidates[index];
@@ -179,6 +180,27 @@ export default function PlantResultView({
 
   return (
     <section className="nl2-result" aria-label="식물 식별 및 심층 도감">
+      {isToxic && (
+        <div
+          className="nl2-toxic-banner"
+          role="note"
+          data-testid="toxic-plant-warning"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '10px 16px',
+            background: '#8f1d14',
+            color: '#ffffff',
+            fontSize: 13,
+            fontWeight: 700,
+            borderBottom: '1px solid rgba(255, 180, 172, 0.4)',
+          }}
+        >
+          <ShieldAlert size={16} aria-hidden="true" />
+          <span>만지거나 먹으면 위험</span>
+        </div>
+      )}
       <div className="nl2-hero-card">
         <VaultImage
           className="nl2-hero-photo"

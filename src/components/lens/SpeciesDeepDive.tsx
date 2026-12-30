@@ -41,6 +41,61 @@ const HABITAT_LABELS: Record<SpeciesGuide['growingBasics']['habitatType'], strin
   both: '야외 및 화분 모두 가능',
 };
 
+/**
+ * Exact species binomials with documented contact-irritant or ingestion toxicity
+ * (sources: NC State Extension Gardener Plant Toolbox https://plants.ces.ncsu.edu/,
+ * NIBR https://species.nibr.go.kr/, NIFDS https://www.nifds.go.kr/).
+ * Scope: curated subset of common camp/wild/house toxic species; absence does not imply safety.
+ * Matches exact species binomial only (never genus-only).
+ */
+const TOXIC_PLANT_SPECIES = new Set<string>([
+  // Araceae (insoluble calcium oxalate crystals in sap/leaves)
+  'monstera deliciosa',
+  'monstera adansonii',
+  'epipremnum aureum',
+  'dieffenbachia seguine',
+  'arisaema amurense',
+  'arisaema ringens',
+  'spathiphyllum wallisii',
+  'zantedeschia aethiopica',
+  // Anacardiaceae (urushiol contact dermatitis)
+  'toxicodendron vernicifluum',
+  'toxicodendron trichocarpum',
+  'toxicodendron succedaneum',
+  // Ericaceae (grayanotoxin; excludes Rhododendron mucronulatum)
+  'rhododendron schlippenbachii',
+  'rhododendron yedoense',
+  'rhododendron indicum',
+  'rhododendron simsii',
+  // Other documented camp/wild/garden toxic plants
+  'phytolacca americana',
+  'phytolacca esculenta',
+  'nerium oleander',
+  'ricinus communis',
+  'datura stramonium',
+  'aconitum jaluense',
+  'veratrum patulum',
+  'cicuta virosa',
+  'chelidonium majus',
+  'convallaria keiskei',
+  'convallaria majalis',
+  'lycoris radiata',
+  'taxus cuspidata',
+  'euphorbia helioscopia',
+  'euphorbia jolkinii',
+  'digitalis purpurea',
+  'colchicum autumnale',
+]);
+
+export function isToxicSpecies(scientificName?: string | null): boolean {
+  if (!scientificName) return false;
+  const normalized = scientificName.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!normalized) return false;
+  if (TOXIC_PLANT_SPECIES.has(normalized)) return true;
+  const tokens = normalized.split(' ');
+  return tokens.length >= 2 && TOXIC_PLANT_SPECIES.has(`${tokens[0]} ${tokens[1]}`);
+}
+
 export default function SpeciesDeepDive({ guide, endpoint }: Props) {
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
@@ -87,6 +142,7 @@ export default function SpeciesDeepDive({ guide, endpoint }: Props) {
 
   const askedSet = new Set(qaHistory.map((item) => item.question));
   const isAiGeneratedGuide = guide.source === 'gemini-live' || guide.source === 'gemini-cached';
+  const isToxic = isToxicSpecies(guide.scientificName);
 
   return (
     <div className="nl2-deep-dive">
@@ -262,9 +318,21 @@ export default function SpeciesDeepDive({ guide, endpoint }: Props) {
         )}
       </section>
 
-      <div className="nl2-safety-footer">
-        <ShieldAlert size={16} aria-hidden="true" />
+      <div
+        className="nl2-safety-footer"
+        style={
+          isToxic
+            ? {
+                border: '1px solid rgba(255, 180, 172, 0.55)',
+                background: 'rgba(143, 29, 20, 0.35)',
+                color: '#ffe5e2',
+              }
+            : undefined
+        }
+      >
+        <ShieldAlert size={16} aria-hidden="true" style={isToxic ? { color: '#ffb4ac' } : undefined} />
         <div className="nl2-safety-footer-copy">
+          {isToxic && <p><strong>접촉·섭취 주의:</strong> 수액이나 잎에 자극·독성 성분이 알려진 식물이에요. 눈으로만 관찰해 주세요.</p>}
           <p>{guide.safetyNotice}</p>
           <p className="nl2-ai-disclosure">
             AI 안내 참고 (인공지능 기본법 제31조): 식물 이름 추천·AI 해설 및 질의응답은 인공지능이 생성한 참고 정보이며,
