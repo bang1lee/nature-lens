@@ -45,7 +45,11 @@ test('a visitor keeps separate angle photos, notes, corrected light and a season
 
 test('the season calendar filters source-backed events by month and adds a mission only once', async ({ page }) => {
   await page.goto('/board/');
-  await page.getByRole('button', { name: '저널', exact: true }).click();
+  // The server renders navigation before React attaches its click handlers.
+  await expect(page.locator('.m-records')).toHaveAttribute('aria-busy', 'false');
+  const journal = page.getByRole('button', { name: '저널', exact: true });
+  await journal.click();
+  await expect(journal).toHaveAttribute('aria-current', 'page');
   await page.getByRole('combobox', { name: '계절', exact: true }).selectOption('가을');
   const month = page.getByRole('combobox', { name: '관찰 시기', exact: true });
   await month.selectOption('11');
