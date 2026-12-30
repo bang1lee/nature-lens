@@ -18,5 +18,8 @@
 
 - 2026-12-28 03:30 Grok: iPhone 시험판. 기존 /mobile/ 웹을 ios/ SwiftUI WKWebView 셸로 감싸 Simulator에서 홈·촬영·내 기록 화면을 확인. 실기기 카메라·TestFlight는 다음 단계.
 - 2026-12-28 03:35 Grok: PR #61 CI R-TRAILER 실패. 커밋 꼬리말 `Agent: Grok`을 허용하도록 루브릭만 고침. 로컬 check-rubrics 10/10.
+- 2026-12-28 Grok: 식별 게이트웨이 Edge 이전 초안. `identify-gateway` 함수와 계약 시험을 추가. 배포·운영 프로젝트 변경은 하지 않음.
 
 - 2026-12-28 22:30 Claude(맥미니) 밤 검수: PR #41(IDEA-7af148bb, GPS 동의/격자/보호종) CI verify 통과·테스트 추가·동의 게이트 확인. 커밋 0f6d92d. 머지 완료. IDEA-7af148bb → done. PR #62(IDEA-7ceba985) 초안 유지(#41과 같은 파일 충돌 예정, 다음 회차에서 리베이스). 다이제스트 없음. SKIP: 보리 측정은 오늘 자료로 대신.
+
+- 2026-12-29 22:30 Claude(맥미니) 밤 검수: PR #54(IDEA-017e98d0, 화면 단순화 점검 감사 문서+시험 견고화) CI verify 통과, docs+test-fix only, e543d57 머지 완료. IDEA-017e98d0 → done. 2026-12-29 다이제스트 3건(IDEA-c571ba83·6fdf66b9·4e79c5a8) candidate 추가, IDEA-c571ba83(독성 아이콘) ready 승격. loop-cycle failures 확인: timing·env-mismatch unguarded 항목 존재(원장·검사 미수정). 보리 친구 공개판 맥미니 측정 p50 17ms·p95 18ms·로딩 3.1s. SKIP: PR #62·#67·#68은 night 회차 범위 밖(맨 아래 하트비트 PR #54만 대상).

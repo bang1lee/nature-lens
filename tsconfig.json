@@ -15,6 +15,7 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "incremental": true,
     "plugins": [
@@ -30,6 +31,7 @@
   },
   "include": [
     "next-env.d.ts",
+    "jpeg-js.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
@@ -45,6 +47,7 @@
   ],
   "exclude": [
     "node_modules",
-    "worker"
+    "worker",
+    "supabase/functions"
   ]
 }

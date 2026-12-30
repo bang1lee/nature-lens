@@ -1,0 +1,5 @@
+# Local metadata only. Do not deploy from this agent; the owner deploys after review.
+project_id = "ivmbwbmxebbseowgqcjc"
+
+[functions.identify-gateway]
+verify_jwt = false

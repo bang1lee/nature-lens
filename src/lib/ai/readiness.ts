@@ -1,4 +1,4 @@
-import {capabilitySchema,parseIdentificationEndpoint} from './client';
+import {capabilitySchema,identificationGatewayHeaders,parseIdentificationEndpoint} from './client';
 export type ServiceReadiness = {state:'ready';groups:('plant'|'insect')[];policyUrl:string} | {state:'checking'|'unconfigured'|'disabled'|'invalid'|'unavailable'|'timeout'};
 /** A photo-free probe. Never retries or calls the identification endpoint. */
 export async function checkIdentificationService(endpoint:string|null,signal:AbortSignal,fetcher:typeof fetch=fetch):Promise<ServiceReadiness>{
@@ -7,7 +7,7 @@ export async function checkIdentificationService(endpoint:string|null,signal:Abo
  if(!url)return {state:'unconfigured'};
  const timeout=AbortSignal.timeout(45_000);
  try{
-  const response=await fetcher(`${url}/capabilities`,{signal:AbortSignal.any([signal,timeout]),credentials:'omit',cache:'no-store'});
+  const response=await fetcher(`${url}/capabilities`,{headers:identificationGatewayHeaders(url),signal:AbortSignal.any([signal,timeout]),credentials:'omit',cache:'no-store'});
   if(!response.ok)return {state:'unavailable'};
   const parsed=capabilitySchema.safeParse(await response.json());
   if(!parsed.success)return {state:'invalid'};
