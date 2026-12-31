@@ -779,6 +779,51 @@
       "pr": null,
       "conflicts": [],
       "ux": 1
+    },
+    {
+      "id": "IDEA-fd92506e",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "결과가 \"비슷한 후보\" 단계일 때만 \"지도자에게 물어보기\" 버튼 하나로 사진을 캠프 지도자 확인 대기열에 넣고, 답이 오면 도감 관찰에 \"확인됨\"으로 표시 (모야모의 사람 답변을 렌즈 안으로, 가입 없이 캠프 방 단위로). 12-27 \"내 자연 선배\" 후보와 같은 역할을 재사용",
+      "spec": "consent-before-transmit@1",
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-31T13:40:05.129Z",
+      "updatedAt": "2026-12-31T13:40:05.129Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
+    },
+    {
+      "id": "IDEA-f0864a6c",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "셔터 화면 가운데에 잎 하나 크기의 원형 가이드를 두고, 원 밖은 식별 전에 잘라 보내기 (Google 렌즈 배경 문제 대응, 추가 탭 없음)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-31T13:40:09.217Z",
+      "updatedAt": "2026-12-31T13:40:09.217Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
+    },
+    {
+      "id": "IDEA-7b773f23",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "하네스 수정 후보마다 지난 EVAL-SCORES의 비슷한 수정 기록으로 \"예상 효과\"를 한 줄 적고, 예상이 높은 1개만 실제 과제로 돌린 뒤 예상과 실제 차이를 같은 표에 남기기 (예측 모델 없이 기록만으로 흉내)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-31T13:40:13.941Z",
+      "updatedAt": "2026-12-31T13:40:13.941Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
     }
   ]
 }
