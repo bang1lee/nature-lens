@@ -686,7 +686,7 @@
     },
     {
       "id": "IDEA-c571ba83",
-      "status": "ready",
+      "status": "done",
       "source": "research",
       "area": null,
       "text": "결과 화면 맨 위에 \"만지거나 먹으면 위험\" 표시를 독성 식물일 때만 아이콘 하나로 (캠프 아이들 안전, PictureThis 독성 경고)",
@@ -696,9 +696,9 @@
         "src/components/lens/SpeciesDeepDive.tsx",
         "tests/e2e/lens-simple-flow.spec.ts"
       ],
-      "why": "작은 아이콘 하나, src 소유 파일 명확, 비용·화면 큰 변경 없음",
+      "why": "#71",
       "addedAt": "2026-12-29T13:41:38.280Z",
-      "updatedAt": "2026-12-29T13:41:53.589Z",
+      "updatedAt": "2026-12-30T13:39:34.207Z",
       "pr": null,
       "conflicts": [],
       "ux": 1
@@ -729,6 +729,53 @@
       "why": "",
       "addedAt": "2026-12-29T13:41:45.722Z",
       "updatedAt": "2026-12-29T13:41:45.722Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
+    },
+    {
+      "id": "IDEA-bd48038f",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "부위 선택은 촬영 전에 묻지 말고, 결과가 약할 때만 \"잎/꽃/열매 중 무엇을 찍었나요\" 아이콘 3개를 한 번 보여 주고 다시 식별 (Pl@ntNet 정확도 이점 + 3탭 유지)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-30T13:40:17.580Z",
+      "updatedAt": "2026-12-30T13:40:17.580Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
+    },
+    {
+      "id": "IDEA-a22dc5db",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "결과 화면에 확신도를 %가 아니라 \"거의 확실 / 아마도 / 비슷한 후보\" 3단계 말로 보여 주기 (Pl@ntNet %는 아이들에게 어려움, 12-28 iNaturalist 확신도 요청 스레드와 연결)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-30T13:40:23.791Z",
+      "updatedAt": "2026-12-30T13:40:23.791Z",
+      "pr": null,
+      "conflicts": [
+        "D-CAL-OWN-PHOTOS"
+      ],
+      "ux": 1
+    },
+    {
+      "id": "IDEA-047586ae",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "아이콘만 있는 버튼에도 짧은 글자 라벨(1어절)을 붙이고 WCAG AA 검사에 \"라벨 없는 아이콘 버튼 0개\"를 넣기 (iNaturalist 새 앱 불만)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2026-12-30T13:40:23.868Z",
+      "updatedAt": "2026-12-30T13:40:23.868Z",
       "pr": null,
       "conflicts": [],
       "ux": 1
