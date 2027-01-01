@@ -824,6 +824,51 @@
       "pr": null,
       "conflicts": [],
       "ux": 1
+    },
+    {
+      "id": "IDEA-24f35aa5",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "결과 화면에 오흥리 기준 열두 달 막대 하나(꽃·잎·열매 시기를 색으로, 오늘 달에 세로선)를 넣어 계절 정보를 글 대신 그림으로 (Merlin 계절 차트)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2027-01-01T13:40:57.843Z",
+      "updatedAt": "2027-01-01T13:40:57.843Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 2
+    },
+    {
+      "id": "IDEA-11fbae64",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "봄 캠프 전 오흥리 7일 관찰 같은 기간 한정 챌린지를 두고, 하루에 한 가지 관찰 주제(예: 겨울눈, 새싹)를 렌즈 첫 화면에 그림 하나로만 띄워 두 번째 관찰 40% 지표로 검사하기 (홍보 문안·발송은 Banglee 판단)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2027-01-01T13:41:03.496Z",
+      "updatedAt": "2027-01-01T13:41:03.496Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
+    },
+    {
+      "id": "IDEA-bb8f9efa",
+      "status": "candidate",
+      "source": "research",
+      "area": null,
+      "text": "우리 승인 규약의 사고 보고에 무엇이 나갔는지/안 나갔는지를 첫 줄에 확정해서 쓰기(모르면 확인 중). 루브릭 근거만큼만 말하기를 사고 보고에도 적용 (약한 지점: 원칙 문서화)",
+      "spec": null,
+      "owns": [],
+      "why": "",
+      "addedAt": "2027-01-01T13:41:08.070Z",
+      "updatedAt": "2027-01-01T13:41:08.070Z",
+      "pr": null,
+      "conflicts": [],
+      "ux": 1
     }
   ]
 }
