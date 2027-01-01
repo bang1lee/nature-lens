@@ -27,3 +27,5 @@
 - 2026-12-30 22:30 Claude(맥미니) 밤 검수: PR #70(다이제스트) 머지 341d760, PR #71(IDEA-c571ba83, 독성 식물 경고 아이콘) CI verify 통과·e2e 포함 머지 6aeb45d. IDEA-c571ba83 → done. 2026-12-30 다이제스트 3건(IDEA-bd48038f·a22dc5db·047586ae) candidate 추가. loop-cycle failures: timing·env-mismatch unguarded 항목 존재(원장·검사 미수정). 보리 친구 공개판 맥미니 측정 p50 17ms·p95 18ms·로딩 3.2s. SKIP: PR #62·#67·#68은 이전 회차 범위.
 
 - 2026-12-31 22:30 Claude(맥미니) 밤 검수: PR #73(다이제스트 2026-12-31) CI verify 통과·digest JSON만 추가 51599da 머지 완료. 2026-12-31 다이제스트 3건(IDEA-fd92506e·f0864a6c·7b773f23) candidate 추가(전송 동의·화면 변경·하네스 관련으로 모두 candidate 유지). loop-cycle failures: timing·env-mismatch unguarded 항목 존재(원장·검사 미수정). 보리 친구 공개판 맥미니 측정 p50 17ms·p95 18ms·로딩 3.4s. SKIP: PR #62·#67·#68은 이전 회차 범위, 오늘 noon 2회차 ready 티켓 없어 SKIP.
+
+- 2027-01-01 22:30 Claude(맥미니) 밤 검수: PR #75(다이제스트 2027-01-01) verify CI 실패(이전 다이제스트 PR #73은 통과, 기반 차이 추정)로 머지 보류·초안 유지. 2027-01-01 다이제스트 3건(IDEA-24f35aa5 계절차트·IDEA-11fbae64 챌린지·IDEA-bb8f9efa 원칙문서화) candidate 추가(화면 변경·Banglee 판단 필요·playbook 플래그로 모두 candidate 유지). loop-cycle 판정 없음(머지 없음). 보리 친구 공개판 맥미니 측정 p50 17ms·p95 18ms·로딩 3s. SKIP: PR #62·#67·#68은 이전 회차 범위.
